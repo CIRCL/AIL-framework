@@ -7,14 +7,16 @@ Importer Class
 Import Content
 
 """
-import os
 import datetime
+import logging
+import os
 import sys
 import uuid
 
 from abc import ABC
 
 from pymisp import MISPEvent, PyMISP, PyMISPError
+from requests import RequestException
 from urllib3 import disable_warnings as urllib3_disable_warnings
 
 sys.path.append('../../configs/keys')
@@ -28,12 +30,14 @@ from lib.ConfigLoader import ConfigLoader
 from lib.Investigations import Investigation
 from lib.objects.abstract_object import AbstractObject
 from lib.objects import ail_objects
+from lib.outbound_http import EXPORT_HTTP_TIMEOUT, PublicHTTPAdapter
 
 # from lib.Tracker import Tracker
 
 config_loader = ConfigLoader()
 r_db = config_loader.get_db_conn("Kvrocks_DB")
 config_loader = None
+logger = logging.getLogger(__name__)
 
 #### FUNCTIONS ####
 
@@ -63,6 +67,16 @@ def delete_user_misp_objects_to_export(user_id):
 
 # --- FUNCTIONS --- #
 
+class _PublicPyMISP(PyMISP):
+    def _prepare_request(self, *args, **kwargs):
+        # PyMISP only exposes an HTTPS adapter hook. Install the adapter on
+        # both schemes before PyMISP sends the first request in its constructor.
+        session = self._PyMISP__session
+        if not isinstance(session.adapters['http://'], PublicHTTPAdapter):
+            PublicHTTPAdapter().mount(session)
+        return super()._prepare_request(*args, **kwargs)
+
+
 # MISPExporter -> return correct exporter by type ????
 class MISPExporter(AbstractExporter, ABC):
     """MISP Exporter
@@ -72,6 +86,8 @@ class MISPExporter(AbstractExporter, ABC):
     :param ssl: can be True or False (to check or to not check the validity of the certificate.
     Or a CA_BUNDLE in case of self signed or other certificate (the concatenation of all the crt of the chain)
     """
+
+    _client_type = _PublicPyMISP
 
     def __init__(self, url='', key='', ssl=False):
         super().__init__()
@@ -104,10 +120,10 @@ class MISPExporter(AbstractExporter, ABC):
 
     def get_misp(self):
         try:
-            misp = PyMISP(self.url, self.key, self.ssl)
-        except PyMISPError as e:
-            raise MISPConnectionError(e.message)
-        return misp
+            return self._client_type(self.url, self.key, self.ssl, timeout=EXPORT_HTTP_TIMEOUT)
+        except (PyMISPError, RequestException) as error:
+            logger.warning('MISP connection failed (%s)', type(error).__name__)
+            raise MISPConnectionError('Unable to connect to MISP') from None
 
     # TODO catch exception
     def get_misp_uuid(self):
@@ -218,10 +234,18 @@ class MISPExporter(AbstractExporter, ABC):
 
         if export and self.url:
             misp = self.get_misp()
-            misp_event = misp.add_event(event)
-            # TODO: handle error
+            try:
+                misp_event = misp.add_event(event)
+            except (PyMISPError, RequestException) as error:
+                logger.warning('MISP event export failed (%s)', type(error).__name__)
+                raise MISPConnectionError('Unable to export event to MISP') from None
 
-            misp_event['url'] = f'{self.url}/events/view/{misp_event["Event"]["uuid"]}'
+            event_data = misp_event.get('Event') if isinstance(misp_event, dict) and 'errors' not in misp_event else None
+            if not isinstance(event_data, dict) or not isinstance(event_data.get('uuid'), str) or not event_data['uuid']:
+                logger.warning('MISP returned an invalid event response')
+                raise MISPConnectionError('Unable to export event to MISP')
+
+            misp_event['url'] = f'{self.url}/events/view/{event_data["uuid"]}'
             return misp_event
         else:
             return event.to_json()
@@ -313,6 +337,9 @@ class MISPExporterAutoDaily(MISPExporter):
     :param ssl: can be True or False (to check or to not check the validity of the certificate. Or a CA_BUNDLE in
     case of self signed or other certificate (the concatenation of all the crt of the chain)
     """
+
+    # Automatic exports use an operator-configured destination.
+    _client_type = PyMISP
 
     def __init__(self, url='', key='', ssl=False):
         super().__init__(url=url, key=key, ssl=ssl)

@@ -12,6 +12,7 @@ sys.path.append(os.environ['AIL_BIN'])
 from lib import ail_users
 from lib.ail_core import generate_uuid5, is_valid_uuid_v5
 from lib.ConfigLoader import ConfigLoader
+from lib.outbound_http import is_public_http_url
 
 # Config
 config_loader = ConfigLoader()
@@ -239,8 +240,8 @@ def api_edit_user_misp(user_id, data):
     if not key:
         return {'status': 'error', 'reason': 'missing misp key'}, 400
 
-    if len(url) > 2000:
-        url = url[:2000]
+    if not isinstance(url, str) or len(url) > 2000 or not is_public_http_url(url):
+        return {'status': 'error', 'reason': 'MISP URL must be a valid public HTTP(S) URL'}, 400
     if len(key) > 200:
         key = key[:200]
 
