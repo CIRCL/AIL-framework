@@ -11,7 +11,6 @@ import yara
 import datetime
 import base64
 from hashlib import sha256
-from urllib.parse import urlparse
 
 import math
 
@@ -31,6 +30,7 @@ from lib import ail_orgs
 from lib import ConfigLoader
 from lib import item_basic
 from lib import Tag
+from lib.outbound_http import is_public_http_url
 
 # LOGS
 logging.config.dictConfig(ail_logger.get_config(name='modules'))
@@ -87,16 +87,6 @@ def verify_mail_list(mail_list):
         if not is_valid_mail(mail):
             return {'status': 'error', 'reason': 'Invalid email', 'value': mail}, 400
     return None
-
-def is_valid_webhook_url(webhook_url):
-    if not webhook_url:
-        return True
-    try:
-        parsed = urlparse(webhook_url)
-    except Exception:
-        return False
-    return parsed.scheme in {'http', 'https'} and bool(parsed.netloc)
-
 
 ## -- UTILS -- ##
 #################
@@ -1394,9 +1384,8 @@ def api_add_tracker(dict_input, org, user_id):
     description = dict_input.get('description', '')
     description = escape(description)
     webhook = dict_input.get('webhook', '')
-    webhook = escape(webhook)
-    if webhook and not is_valid_webhook_url(webhook):
-        return {"status": "error", "reason": "Invalid webhook URL"}, 400
+    if webhook and not is_public_http_url(webhook):
+        return {"status": "error", "reason": "Webhook URL must be a valid public HTTP(S) URL"}, 400
     source = dict_input.get('source', 'manual')
     source = escape(source)
     res = api_validate_tracker_to_add(to_track, tracker_type, nb_words=nb_words)
@@ -1494,8 +1483,8 @@ def api_edit_tracker(dict_input, user_org, user_id, user_role):
     description = dict_input.get('description', '')
     description = escape(description)
     webhook = dict_input.get('webhook', '')
-    if webhook and not is_valid_webhook_url(webhook):
-        return {"status": "error", "reason": "Invalid webhook URL"}, 400
+    if webhook and not is_public_http_url(webhook):
+        return {"status": "error", "reason": "Webhook URL must be a valid public HTTP(S) URL"}, 400
     source = dict_input.get('source', 'manual')
     source = escape(source)
     res = api_validate_tracker_to_add(to_track, tracker_type, nb_words=nb_words)
