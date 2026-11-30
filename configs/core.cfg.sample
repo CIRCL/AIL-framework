@@ -64,6 +64,17 @@ sender_user =
 # optional for using with authenticated SMTP over SSL
 # sender_pw = securepassword
 
+##### MISP #####
+[MISP]
+# Optional private destinations for user-configured MISP exports, one per line.
+# List the exact HTTP(S) base URL of each operator-approved MISP instance.
+# Supply its fixed IP after the URL if the URL uses a hostname.
+# Only loopback, RFC1918, IPv6 unique-local, and shared address space are accepted.
+# Restart AIL after changes.
+private_export_endpoints =
+#    https://misp.internal:8443/misp/ 192.168.10.20
+#    https://192.168.10.21/
+
 ##### Flask #####
 [Flask]
 #Proxying requests to the app

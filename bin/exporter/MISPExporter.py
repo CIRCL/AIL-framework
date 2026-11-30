@@ -17,6 +17,7 @@ from abc import ABC
 
 from pymisp import MISPEvent, PyMISP, PyMISPError
 from requests import RequestException
+from requests.exceptions import InvalidSchema, InvalidURL, MissingSchema, ProxyError, SSLError, Timeout, TooManyRedirects
 from urllib3 import disable_warnings as urllib3_disable_warnings
 
 sys.path.append('../../configs/keys')
@@ -25,12 +26,13 @@ sys.path.append(os.environ['AIL_BIN'])
 # Import Project packages
 #################################
 from exporter.abstract_exporter import AbstractExporter
+from lib.ail_config import get_private_misp_endpoint
 from lib.exceptions import MISPConnectionError
 from lib.ConfigLoader import ConfigLoader
 from lib.Investigations import Investigation
 from lib.objects.abstract_object import AbstractObject
 from lib.objects import ail_objects
-from lib.outbound_http import EXPORT_HTTP_TIMEOUT, PublicHTTPAdapter
+from lib.outbound_http import EXPORT_HTTP_TIMEOUT, ExportDestinationError, ExportHTTPAdapter
 
 # from lib.Tracker import Tracker
 
@@ -67,14 +69,54 @@ def delete_user_misp_objects_to_export(user_id):
 
 # --- FUNCTIONS --- #
 
-class _PublicPyMISP(PyMISP):
+def _misp_export_error(error=None, status=None):
+    # PyMISP wraps transport errors during its handshake. Inspect exception
+    # types and HTTP status only, without forwarding upstream error text.
+    transport_errors = (
+        ((ExportDestinationError, InvalidSchema, InvalidURL, MissingSchema), 'destination'),
+        (Timeout, 'timeout'),
+        (SSLError, 'tls'),
+        (ProxyError, 'proxy'),
+        (TooManyRedirects, 'redirect'),
+    )
+    current_error = error
+    while current_error is not None:
+        for error_type, reason in transport_errors:
+            if isinstance(current_error, error_type):
+                return MISPConnectionError(reason)
+        current_error = current_error.__cause__ or current_error.__context__
+
+    if status in (401, 403):
+        return MISPConnectionError('access')
+    if status == 404:
+        return MISPConnectionError('endpoint')
+    if status is not None and status >= 500:
+        return MISPConnectionError('server')
+    if status is not None and status >= 400:
+        return MISPConnectionError('rejected')
+    return MISPConnectionError('response' if status is not None or error is None else 'connection')
+
+
+class _ExportPyMISP(PyMISP):
+    def __init__(self, url, key, ssl, **kwargs):
+        endpoint = get_private_misp_endpoint(url)
+        self._export_adapter = ExportHTTPAdapter(endpoint)
+        self.last_http_status = None
+        try:
+            super().__init__(endpoint.url if endpoint else url, key, ssl, **kwargs)
+        except (PyMISPError, RequestException) as error:
+            raise _misp_export_error(error, self.last_http_status) from None
+
     def _prepare_request(self, *args, **kwargs):
         # PyMISP only exposes an HTTPS adapter hook. Install the adapter on
         # both schemes before PyMISP sends the first request in its constructor.
         session = self._PyMISP__session
-        if not isinstance(session.adapters['http://'], PublicHTTPAdapter):
-            PublicHTTPAdapter().mount(session)
-        return super()._prepare_request(*args, **kwargs)
+        if session.adapters['http://'] is not self._export_adapter:
+            self._export_adapter.mount(session)
+        self.last_http_status = None
+        response = super()._prepare_request(*args, **kwargs)
+        self.last_http_status = response.status_code
+        return response
 
 
 # MISPExporter -> return correct exporter by type ????
@@ -87,7 +129,7 @@ class MISPExporter(AbstractExporter, ABC):
     Or a CA_BUNDLE in case of self signed or other certificate (the concatenation of all the crt of the chain)
     """
 
-    _client_type = _PublicPyMISP
+    _client_type = _ExportPyMISP
 
     def __init__(self, url='', key='', ssl=False):
         super().__init__()
@@ -121,9 +163,13 @@ class MISPExporter(AbstractExporter, ABC):
     def get_misp(self):
         try:
             return self._client_type(self.url, self.key, self.ssl, timeout=EXPORT_HTTP_TIMEOUT)
+        except MISPConnectionError as error:
+            logger.warning('MISP connection failed (%s)', error.reason)
+            raise
         except (PyMISPError, RequestException) as error:
-            logger.warning('MISP connection failed (%s)', type(error).__name__)
-            raise MISPConnectionError('Unable to connect to MISP') from None
+            failure = _misp_export_error(error)
+            logger.warning('MISP connection failed (%s)', failure.reason)
+            raise failure from None
 
     # TODO catch exception
     def get_misp_uuid(self):
@@ -237,15 +283,17 @@ class MISPExporter(AbstractExporter, ABC):
             try:
                 misp_event = misp.add_event(event)
             except (PyMISPError, RequestException) as error:
-                logger.warning('MISP event export failed (%s)', type(error).__name__)
-                raise MISPConnectionError('Unable to export event to MISP') from None
+                failure = _misp_export_error(error, getattr(misp, 'last_http_status', None))
+                logger.warning('MISP event export failed (%s)', failure.reason)
+                raise failure from None
 
             event_data = misp_event.get('Event') if isinstance(misp_event, dict) and 'errors' not in misp_event else None
             if not isinstance(event_data, dict) or not isinstance(event_data.get('uuid'), str) or not event_data['uuid']:
-                logger.warning('MISP returned an invalid event response')
-                raise MISPConnectionError('Unable to export event to MISP')
+                failure = _misp_export_error(status=getattr(misp, 'last_http_status', None))
+                logger.warning('MISP event export failed (%s)', failure.reason)
+                raise failure
 
-            misp_event['url'] = f'{self.url}/events/view/{event_data["uuid"]}'
+            misp_event['url'] = f'{misp.root_url.rstrip("/")}/events/view/{event_data["uuid"]}'
             return misp_event
         else:
             return event.to_json()

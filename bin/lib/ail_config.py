@@ -12,12 +12,13 @@ sys.path.append(os.environ['AIL_BIN'])
 from lib import ail_users
 from lib.ail_core import generate_uuid5, is_valid_uuid_v5
 from lib.ConfigLoader import ConfigLoader
-from lib.outbound_http import is_public_http_url
+from lib.outbound_http import find_private_misp_endpoint, is_public_http_url, load_private_misp_endpoints
 
 # Config
 config_loader = ConfigLoader()
 r_serv_db = config_loader.get_db_conn("Kvrocks_DB")
 r_cache = config_loader.get_redis_conn("Redis_Cache")
+private_misp_endpoints = load_private_misp_endpoints(config_loader.cfg.get('MISP', 'private_export_endpoints', raw=True, fallback=''))
 config_loader = None
 
 
@@ -221,6 +222,9 @@ def api_get_user_misps(user_id, uuidv5):
     else:
         return misp_cong.get_meta(), 200
 
+def get_private_misp_endpoint(url):
+    return find_private_misp_endpoint(url, private_misp_endpoints)
+
 def api_edit_user_misp(user_id, data):
     conf_uuid = data.get('uuid')
     url = data.get('url')
@@ -240,8 +244,10 @@ def api_edit_user_misp(user_id, data):
     if not key:
         return {'status': 'error', 'reason': 'missing misp key'}, 400
 
-    if not isinstance(url, str) or len(url) > 2000 or not is_public_http_url(url):
-        return {'status': 'error', 'reason': 'MISP URL must be a valid public HTTP(S) URL'}, 400
+    if not isinstance(url, str) or len(url) > 2000:
+        return {'status': 'error', 'reason': 'Invalid MISP URL'}, 400
+    if not get_private_misp_endpoint(url) and not is_public_http_url(url):
+        return {'status': 'error', 'reason': 'MISP URL must be public or approved by an administrator'}, 400
     if len(key) > 200:
         key = key[:200]
 

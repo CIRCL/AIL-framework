@@ -21,7 +21,7 @@ sys.path.append(os.environ['AIL_BIN'])
 #################################
 from exporter.abstract_exporter import AbstractExporter
 from lib.ail_core import get_ail_uuid
-from lib.outbound_http import EXPORT_HTTP_TIMEOUT, PublicHTTPAdapter
+from lib.outbound_http import EXPORT_HTTP_TIMEOUT, ExportHTTPAdapter
 
 logger = logging.getLogger()
 
@@ -36,7 +36,7 @@ class WebHookExporter(AbstractExporter, ABC):
     def _export(self, data):
         try:
             with requests.Session() as session:
-                PublicHTTPAdapter().mount(session)
+                ExportHTTPAdapter().mount(session)
                 with session.post(self.url, json=data, timeout=EXPORT_HTTP_TIMEOUT, stream=True) as response:
                     if response.status_code >= 300:
                         logger.error('Webhook request failed (HTTP %s)', response.status_code)

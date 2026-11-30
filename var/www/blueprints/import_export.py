@@ -179,8 +179,8 @@ def objects_misp_export_post():
                 misp = MISPExporter.MISPExporterAILObjects(url=misp_meta['url'], key=misp_meta['key'], ssl=misp_meta['ssl'])
                 try:
                     event = misp.create_event(objs, distribution=distribution, threat_level=threat_level, analysis=analysis, info=info, export=export, publish=publish)
-                except MISPConnectionError:
-                    return create_json_response({'error': 'Unable to export to MISP'}, 400)
+                except MISPConnectionError as error:
+                    return create_json_response({'error': error.user_message}, 400)
 
                 MISPExporter.delete_user_misp_objects_to_export(user_id)
 
@@ -282,8 +282,8 @@ def export_investigation():
                 misp = MISPExporter.MISPExporterInvestigation(url=misp_meta['url'], key=misp_meta['key'], ssl=misp_meta['ssl'])
                 try:
                     event = misp.export(investigation)
-                except MISPConnectionError:
-                    return create_json_response({'error': 'Unable to export to MISP'}, 400)
+                except MISPConnectionError as error:
+                    return create_json_response({'error': error.user_message}, 400)
                 event_url = event['url']
                 return redirect(url_for('investigations_b.show_investigation', uuid=investigation_uuid, misp_url=event_url))
         else:
