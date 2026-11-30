@@ -1,0 +1,46 @@
+<section class="chat-activity" id="chat-activity" aria-label="Chat activity" {% if not tempolocus_requested %}hidden{% endif %}>
+  <div class="chat-activity-grid">
+    {% for title, route in [('All messages', 'chats_explorer.chats_explorer_messages_stats_week_all'), ('This week', 'chats_explorer.chats_explorer_messages_stats_week')] %}
+      <section class="chat-activity-card" data-chat-week="{{ url_for(route, **object_params) }}">
+        <h2>{{ title }} · weekday and hour</h2>
+        <p class="text-muted chat-activity-caption" role="status">Loading activity…</p>
+        <div class="chat-heat-frame"></div>
+        <div class="chat-heat-scale" hidden></div>
+      </section>
+    {% endfor %}
+    <section class="chat-activity-card chat-year-card" data-chat-year="{{ url_for('chats_explorer.chats_explorer_messages_stats_year', **object_params) }}">
+      <header class="chat-year-heading">
+        <h2>Messages by year</h2>
+        {% if activity_years %}
+          <div class="chat-year-tools">
+            <div role="group" aria-label="Yearly heatmap view">
+              <button type="button" class="chat-button" data-chat-year-view="calendar" aria-pressed="true">Calendar</button>
+              <button type="button" class="chat-button" data-chat-year-view="classic" aria-pressed="false">Classic heatmap</button>
+            </div>
+            <div role="group" aria-label="Activity years">
+              <button type="button" class="chat-button" data-chat-year-step="1" aria-label="Previous year" title="Previous year"><i class="fas fa-chevron-left" aria-hidden="true"></i></button>
+              <label class="sr-only" for="chat-activity-year">Year</label>
+              <select id="chat-activity-year">
+                {% for year in activity_years %}<option value="{{ year }}">{{ year }}</option>{% endfor %}
+              </select>
+              <button type="button" class="chat-button" data-chat-year-step="-1" aria-label="Next year" title="Next year" disabled><i class="fas fa-chevron-right" aria-hidden="true"></i></button>
+            </div>
+          </div>
+        {% endif %}
+      </header>
+      <p class="text-muted chat-activity-caption" role="status">{{ 'Loading activity…' if activity_years else 'No activity recorded.' }}</p>
+      {% if activity_years %}
+        <div class="chat-heat-frame chat-calendar"></div>
+        <div class="chat-heat-scale" hidden></div>
+        <div class="chat-classic-scroll" aria-label="Classic yearly heatmap" tabindex="0" hidden>
+          <div class="chat-classic-chart" role="img" aria-label="Messages by day of the year"></div>
+        </div>
+      {% endif %}
+    </section>
+  </div>
+  {% if chat['type'] == 'chat' %}
+    <section class="chat-tempo" aria-label="TempoLocus activity inference">
+      {% include 'chats_explorer/block_tempolocus.html' %}
+    </section>
+  {% endif %}
+</section>

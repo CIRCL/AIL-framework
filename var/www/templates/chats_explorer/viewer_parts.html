@@ -1,0 +1,75 @@
+{% from 'tags/chip.html' import tag_collection %}
+{% from 'forums_explorer/forum_macros.html' import author_name, author_avatar %}
+
+{% macro chat_message_time(message, show_date=false) -%}
+  <time datetime="{{ message['date'] }}T{{ message['hour'] }}Z">{% if show_date %}{{ message['date']|chat_date(full=true) }} · {% endif %}{{ message['hour'][:5] }} UTC</time>
+{%- endmacro %}
+
+{% macro chat_profile_avatar(icon, name, size) -%}
+  {% if icon %}
+    <img class="chat-avatar" src="{{ url_for('objects_image.image', filename=icon) }}" width="{{ size }}" height="{{ size }}" alt="">
+  {% else %}
+    <span class="chat-avatar" aria-hidden="true">{{ (name|trim)[:2]|upper }}</span>
+  {% endif %}
+{%- endmacro %}
+
+{% macro chat_profile_title(name, subchannel_name) -%}
+  {{ name }}{% if subchannel_name %} <span class="chat-subchannel-name"><i class="fas fa-chevron-right" aria-hidden="true"></i>{{ subchannel_name }}</span>{% endif %}
+{%- endmacro %}
+
+{% macro chat_author_avatar(user) %}
+  {% if user.get('icon') %}
+    {{ author_avatar(user) }}
+  {% else %}
+    {% set initials = namespace(value='') %}
+    {% for character in author_name(user) if character.isalpha() and initials.value|length < 2 %}
+      {% set initials.value = initials.value ~ character %}
+    {% endfor %}
+    <span class="forum-post-avatar" aria-hidden="true">{{ initials.value|upper if initials.value|length == 2 else 'UN' }}</span>
+  {% endif %}
+{% endmacro %}
+
+{% macro viewer_dialog(id, title, classes='') %}
+  <dialog class="chat-dialog {{ classes }}" id="{{ id }}" aria-labelledby="{{ id }}-title">
+    <header class="chat-dialog-heading">
+      <h2 id="{{ id }}-title">{{ title }}</h2>
+      <form method="dialog"><button class="chat-button" type="submit">Close</button></form>
+    </header>
+    <div class="chat-dialog-content">{{ caller() }}</div>
+  </dialog>
+{% endmacro %}
+
+{% macro image_codes(codes) %}
+  {% if codes %}
+    <ul class="chat-image-codes" aria-label="Detected codes">
+      {% for code in codes %}
+        <li>
+          <a href="{{ url_for('correlation.show_correlation', type=code['type'], id=code['id']) }}" target="_blank" rel="noopener">
+            <i class="fas fa-{{ code['type'] }}" aria-hidden="true"></i>{{ 'QR code' if code['type'] == 'qrcode' else 'Barcode' }}<code>{{ code['content'] }}</code>
+          </a>
+          {{ tag_collection(code['tags']) }}
+        </li>
+      {% endfor %}
+    </ul>
+  {% endif %}
+{% endmacro %}
+
+{% macro file_links(file_names, files) %}
+  <div class="chat-file-list" aria-label="Attached files">
+    {% for filename, objects in files.items() %}
+      {% for obj in objects %}
+        {% set pdf = obj['type'] == 'pdf' %}
+        <div class="chat-file-card">
+          <a href="{{ url_for('objects_pdf.pdf_view' if pdf else 'objects_item.showItem', id=obj['id']) }}">
+            <i class="far fa-file{% if pdf %}-pdf{% endif %}" aria-hidden="true"></i>
+            <span>{{ filename }}{% if objects|length > 1 %} <small>({{ loop.index }}/{{ objects|length }})</small>{% endif %}</span>
+          </a>
+          {{ tag_collection(obj['tags']) }}
+        </div>
+      {% endfor %}
+    {% endfor %}
+    {% for filename in file_names if filename not in files %}
+      <div class="chat-file-card"><span class="chat-file-label"><i class="far fa-file{% if (filename|lower)[-4:] == '.pdf' %}-pdf{% endif %}" aria-hidden="true"></i>{{ filename }}</span></div>
+    {% endfor %}
+  </div>
+{% endmacro %}

@@ -23,6 +23,7 @@ from lib.objects import Chats
 from lib.objects import ChatSubChannels
 from lib.objects import ChatThreads
 from lib.objects import Messages
+from lib.objects.Images import Image
 from lib.objects.BarCodes import Barcode
 from lib.objects.QrCodes import Qrcode
 from lib.objects.Ocrs import Ocr
@@ -682,6 +683,33 @@ def get_chat_object_messages_meta(c_messages):
                 meta['qrcodes'] = qrcodes
     return c_messages
 
+
+def add_chat_image_evidence(messages):
+    """Attach detections to their source images and retain unassigned message detections."""
+    for day in messages.values():
+        for message in day:
+            pending = {code_type: {code['id']: code for code in message.get(f'{code_type}s', [])} for code_type in ('barcode', 'qrcode')}
+            matched = {code_type: set() for code_type in pending}
+            for attachment in message.get('images', []):
+                image = Image(attachment['id'])
+                correlations = image.get_correlations(filter_types=['ocr', 'barcode', 'qrcode'])
+                attachment['ocr'] = bool(correlations.get('ocr')) or (attachment.get('ocr', False) and Ocr(attachment['id']).exists())
+                attachment['codes'] = []
+                for code_type, object_class in (('barcode', Barcode), ('qrcode', Qrcode)):
+                    for correlation in sorted(correlations.get(code_type, [])):
+                        _, code_id = correlation.split(':', 1)
+                        code = pending[code_type].get(code_id)
+                        if code is None:
+                            obj = object_class(code_id)
+                            code = {'id': code_id, 'content': obj.get_content(), 'tags': obj.get_tags()}
+                        attachment['codes'].append({**code, 'type': code_type})
+                        matched[code_type].add(code_id)
+            message['unassigned_codes'] = [
+                {**code, 'type': code_type}
+                for code_type, codes in pending.items()
+                for code_id, code in codes.items() if code_id not in matched[code_type]
+            ]
+
 def get_user_account_chats_meta(user_id, chats, subchannels):
     meta = []
     for chat_g_id in chats:
@@ -1222,7 +1250,7 @@ def api_get_chat(chat_id, chat_instance_uuid, translation_target=None, nb=-1, pa
 
 def api_get_nb_message_by_week(chat_type, chat_instance_uuid, chat_id):
     chat = get_obj_chat(chat_type, chat_instance_uuid, chat_id)
-    if not chat.exists():
+    if chat is None or not chat.exists():
         return {"status": "error", "reason": "Unknown chat"}, 404
     week = chat.get_nb_message_this_week()
     # week = chat.get_nb_message_by_week('20231109')
@@ -1230,19 +1258,21 @@ def api_get_nb_message_by_week(chat_type, chat_instance_uuid, chat_id):
 
 def api_get_nb_week_messages(chat_type, chat_instance_uuid, chat_id):
     chat = get_obj_chat(chat_type, chat_instance_uuid, chat_id)
-    if not chat.exists():
+    if chat is None or not chat.exists():
         return {"status": "error", "reason": "Unknown chat"}, 404
     week = chat.get_nb_week_messages()
     return week, 200
 
 def api_get_nb_year_messages(chat_type, chat_instance_uuid, chat_id, year):
     chat = get_obj_chat(chat_type, chat_instance_uuid, chat_id)
-    if not chat.exists():
+    if chat is None or not chat.exists():
         return {"status": "error", "reason": "Unknown chat"}, 404
     try:
         year = int(year)
     except (TypeError, ValueError):
-        year = datetime.now().year
+        year = datetime.now(timezone.utc).year
+    if not 1 <= year <= 9999:
+        return {"status": "error", "reason": "Invalid year"}, 400
     nb_max, nb = chat.get_nb_year_messages(year)
     nb = [[date, value] for date, value in nb.items()]
     return {'max': nb_max, 'nb': nb, 'year': year}, 200

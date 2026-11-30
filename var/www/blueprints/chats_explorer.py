@@ -8,6 +8,7 @@
 import os
 import sys
 import json
+from datetime import datetime
 
 from flask import Flask, render_template, jsonify, request, Blueprint, redirect, url_for, Response, abort
 from flask_login import login_required, current_user
@@ -34,6 +35,22 @@ chats_explorer = Blueprint('chats_explorer', __name__, template_folder=os.path.j
 
 # ============ VARIABLES ============
 bootstrap_label = ['primary', 'success', 'danger', 'warning', 'info']
+CHAT_VIEWER_PAGE_LIMIT = 500
+
+@chats_explorer.app_template_filter('chat_date')
+def format_chat_date(value, full=False):
+    if not value:
+        return '—'
+    date_text = str(value)[:10].replace('/', '-')
+    try:
+        date = datetime.strptime(date_text, '%Y-%m-%d' if '-' in date_text else '%Y%m%d')
+    except ValueError:
+        return value
+
+    if full:
+        return f"{date:%A}, {date.day} {date:%B %Y}"
+    return f"{date.day} {date:%b %Y}"
+
 
 def create_json_response(data, status_code):
     return Response(json.dumps(data, indent=2, sort_keys=True), mimetype='application/json'), status_code
@@ -130,6 +147,40 @@ def chats_explorer_instance_languages_messages():
 def chats_explorer_chats_selector():
     return jsonify(chats_viewer.api_get_chats_selector())
 
+
+def _chat_viewer_page_size():
+    size = request.args.get('nb', type=int)
+    return min(size, CHAT_VIEWER_PAGE_LIMIT) if size and size > 0 else CHAT_VIEWER_PAGE_LIMIT
+
+
+def _render_chat_viewer(chat, endpoint, target, message_id, parent=None, **activity_options):
+    can_annotate = current_user.is_in_role('user_no_api')
+    obj = chats_viewer.get_obj_chat(chat['type'], chat['subtype'], chat['id'])
+    chat_service = chat if 'protocol' in chat else chats_viewer.ChatServiceInstance(chat['subtype']).get_meta()
+    years = chat.get('years')
+    if years is None:
+        years = obj.get_message_years()
+    messages = chat.get('messages', {})
+    chats_viewer.add_chat_image_evidence(messages)
+    visible_ids = {message['id'] for day in messages.values() for message in day}
+    for day in messages.values():
+        for message in day:
+            reply = message.get('reply_to')
+            if reply and reply['id'] not in visible_ids and obj.get_message_page(reply['id'], 1) == -1:
+                reply['outside_chat'] = True
+    languages_stats = sorted(chats_viewer.api_get_languages_stats(chat['type'], chat['subtype'], chat['id']),
+                             key=lambda language: language['value'], reverse=True)
+    return render_template(
+        'chat_viewer.html', chat=chat, chat_service=chat_service, endpoint=endpoint, parent_chat=parent, message_id=message_id,
+        can_annotate=can_annotate, modal_add_tags=Tag.get_modal_add_tags(chat['id'], chat['type'], chat['subtype']) if can_annotate else None,
+        ollama_enabled=images_engine.is_ollama_enabled(), ollama_models=images_engine.get_ollama_models(),
+        all_languages=Language.get_all_languages(), translation_languages=Language.get_translation_languages(),
+        translation_target=target, preferred_language=ail_users.AILUser(current_user.get_user_id()).get_preferred_language(),
+        languages_stats=languages_stats, activity_years=sorted(years, reverse=True),
+        message_page_limit=CHAT_VIEWER_PAGE_LIMIT, **activity_options,
+    )
+
+
 @chats_explorer.route("chats/explorer/chat", methods=['GET'])
 @login_required
 @login_read_only
@@ -139,39 +190,22 @@ def chats_explorer_chat():
     target = request.args.get('target')
     if target == "Don't Translate":
         target = None
-    nb_messages = request.args.get('nb')
-    mess = request.args.get('message')
-    if mess:
-        message = mess
-        page = -1
-        message_id = message.rsplit('/', 1)[-1]
-    else:
-        message = None
-        message_id = None
-        page = request.args.get('page')
-    chat = chats_viewer.api_get_chat(chat_id, instance_uuid, translation_target=target, message=message, nb=nb_messages, page=page, heatmap=True)
-    if chat[1] != 200:
-        return create_json_response(chat[0], chat[1])
-    else:
-        chat = chat[0]
-        languages = Language.get_all_languages()
-        translation_languages = Language.get_translation_languages()
-        languages_stats = chats_viewer.api_get_languages_stats('chat', instance_uuid, chat_id)
-        tempolocus_requested, tempolocus_holiday_profile, tempolocus_activity_signal = get_tempolocus_request_options()
-        tempolocus_predictions = {}
-        tempolocus_holiday_predictions = {}
-        if tempolocus_requested:
-            tempolocus_predictions = chats_viewer.get_chat_tempolocus_predictions('chat', instance_uuid, chat_id)
-            tempolocus_holiday_predictions = chats_viewer.get_chat_tempolocus_holiday_predictions('chat', instance_uuid, chat_id, holiday_profile=tempolocus_holiday_profile, activity_signal=tempolocus_activity_signal)
-        lang_endpoint = url_for('chats_explorer.chats_explorer_chat_lang') + f'?type=chat&subtype={instance_uuid}&id={chat_id}&lang='
-        return render_template('chat_viewer.html', chat=chat, bootstrap_label=bootstrap_label,
-                               ollama_enabled=images_engine.is_ollama_enabled(),
-                               ollama_models=images_engine.get_ollama_models(),
-                               ail_tags=Tag.get_modal_add_tags(chat['id'], chat['type'], chat['subtype']),
-                               message_id=message_id, languages_stats=languages_stats, lang_endpoint=lang_endpoint,
-                               tempolocus_predictions=tempolocus_predictions, tempolocus_holiday_predictions=tempolocus_holiday_predictions,
-                               tempolocus_requested=tempolocus_requested, tempolocus_holiday_profile=tempolocus_holiday_profile,
-                               tempolocus_activity_signal=tempolocus_activity_signal, all_languages=languages, translation_languages=translation_languages, translation_target=target)
+    message = request.args.get('message')
+    chat, status = chats_viewer.api_get_chat(chat_id, instance_uuid, translation_target=target, message=message,
+                                            nb=_chat_viewer_page_size(), page=request.args.get('page'), heatmap=True)
+    if status != 200:
+        return create_json_response(chat, status)
+
+    requested, holiday_profile, activity_signal = get_tempolocus_request_options()
+    predictions = {}
+    holiday_predictions = {}
+    if requested:
+        predictions = chats_viewer.get_chat_tempolocus_predictions('chat', instance_uuid, chat_id)
+        holiday_predictions = chats_viewer.get_chat_tempolocus_holiday_predictions('chat', instance_uuid, chat_id, holiday_profile=holiday_profile, activity_signal=activity_signal)
+    return _render_chat_viewer(chat, 'chats_explorer.chats_explorer_chat', target, message,
+                              tempolocus_predictions=predictions, tempolocus_holiday_predictions=holiday_predictions,
+                              tempolocus_requested=requested, tempolocus_holiday_profile=holiday_profile,
+                              tempolocus_activity_signal=activity_signal)
 
 @chats_explorer.route("chats/explorer/chat/lang", methods=['GET'])
 @login_required
@@ -243,69 +277,40 @@ def chats_explorer_messages_stats_year():
 @login_required
 @login_read_only
 def objects_subchannel_messages():
-    subchannel_id = request.args.get('id')
-    instance_uuid = request.args.get('subtype')
     target = request.args.get('target')
     if target == "Don't Translate":
         target = None
-    nb_messages = request.args.get('nb')
-    mess = request.args.get('message')
-    if mess:
-        message = mess
-        page = -1
-        message_id = message.rsplit('/', 1)[-1]
-    else:
-        message = None
-        message_id = None
-        page = request.args.get('page')
-    subchannel = chats_viewer.api_get_subchannel(subchannel_id, instance_uuid, translation_target=target, message=message, nb=nb_messages, page=page)
-    if subchannel[1] != 200:
-        return create_json_response(subchannel[0], subchannel[1])
-    else:
-        subchannel = subchannel[0]
-        languages = Language.get_all_languages()
-        translation_languages = Language.get_translation_languages()
-        languages_stats = chats_viewer.api_get_languages_stats('chat-subchannel', instance_uuid, subchannel_id)
-        lang_endpoint = url_for('chats_explorer.chats_explorer_chat_lang') + f'?type=chat-subchannel&subtype={instance_uuid}&id={subchannel_id}&lang='
-        return render_template('SubChannelMessages.html', subchannel=subchannel,
-                               ollama_enabled=images_engine.is_ollama_enabled(),
-                               ollama_models=images_engine.get_ollama_models(),
-                               ail_tags=Tag.get_modal_add_tags(subchannel['id'], subchannel['type'], subchannel['subtype']),
-                               message_id=message_id, languages_stats=languages_stats, lang_endpoint=lang_endpoint,
-                               bootstrap_label=bootstrap_label, all_languages=languages,
-                               translation_languages=translation_languages, translation_target=target)
+    message = request.args.get('message')
+    chat, status = chats_viewer.api_get_subchannel(request.args.get('id'), request.args.get('subtype'), translation_target=target,
+                                                  message=message, nb=_chat_viewer_page_size(), page=request.args.get('page'))
+    if status != 200:
+        return create_json_response(chat, status)
+    return _render_chat_viewer(chat, 'chats_explorer.objects_subchannel_messages', target, message, parent=chat.get('chat'))
+
 
 @chats_explorer.route("/chats/explorer/thread", methods=['GET'])
 @login_required
 @login_read_only
 def objects_thread_messages():
-    thread_id = request.args.get('id')
-    instance_uuid = request.args.get('subtype')
     target = request.args.get('target')
     if target == "Don't Translate":
         target = None
-    nb_messages = request.args.get('nb')
-    mess = request.args.get('message')
-    if mess:
-        message = mess
-        page = -1
-        message_id = message.rsplit('/', 1)[-1]
-    else:
-        message = None
-        message_id = None
-        page = request.args.get('page')
-    thread = chats_viewer.api_get_thread(thread_id, instance_uuid, translation_target=target, message=message, nb=nb_messages, page=page)
-    if thread[1] != 200:
-        return create_json_response(thread[0], thread[1])
-    else:
-        meta = thread[0]
-        languages = Language.get_all_languages()
-        translation_languages = Language.get_translation_languages()
-        return render_template('ThreadMessages.html', meta=meta, bootstrap_label=bootstrap_label,
-                               ollama_enabled=images_engine.is_ollama_enabled(),
-                               ollama_models=images_engine.get_ollama_models(),
-                               message_id=message_id, all_languages=languages,
-                               translation_languages=translation_languages, translation_target=target)
+    message = request.args.get('message')
+    chat, status = chats_viewer.api_get_thread(request.args.get('id'), request.args.get('subtype'), translation_target=target,
+                                              message=message, nb=_chat_viewer_page_size(), page=request.args.get('page'))
+    if status != 200:
+        return create_json_response(chat, status)
+    thread = chats_viewer.get_obj_chat(chat['type'], chat['subtype'], chat['id'])
+    parent_id = thread.get_parent()
+    parent = None
+    if parent_id:
+        parent_obj = ail_objects.get_obj_from_global_id(parent_id)
+        if parent_obj and parent_obj.type == 'message':
+            parent_id = parent_obj.get_subchannel() or parent_obj.get_chat()
+            parent_obj = ail_objects.get_obj_from_global_id(parent_id) if parent_id else None
+        if parent_obj and parent_obj.type in {'chat', 'chat-subchannel'}:
+            parent = parent_obj.get_meta()
+    return _render_chat_viewer(chat, 'chats_explorer.objects_thread_messages', target, message, parent=parent)
 
 @chats_explorer.route("/chats/explorer/participants", methods=['GET'])
 @login_required

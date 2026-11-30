@@ -8,7 +8,6 @@ Base Class for AIL Objects
 ##################################
 import os
 import sys
-import time
 from abc import ABC
 
 from datetime import datetime, timezone
@@ -150,9 +149,9 @@ class AbstractChatObject(AbstractSubtypeObject, ABC):
 
     def get_message_page(self, message, nb):
         rank = r_object.zrank(f'messages:{self.type}:{self.subtype}:{self.id}', f'message::{message}')
-        if not rank:
+        if rank is None:
             return -1
-        return int(rank/ nb) + 1
+        return rank // nb + 1 if nb > 0 else 1
 
     def _get_messages(self, nb=-1, page=-1, languages=None):
         key = f'messages:{self.type}:{self.subtype}:{self.id}'
@@ -216,29 +215,31 @@ class AbstractChatObject(AbstractSubtypeObject, ABC):
     def get_last_message(self):
         return r_object.zrevrange(f'messages:{self.type}:{self.subtype}:{self.id}', 0, 0)
 
-    def get_nb_message_by_hours(self, date_day, nb_day):
-        hours = []
-        # start=0, end=23
-        timestamp = time.mktime(datetime.strptime(date_day, "%Y%m%d").utctimetuple())
-        for i in range(24):
-            timestamp_end = timestamp + 3600
-            nb_messages = r_object.zcount(f'messages:{self.type}:{self.subtype}:{self.id}', timestamp, timestamp_end)
-            timestamp = timestamp_end
-            hours.append({'date': f'{date_day[0:4]}-{date_day[4:6]}-{date_day[6:8]}', 'day': nb_day, 'hour': i, 'count': nb_messages})
-        return hours
+    def _get_message_counts(self, start, end, interval):
+        boundaries = range(start, end, interval)
+        counts = [0] * len(boundaries)
+        for global_id in [self.get_global_id(), *self.get_subchannels()]:
+            key = f'messages:{global_id}'
+            if not r_object.zcount(key, start, f'({end}'):
+                continue
+            with r_object.pipeline(transaction=False) as pipeline:
+                for timestamp in boundaries:
+                    pipeline.zcount(key, timestamp, f'({timestamp + interval}')
+                counts = [total + count for total, count in zip(counts, pipeline.execute())]
+        return counts
 
     def get_nb_message_by_week(self, date_day):
-        date_day = Date.get_date_week_by_date(date_day)
-        week_messages = []
-        i = 0
-        for date in Date.daterange_add_days(date_day, 6):
-            week_messages = week_messages + self.get_nb_message_by_hours(date, i)
-            i += 1
-        return week_messages
+        week_start = Date.get_date_week_by_date(date_day)
+        start = int(datetime.strptime(week_start, '%Y%m%d').replace(tzinfo=timezone.utc).timestamp())
+        counts = self._get_message_counts(start, start + 7 * 24 * 3600, 3600)
+        return [
+            {'date': datetime.fromtimestamp(start + idx * 3600, timezone.utc).date().isoformat(),
+             'day': idx // 24, 'hour': idx % 24, 'count': count}
+            for idx, count in enumerate(counts)
+        ]
 
     def get_nb_message_this_week(self):
-        week_date = Date.get_current_week_day()
-        return self.get_nb_message_by_week(week_date)
+        return self.get_nb_message_by_week(datetime.now(timezone.utc).strftime('%Y%m%d'))
 
     def get_nb_week_messages(self):
         week = {}
@@ -271,8 +272,12 @@ class AbstractChatObject(AbstractSubtypeObject, ABC):
     def get_message_years(self):
         timestamp = self.get_timestamp_first_message()
         if not timestamp:
-            year_start = int(self.get_first_seen()[0:4])
-            year_end = int(self.get_last_seen()[0:4])
+            first_seen = self.get_first_seen()
+            last_seen = self.get_last_seen()
+            if not first_seen or not last_seen:
+                return []
+            year_start = int(first_seen[:4])
+            year_end = int(last_seen[:4])
             return list(range(year_start, year_end + 1))
         else:
             timestamp = datetime.utcfromtimestamp(float(timestamp))
@@ -282,30 +287,15 @@ class AbstractChatObject(AbstractSubtypeObject, ABC):
             return list(range(year_start, year_end + 1))
 
     def get_nb_year_messages(self, year):
-        nb_year = {}
-        nb_max = 0
-        start = int(datetime(year, 1, 1, 0, 0, 0, tzinfo=timezone.utc).timestamp())
-        end = int(datetime(year, 12, 31, 23, 59, 59, tzinfo=timezone.utc).timestamp())
-
-        for mess_t in r_object.zrangebyscore(f'messages:{self.type}:{self.subtype}:{self.id}', start, end, withscores=True):
-            timestamp = datetime.utcfromtimestamp(float(mess_t[1]))
-            date = timestamp.strftime('%Y-%m-%d')
-            if date not in nb_year:
-                nb_year[date] = 0
-            nb_year[date] += 1
-            nb_max = max(nb_max, nb_year[date])
-
-        subchannels = self.get_subchannels()
-        for gid in subchannels:
-            for mess_t in r_object.zrangebyscore(f'messages:{gid}', start, end, withscores=True):
-                timestamp = datetime.utcfromtimestamp(float(mess_t[1]))
-                date = timestamp.strftime('%Y-%m-%d')
-                if date not in nb_year:
-                    nb_year[date] = 0
-                nb_year[date] += 1
-                nb_max = max(nb_max, nb_year[date])
-
-        return nb_max, nb_year
+        day_seconds = 24 * 3600
+        start = int(datetime(year, 1, 1, tzinfo=timezone.utc).timestamp())
+        end = int(datetime(year, 12, 31, tzinfo=timezone.utc).timestamp()) + day_seconds
+        counts = self._get_message_counts(start, end, day_seconds)
+        nb_year = {
+            datetime.fromtimestamp(timestamp, timezone.utc).date().isoformat(): count
+            for timestamp, count in zip(range(start, end, day_seconds), counts) if count
+        }
+        return max(counts, default=0), nb_year
 
     def get_message_meta(self, message, timestamp=None, translation_target='', options=None):  # TODO handle file message
         message = Messages.Message(message[9:])
@@ -330,7 +320,7 @@ class AbstractChatObject(AbstractSubtypeObject, ABC):
                 page = -1
             try:
                 page = int(page)
-            except TypeError:
+            except (TypeError, ValueError):
                 page = 1
         mess, pagination = self._get_messages(nb=nb, page=page, languages=languages)
         for message in mess:

@@ -1,0 +1,126 @@
+{% from 'chats_explorer/viewer_navigation.html' import page_navigation, query_fields %}
+{% from 'chats_explorer/viewer_parts.html' import chat_profile_avatar, chat_profile_title, viewer_dialog %}
+{% from 'tags/chip.html' import tag_collection, tag_badge %}
+{% call viewer_dialog('chat-info', 'Chat info', 'chat-info-panel') %}
+  {% set kind = {'chat': 'chat', 'chat-subchannel': 'subchannel', 'chat-thread': 'thread'}.get(chat['type'], chat['type']) %}
+  {% set protocol = profile.get('protocol') or chat_service.get('protocol') %}
+  {% set network = chat_service.get('network') %}
+  <div class="chat-info-profile">
+    {{ chat_profile_avatar(profile.get('icon'), profile_name, 52) }}
+    <div>
+      <h3>{{ chat_profile_title(profile_name, subchannel_name) }}</h3>
+      <p class="chat-info-account">
+        {% if profile_username %}<strong>{{ profile_username }}</strong>{% endif %}
+        <span>{{ protocol|capitalize ~ ' ' ~ kind if protocol else kind|capitalize }}</span>
+      </p>
+      {% if profile.get('info') %}<p class="chat-info-description">{{ profile['info'] }}</p>{% endif %}
+      {% if profile.get('translation_info') and profile['translation_info'] != profile.get('info') %}
+        <p class="chat-info-description text-muted">{{ profile['translation_info'] }}</p>
+      {% endif %}
+    </div>
+  </div>
+  <dl class="chat-details">
+    <div><dt>Chat ID</dt><dd><code>{{ chat['id'] }}</code></dd></div>
+    <div><dt>Address</dt><dd>{% if chat_service.get('address') %}<code>{{ chat_service['address'] }}</code>{% else %}—{% endif %}</dd></div>
+    <div><dt>Network</dt><dd title="Instance {{ chat['subtype'] }}">{{ network if network and network != 'default' else 'Default' }}</dd></div>
+    <div><dt>Created</dt><dd title="{{ chat.get('created_at') or '' }}">{{ chat.get('created_at')|chat_date }}</dd></div>
+    <div><dt>First seen</dt><dd>{{ seen_date(chat.get('first_seen')) }}</dd></div>
+    <div><dt>Last seen</dt><dd>{{ seen_date(chat.get('last_seen')) }}</dd></div>
+    <div><dt>Participants</dt><dd>{{ chat['nb_participants'] if chat.get('nb_participants') is not none else '—' }}</dd></div>
+    <div><dt>Subchannels</dt><dd>{{ chat.get('nb_subchannels', (chat.get('subchannels') or [])|length) }}</dd></div>
+    {% if parent_chat %}
+      <div><dt>{{ 'Parent subchannel' if parent_chat['type'] == 'chat-subchannel' else 'Parent chat' }}</dt><dd>{{ parent_chat.get('name') or parent_chat['id'] }}</dd></div>
+    {% endif %}
+  </dl>
+  <div class="chat-info-tags">
+    <strong>Tags</strong>
+    {% if chat.get('tags') %}
+      <div class="forum-object-tags">{{ tag_collection(chat['tags']) }}</div>
+    {% else %}
+      <span class="text-muted">No tags</span>
+    {% endif %}
+  </div>
+  {% if chat.get('tags_messages') and chat['type'] != 'chat' %}
+    <div class="chat-info-tags">
+      <strong>Tags on this page</strong>
+      <div class="forum-object-tags">{% call(tag) tag_collection(chat['tags_messages']) %}{{ tag_badge(tag, count=chat['tags_messages'][tag]) }}{% endcall %}</div>
+    </div>
+  {% endif %}
+{% endcall %}
+
+{% call viewer_dialog('chat-languages', 'Chat languages', 'chat-languages-dialog') %}
+  {% if languages_stats %}
+    <div class="chat-language-breakdown">
+      <div class="chat-language-chart" role="img" aria-label="Message count by language"></div>
+      <ul class="chat-language-list" aria-label="View messages by language">
+        {% set total = languages_stats|sum(attribute='value') %}
+        {% for language in languages_stats %}
+          {% set code = language['name'] %}
+          <li>
+            <a href="{{ url_for('chats_explorer.chats_explorer_chat_lang', lang=code, target=translation_target or none, **object_params) }}">
+              <span class="chat-language-swatch" data-language-swatch aria-hidden="true"></span>
+              <span>{{ all_languages.get(code, code) }} ({{ code }})</span>
+              <span>{{ language['value'] }}{% if total %} · {{ "%.1f"|format(language['value'] * 100 / total) }}%{% endif %}</span>
+            </a>
+          </li>
+        {% endfor %}
+      </ul>
+    </div>
+    <script type="application/json" id="chat-language-data">{{ {'stats': languages_stats, 'names': all_languages}|tojson }}</script>
+  {% else %}
+    <p class="chat-empty">No language statistics available.</p>
+  {% endif %}
+{% endcall %}
+
+{% if messages or channels %}
+  {% call viewer_dialog('chat-reading-options', 'Reading options') %}
+    <form class="chat-option-form" method="get" action="{{ url_for(endpoint) }}">
+      {{ query_fields(translation_params) }}
+      <label for="chat-translation-target">Translate chat</label>
+      <select id="chat-translation-target" name="target">
+        <option value="" {% if not translation_target %}selected{% endif %}>Original only</option>
+        {% if translation_target and translation_target not in translation_languages %}<option value="{{ translation_target }}" selected>{{ all_languages.get(translation_target, translation_target) }}</option>{% endif %}
+        {% for language, label in translation_languages.items() %}
+          <option value="{{ language }}" {% if translation_target == language %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+      <button class="chat-button" type="submit" aria-label="Apply translation">Apply</button>
+    </form>
+    {% if messages %}
+      <form class="chat-option-form" method="get" action="{{ url_for(endpoint) }}">
+        {{ query_fields(dict(id_params, target=translation_target or none)) }}
+        <label for="chat-page-size">Messages per page</label>
+        <input id="chat-page-size" type="number" name="nb" min="1" max="{{ message_page_limit }}" value="{{ pagination['nb'] }}" required>
+        <button class="chat-button" type="submit" aria-label="Apply page size">Apply</button>
+      </form>
+    {% endif %}
+  {% endcall %}
+{% endif %}
+
+{% if messages %}
+  {% call viewer_dialog('chat-date-picker', 'Jump to date') %}
+    <p class="text-muted">Dates on this page</p>
+    <ul class="chat-date-links">
+      {% for date in messages %}
+        <li><a class="chat-button" href="#date_section_{{ date }}" data-chat-date-link><time datetime="{{ date|replace('/', '-') }}">{{ date|chat_date(full=true) }}</time></a></li>
+      {% endfor %}
+    </ul>
+  {% endcall %}
+  {% if pagination.get('nb_pages', 0) > 1 %}
+    {% call viewer_dialog('chat-page-picker', 'Go to page') %}
+      {{ page_navigation(endpoint, nav_params, pagination, 'quick') }}
+    {% endcall %}
+  {% endif %}
+
+  {% call viewer_dialog('chat-image-viewer', 'Image', 'chat-image-dialog') %}
+    <div class="chat-image-viewer-tools">
+      <button class="chat-button" type="button" data-chat-image-step="-1"><i class="fas fa-arrow-left" aria-hidden="true"></i>Previous image</button>
+      <button class="chat-button" type="button" data-chat-image-step="1">Next image<i class="fas fa-arrow-right" aria-hidden="true"></i></button>
+      <button class="chat-button ml-auto" type="button" data-chat-reveal aria-pressed="false">Reveal this image</button>
+    </div>
+    <div class="chat-full-image" tabindex="0" role="region" aria-label="Full-size image">
+      <img class="object_image" alt="">
+    </div>
+    <div class="chat-image-viewer-details"></div>
+  {% endcall %}
+{% endif %}

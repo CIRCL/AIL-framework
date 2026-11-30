@@ -1,0 +1,45 @@
+{% macro query_fields(params) %}
+  {% for key, value in params.items() if value is not none %}
+    <input type="hidden" name="{{ key }}" value="{{ value }}">
+  {% endfor %}
+{% endmacro %}
+
+{% macro page_arrow(endpoint, params, page, label, icon, enabled) %}
+  {% if enabled %}
+    <a class="chat-button chat-page-arrow" href="{{ url_for(endpoint, page=page, **params) }}" aria-label="{{ label }}" title="{{ label }}"><i class="fas {{ icon }}" aria-hidden="true"></i></a>
+  {% else %}
+    <span class="chat-button chat-page-arrow" aria-disabled="true" aria-label="{{ label }}"><i class="fas {{ icon }}" aria-hidden="true"></i></span>
+  {% endif %}
+{% endmacro %}
+
+{% macro page_navigation(endpoint, params, pagination, position) %}
+  {% set current = pagination.get('page', 1) or 1 %}
+  {% set last = pagination.get('nb_pages', 1) or 1 %}
+  <nav class="chat-pagination" aria-label="{{ 'Message pages' if position == 'footer' else 'Quick message navigation' }}">
+    <div class="chat-page-summary">
+      <strong>Page {{ current }} of {{ last }}</strong>
+      <span>{{ pagination.get('nb_first', 1) }}–{{ pagination.get('nb_last', 0) }} of {{ pagination.get('total', 0) }} messages</span>
+    </div>
+    {% if last > 1 %}
+      <div class="chat-page-links">
+        {{ page_arrow(endpoint, params, 1, 'First page', 'fa-angle-double-left', current > 1) }}
+        {{ page_arrow(endpoint, params, current - 1, 'Previous page', 'fa-angle-left', current > 1) }}
+        {% for page in range([1, current - 2]|max, [last, current + 2]|min + 1) %}
+          {% if page == current %}
+            <span class="chat-button chat-active-page" aria-current="page" aria-label="Page {{ page }}">{{ page }}</span>
+          {% else %}
+            <a class="chat-button" href="{{ url_for(endpoint, page=page, **params) }}" aria-label="Page {{ page }}">{{ page }}</a>
+          {% endif %}
+        {% endfor %}
+        {{ page_arrow(endpoint, params, current + 1, 'Next page', 'fa-angle-right', current < last) }}
+        {{ page_arrow(endpoint, params, last, 'Last page', 'fa-angle-double-right', current < last) }}
+      </div>
+      <form class="chat-page-jump" method="get" action="{{ url_for(endpoint) }}">
+        {{ query_fields(params) }}
+        <label for="chat-page-{{ position }}">Go to page</label>
+        <input id="chat-page-{{ position }}" type="number" name="page" min="1" max="{{ last }}" value="{{ current }}" required>
+        <button class="chat-button" type="submit">Go</button>
+      </form>
+    {% endif %}
+  </nav>
+{% endmacro %}

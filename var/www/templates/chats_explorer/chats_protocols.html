@@ -1,95 +1,78 @@
 <!DOCTYPE html>
-<html>
-
+<html lang="en">
 <head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Chats Protocols - AIL</title>
-	<link rel="icon" href="{{ url_for('static', filename='image/ail-icon.png') }}">
-
-  <!-- Core CSS -->
-	<link href="{{ url_for('static', filename='css/bootstrap4.min.css') }}" rel="stylesheet">
-	<link href="{{ url_for('static', filename='css/font-awesome.min.css') }}" rel="stylesheet">
-	<link href="{{ url_for('static', filename='css/dataTables.bootstrap.min.css') }}" rel="stylesheet">
-
-  <!-- JS -->
-	<script src="{{ url_for('static', filename='js/jquery.js')}}"></script>
-	<script src="{{ url_for('static', filename='js/popper.min.js')}}"></script>
-	<script src="{{ url_for('static', filename='js/bootstrap4.min.js')}}"></script>
-	<script src="{{ url_for('static', filename='js/jquery.dataTables.min.js')}}"></script>
-	<script src="{{ url_for('static', filename='js/dataTables.bootstrap.min.js')}}"></script>
-
+  <link rel="icon" href="{{ url_for('static', filename='image/ail-icon.png') }}">
+  <link href="{{ url_for('static', filename='css/bootstrap4.min.css') }}" rel="stylesheet">
+  <link href="{{ url_for('static', filename='css/font-awesome.min.css') }}" rel="stylesheet">
+  <link href="{{ url_for('static', filename='css/chats_protocols.css') }}" rel="stylesheet">
+  <script src="{{ url_for('static', filename='js/jquery.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/popper.min.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/bootstrap4.min.js') }}"></script>
 </head>
-<body>
+<body class="chats-protocols-page">
+  {% include 'nav_bar.html' %}
+  {% set can_request_monitoring = current_user.is_in_role('user_no_api') %}
+  {% set protocol_names = {'discord': 'Discord', 'matrix': 'Matrix', 'rocket-chat': 'Rocket.Chat', 'telegram': 'Telegram'} %}
 
-	{% include 'nav_bar.html' %}
-
-	<div class="container-fluid">
-		<div class="row">
-
-
-			<div class="col-12" id="core_content">
-
-                <h1 class="m-2"><i class="fas fa-comments"></i> Chats Protocols:</h1>
-
-                {% if protocols %}
-                    <div class="d-flex justify-content-around my-2">
-                        {% for meta in protocols %}
-                            <a class="btn btn-light border-secondary" style="" href="{{ url_for('chats_explorer.chats_explorer_networks') }}?protocol={{ meta['id'] }}">
-                                <div class="card-body">
-                                    <h4 class="card-title">
-                                        {% if meta['icon'] %}
-                                            <i class="{{ meta['icon']['style'] }} {{ meta['icon']['icon'] }}"></i>
-                                        {% endif %}
-                                        <b>{{ meta['id'] }}</b>
-                                    </h4>
-                                </div>
-                            </a>
-                        {% endfor %}
-                    </div>
-
-                {% else %}
-                    <h4>No Protocol/Chats Imported</h4>
-                {% endif %}
-
-                <br>
-                <br>
-                <br>
-                <br>
-                <br>
-                <div class="text-center">
-{#                    <img src="{{ url_for('static', filename='image/tm.png') }}" style="max-width: 400px">#}
-                    <div>
-                        <a class="btn btn-light border-secondary" style="" href="{{ url_for('chats_explorer.chat_monitoring_request') }}">
-                            <div class="card-body">
-                                <h4 class="card-title">
-                                    <img src="{{ url_for('static', filename='image/tm.png') }}" style="max-width: 200px">
-                                    <b>Request Chat Monitoring</b>
-                                </h4>
-                            </div>
-                        </a>
-                        {% if is_admin %}
-                            <a class="btn btn-light border-secondary" style="" href="{{ url_for('chats_explorer.chat_monitoring_requests') }}">
-                                <span class="fa-stack">
-                                    <i class="fas fa-stack-2x fa-envelope"></i>
-                                    <i class="fas fa-stack-1x fa-comments text-white"></i>
-                                </span>
-                                <span class="badge badge-primary">{{ nb_new_chats_monitoring_requests }}</span>
-                            </a>
-                        {% endif %}
-                    </div>
-                </div>
-
-            </div>
-
+  <main class="chats-protocols" id="core_content">
+    <header class="chats-protocols-header">
+      <h1>Chats Protocols</h1>
+      {% if can_request_monitoring or is_admin %}
+        <div class="chats-protocols-actions">
+          {% if can_request_monitoring %}
+            <a class="chats-protocols-action chats-protocols-request" href="{{ url_for('chats_explorer.chat_monitoring_request') }}">
+              <img src="{{ url_for('static', filename='image/tm.png') }}" alt="" width="64" height="64">
+              <span>Request chat monitoring</span>
+            </a>
+          {% endif %}
+          {% if is_admin %}
+            <a class="chats-protocols-action" href="{{ url_for('chats_explorer.chat_monitoring_requests') }}">
+              Monitoring requests
+              <span class="chats-protocols-count" aria-hidden="true">{{ nb_new_chats_monitoring_requests }}</span>
+              <span class="sr-only">({{ nb_new_chats_monitoring_requests }} new)</span>
+            </a>
+          {% endif %}
         </div>
-    </div>
+      {% endif %}
+    </header>
 
-<script>
-    $(document).ready(function(){
-        $("#page-Chats-Explorer").addClass("active");
-  });
+    <section aria-labelledby="imported-protocols-heading">
+      <h2 class="chats-protocols-section-title" id="imported-protocols-heading">
+        Imported protocols <span class="chats-protocols-count">{{ protocols|length }}</span>
+      </h2>
+      {% if protocols %}
+        <ul class="chats-protocols-gallery">
+          {% for meta in protocols %}
+            {% set protocol_id = meta['id'] %}
+            {% set icon = meta.get('icon') %}
+            <li>
+              <a class="chats-protocols-card" href="{{ url_for('chats_explorer.chats_explorer_networks', protocol=protocol_id) }}">
+                <span class="chats-protocols-icon" data-protocol="{{ protocol_id }}" aria-hidden="true">
+                  {% if icon and icon['style'] == 'svg' %}
+                    {# SVG markup comes from ChatProtocol.get_icon(). #}
+                    {{ icon['icon']|safe }}
+                  {% elif icon %}
+                    <i class="{{ icon['style'] }} {{ icon['icon'] }}"></i>
+                  {% else %}
+                    <i class="far fa-comments"></i>
+                  {% endif %}
+                </span>
+                <span class="chats-protocols-name">{{ protocol_names.get(protocol_id, protocol_id) }}</span>
+              </a>
+            </li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <p class="chats-protocols-empty">No chat protocols have been imported yet.</p>
+      {% endif %}
+    </section>
+  </main>
 
-</script>
-
+  <script>
+    $('#page-Chats-Explorer').addClass('active').attr('aria-current', 'page');
+  </script>
 </body>
-
 </html>
