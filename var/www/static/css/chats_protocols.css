@@ -1,0 +1,177 @@
+.chats-protocols-page {
+  --protocols-surface: #fff;
+  --protocols-border: #d4dfe9;
+  --protocols-link: #285a87;
+  --protocols-focus: #376ca3;
+  background: #f5f8fb;
+  color: #26394d;
+}
+
+.chats-protocols {
+  max-width: 2200px;
+  margin-inline: auto;
+  padding: clamp(1rem, 3vw, 2rem);
+}
+
+.chats-protocols-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .8rem 1rem;
+  padding-bottom: 1.05rem;
+  border-bottom: 1px solid var(--protocols-border);
+}
+
+.chats-protocols-header h1 {
+  margin: 0;
+  font-size: clamp(1.35rem, 2.6vw, 1.9rem);
+  font-weight: 650;
+  letter-spacing: -.035em;
+}
+
+.chats-protocols-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .5rem;
+}
+
+.chats-protocols-action {
+  display: inline-flex;
+  align-items: center;
+  gap: .35rem;
+  min-height: 44px;
+  padding: .4rem .7rem;
+  border: 1px solid #c9d6e3;
+  border-radius: .38rem;
+  background: var(--protocols-surface);
+  color: var(--protocols-link);
+  font-size: .875rem;
+  font-weight: 600;
+}
+
+.chats-protocols-action:hover {
+  border-color: #a8bfd4;
+  background: #f4f6f8;
+  color: var(--protocols-link);
+  text-decoration: none;
+}
+
+.chats-protocols-request {
+  gap: .625rem;
+  padding: .1875rem 1rem;
+  font-size: .9375rem;
+}
+
+.chats-protocols-request img {
+  flex: none;
+  object-fit: contain;
+}
+
+.chats-protocols-count {
+  display: inline-block;
+  min-width: 1.4rem;
+  padding: .1rem .32rem;
+  border-radius: .28rem;
+  background: #e5edf5;
+  color: #45617b;
+  font-size: .8125rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.chats-protocols-section-title {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .45rem;
+  margin: 1.2rem 0 .75rem;
+  font-size: 1rem;
+  font-weight: 650;
+}
+
+.chats-protocols-gallery {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: .85rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chats-protocols-card {
+  display: grid;
+  grid-template-rows: 5.3rem auto;
+  align-content: start;
+  gap: .65rem;
+  height: 100%;
+  padding: .5rem;
+  border: 1px solid var(--protocols-border);
+  border-radius: .63rem;
+  background: var(--protocols-surface);
+  color: var(--protocols-link);
+  font-weight: 650;
+}
+
+.chats-protocols-card:hover {
+  border-color: #a9bfd4;
+  background: #f0f6fb;
+  color: var(--protocols-link);
+  text-decoration: none;
+}
+
+.chats-protocols-action:focus-visible,
+.chats-protocols-card:focus-visible {
+  outline: 2px solid var(--protocols-focus);
+  outline-offset: 3px;
+}
+
+.chats-protocols-icon {
+  display: grid;
+  place-items: center;
+  border-radius: .4rem;
+  background: #e6eef6;
+  color: #335a7b;
+  font-size: 1.85rem;
+}
+
+.chats-protocols-icon svg {
+  width: 2.25rem;
+  height: 2.25rem;
+}
+
+.chats-protocols-icon[data-protocol="discord"] {
+  background: #e9eafc;
+  color: #4549a4;
+}
+
+.chats-protocols-icon[data-protocol="rocket-chat"] {
+  background: #f8e8ec;
+  color: #a13651;
+}
+
+.chats-protocols-icon[data-protocol="telegram"] {
+  background: #e2f0f8;
+  color: #216b96;
+}
+
+.chats-protocols-name {
+  padding: 0 .2rem .3rem;
+  overflow-wrap: anywhere;
+}
+
+.chats-protocols-empty {
+  margin: 0;
+  padding: 1.5rem;
+  border: 1px dashed #9fb3c5;
+  border-radius: .55rem;
+  color: #53677b;
+}
+
+@media (max-width: 48rem) {
+  .chats-protocols-gallery {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
