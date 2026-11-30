@@ -1,14 +1,14 @@
-.domain-card-results a {
+.domain-card-results a:where(:not(.ail-tag-chip)) {
     color:#45688f;
     text-decoration:none;
 }
 
-.domain-card-results a:hover {
+.domain-card-results a:where(:not(.ail-tag-chip)):hover {
     color:#254e7e;
     text-decoration:none;
 }
 
-.domain-card-results a:focus-visible,
+.domain-card-results a:where(:not(.ail-tag-chip)):focus-visible,
 .domain-card-results button:focus-visible,
 .domain-card-results input:focus-visible {
     outline:2px solid #6d96c6;
@@ -238,21 +238,6 @@
     min-height:24px;
     align-items:center;
     margin-bottom:14px;
-}
-
-.domain-card-results .tags a {
-    font-size:11px;
-    background:#edf3fb;
-    color:#6481a5;
-    border-radius:4px;
-    padding:4px 7px;
-    max-width:100%;
-    overflow-wrap:anywhere;
-}
-
-.domain-card-results .tags .tlp {
-    background:#eff5f1;
-    color:#6c8e76;
 }
 
 .domain-card-results .actions {

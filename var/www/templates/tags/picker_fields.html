@@ -1,0 +1,29 @@
+{% macro picker_fields(data, suffix='') -%}
+    <div class="ail-tag-fields">
+        <div data-tag-field>
+            <label for="ltags{{ suffix }}-search" class="font-weight-bold"><span class="misp-icon misp-icon-taxonomy misp-simple" aria-hidden="true"></span> Taxonomy tags</label>
+            <select class="custom-select custom-select-sm mb-2" aria-label="Filter tags by taxonomy" data-tag-scope>
+                <option value="{{ url_for('tags_ui.get_all_taxonomies_customs_tags') }}">All taxonomies and custom tags</option>
+                <option value="{{ url_for('tags_ui.tag_custum_tags_enabled_json') }}">Custom tags</option>
+                {% for taxonomy in data['active_taxonomies']|sort %}
+                    <option value="{{ url_for('tags_ui.tag_taxonomie_tags_enabled_json', taxonomie=taxonomy) }}">{{ taxonomy }}</option>
+                {% endfor %}
+            </select>
+            <input id="ltags{{ suffix }}-search" class="form-control" type="text" placeholder="Search tags…" autocomplete="off" disabled>
+            <small class="text-muted" role="status" data-tag-status></small>
+            <button class="btn btn-sm btn-link" type="button" data-tag-retry hidden>Retry</button>
+        </div>
+        <div data-tag-field>
+            <label for="ltagsgalaxies{{ suffix }}-search" class="font-weight-bold"><span class="misp-icon misp-icon-galaxy misp-simple" aria-hidden="true"></span> Galaxy tags</label>
+            <select class="custom-select custom-select-sm mb-2" aria-label="Filter tags by galaxy" data-tag-scope>
+                <option value="{{ url_for('tags_ui.tag_galaxies_tags_enabled_json') }}">All galaxies</option>
+                {% for galaxy in data['active_galaxies']|sort %}
+                    <option value="{{ url_for('tags_ui.tag_galaxy_tags_enabled_json', galaxy=galaxy) }}">{{ galaxy }}</option>
+                {% endfor %}
+            </select>
+            <input id="ltagsgalaxies{{ suffix }}-search" class="form-control" type="text" placeholder="Search galaxy tags…" autocomplete="off" disabled>
+            <small class="text-muted" role="status" data-tag-status></small>
+            <button class="btn btn-sm btn-link" type="button" data-tag-retry hidden>Retry</button>
+        </div>
+    </div>
+{%- endmacro %}

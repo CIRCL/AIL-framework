@@ -183,20 +183,18 @@ def tag_confirm():
 @login_user_no_api
 def add_tags():
 
-    tags = request.args.get('tags')
-    tagsgalaxies = request.args.get('tagsgalaxies')
     object_type = request.args.get('type')
-    object_subtype = request.args.get('subtype')
+    object_subtype = request.args.get('subtype', '')
     object_id = request.args.get('id')
 
-    list_tag = tags.split(',')
-    list_tag_galaxies = tagsgalaxies.split(',')
+    list_tag = request.args.getlist('tags[]') or request.args.get('tags', '').split(',')
+    list_tag_galaxies = request.args.getlist('tagsgalaxies[]') or request.args.get('tagsgalaxies', '').split(',')
 
     res = Tag.api_add_obj_tags(tags=list_tag, galaxy_tags=list_tag_galaxies,
                                object_id=object_id, object_type=object_type, object_subtype=object_subtype)
     # error
     if res[1] != 200:
-        return jsonify(res[0])
+        return jsonify(res[0]), res[1]
 
     if request.referrer:
         return redirect(request.referrer)
@@ -351,7 +349,8 @@ def get_obj_by_tags():
     # # TODO: sanitize all
     object_type = request.args.get('object_type')
     subtype = ''  # TODO: handle subtype
-    ltags = request.args.get('ltags')
+    list_tag = request.args.getlist('tag') or request.args.get('ltags', '').split(',')
+    list_tag = list(filter(None, list_tag))
     page = request.args.get('page')
     date_from = request.args.get('date_from')
     date_to = request.args.get('date_to')
@@ -366,17 +365,16 @@ def get_obj_by_tags():
         date_from = None
         date_to = None
 
-    # TODO REFACTOR ME
-    # unpack tags
-    list_tags = ltags.split(',')
-    list_tag = []
-    for tag in list_tags:
-        list_tag.append(tag.replace('"', '\"'))
-
     # object_type
     res = ail_objects.api_sanitize_object_type(object_type)
     if res:
         return jsonify(res)
+
+    if not list_tag:
+        return render_template('tags/search_obj_by_tags.html', dict_tagged={
+            'object_type': object_type, 'object_name': f'{object_type.title()}s',
+            'date': Date.sanitise_date_range(date_from or '', date_to or '', separator='-'),
+        })
 
     # page
     try:
@@ -409,11 +407,7 @@ def get_obj_by_tags():
     dict_tagged['object_type'] = object_type
     dict_tagged['object_name'] = f'{object_type.title()}s'
 
-    if len(list_tag) == 1:
-        dict_tagged['current_tags'] = [ltags.replace('"', '\"')]
-    else:
-        dict_tagged['current_tags'] = list_tag
-    dict_tagged['current_tags_str'] = ltags
+    dict_tagged['current_tags'] = list_tag
 
     if 'date' in dict_obj:
         dict_tagged['date'] = dict_obj['date']

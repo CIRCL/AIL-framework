@@ -32,7 +32,7 @@
             font:inherit;
         }
 
-        .explorer-content button, .explorer-content a, .explorer-content input, .explorer-content select {
+        .explorer-content button, .explorer-content a:where(:not(.ail-tag-chip)), .explorer-content input, .explorer-content select {
             outline-offset:3px;
         }
 
@@ -40,12 +40,12 @@
             cursor:pointer;
         }
 
-        .explorer-content a {
+        .explorer-content a:where(:not(.ail-tag-chip)) {
             color:#45688f;
             text-decoration:none;
         }
 
-        .explorer-content a:hover {
+        .explorer-content a:where(:not(.ail-tag-chip)):hover {
             color:#254e7e;
             text-decoration:none;
         }
@@ -364,7 +364,7 @@
             outline-offset:2px;
         }
 
-        .explorer-content a:focus-visible,
+        .explorer-content a:where(:not(.ail-tag-chip)):focus-visible,
         .explorer-content button:focus-visible,
         .explorer-content select:focus-visible {
             outline:2px solid #6d96c6;

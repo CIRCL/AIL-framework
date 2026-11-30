@@ -1,131 +1,44 @@
-<div id="add_tags_modal" class="modal fade" role="dialog">
-  <div class="modal-dialog modal-lg">
-
-    <div id="add_tags_modal_content" class="modal-content">
-      <div class="modal-header" style="border-bottom: 4px solid #cccccc; background-color: #cccccc; color: #ffffff;">
-        <h4>Add New Tags</h4>
-      </div>
-
-      <div class="modal-body">
-
-        <div class="input-group" >
-          <input id="ltags_add_modal" type="text" class="form-control" autocomplete="off" style="width: 760px">
+{% from 'tags/picker_fields.html' import picker_fields %}
+<div id="add_tags_modal" class="modal fade" tabindex="-1" role="dialog" aria-labelledby="add_tags_title">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h4 class="modal-title" id="add_tags_title"><span class="misp-icon misp-icon-tag misp-simple" aria-hidden="true"></span> Add tags</h4>
+                <button type="button" class="close" data-dismiss="modal" aria-label="Close">&times;</button>
+            </div>
+            <div class="modal-body">
+                {{ picker_fields(modal_add_tags, '_add_modal') }}
+            </div>
+            <div class="modal-footer">
+                <a class="btn btn-link mr-auto" href="{{ url_for('tags_ui.tags_taxonomies') }}" target="_blank"><span class="misp-icon misp-icon-taxonomy misp-simple" aria-hidden="true"></span> Taxonomies</a>
+                <a class="btn btn-link" href="{{ url_for('tags_ui.tags_galaxies') }}" target="_blank"><span class="misp-icon misp-icon-galaxy misp-simple" aria-hidden="true"></span> Galaxies</a>
+                <button type="button" class="btn btn-secondary" data-dismiss="modal">Close</button>
+                <button type="button" class="btn btn-primary" id="add_tags_submit" disabled>Add tags</button>
+            </div>
         </div>
-
-        <div class="dropdown">
-          <button type="button" class="btn btn-info dropdown-toggle mt-1 mb-3" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false" id="dropdown-taxonomie-add-modal">
-             Taxonomie Selected
-          </button>
-          <div class="dropdown-menu dropdown-menu-right" aria-labelledby="dropdown-taxonomie-add-modal"> <!-- TODO: make dropdown-scrollable -->
-            <h6 class="dropdown-header">Taxonomie Tags</h6>
-            <button class="dropdown-item" type="button" id="add-modal-all-tags-taxonomies">All Tags <i class="fas fa-tags"></i></button>
-            <div class="dropdown-divider"></div>
-            {% for taxo in modal_add_tags['active_taxonomies'] %}
-                <button class="dropdown-item" type="button" id="add-modal-{{ taxo }}-id{{ loop.index0 }}">{{ taxo }}</button>
-            {% endfor %}
-          </div>
-        </div>
-
-        <div class="input-group">
-          <input id="ltagsgalaxies_add_modal" type="text" class="form-control" autocomplete="off" style="width: 760px">
-        </div>
-
-        <div class="dropdown">
-          <button type="button" class="btn btn-info dropdown-toggle mt-1" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false" id="dropdown-galaxy-add-modal">
-             Galaxy Selected
-          </button>
-          <div class="dropdown-menu dropdown-menu-right" aria-labelledby="dropdown-galaxy-add-modal"> <!-- TODO: make dropdown-scrollable -->
-            <h6 class="dropdown-header">Galaxy Tags</h6>
-            <button class="dropdown-item" type="button" id="add-modal-all-tags-galaxies">All Tags <i class="fas fa-tags"></i></button>
-            <div class="dropdown-divider"></div>
-            {% for galaxy in modal_add_tags['active_galaxies'] %}
-                <button class="dropdown-item" type="button" id="add-modal-{{ galaxy }}-idgalax{{ loop.index0 }}">{{ galaxy }}</button>
-            {% endfor %}
-          </div>
-        </div>
-
-      </div>
-
-      <div class="modal-footer">
-        <a class="btn btn-link" href="{{ url_for('tags_ui.tags_taxonomies') }}" target="_blank">
-            <span class="label-icon">Taxonomies</span>
-            <i class="fas fa-wrench fa-2x"></i>
-        </a>
-        <a class="btn btn-link" href="{{ url_for('tags_ui.tags_galaxies') }}" target="_blank">
-            <span class="label-icon">Galaxies</span>
-            <i class="fas fa-rocket fa-2x"></i>
-        </a>
-        <button class="btn btn-primary" onclick="addTags()">
-            <i class="fas fa-plus"></i>
-            Add Tags
-        </button>
-        <button type="button" class="btn btn-default" data-dismiss="modal" >Close</button>
-
-      </div>
     </div>
-  </div>
 </div>
 
-<script> // TODO: add tags to PASTE or DOMAIN
-var ltags_modal_add;
-var ltagsgalaxies_modal_add;
+<script>
+    $('#add_tags_modal').one('shown.bs.modal', function () {
+        const tags = AILTagChips.scopedPicker('ltags_add_modal-search', 'ltags_modal_add');
+        const galaxies = AILTagChips.scopedPicker('ltagsgalaxies_add_modal-search', 'ltagsgalaxies_modal_add');
+        const submit = document.getElementById('add_tags_submit');
 
-$.getJSON("{{ url_for('tags_ui.get_all_taxonomies_customs_tags') }}",
-    function(data) {
+        function updateSubmit() {
+            submit.disabled = tags.getValue().length + galaxies.getValue().length === 0;
+        }
 
-      ltags_modal_add = $('#ltags_add_modal').tagSuggest({
-        data: data,
-        maxDropHeight: 200,
-        name: 'ltags_modal_add'
-      });
+        $([tags, galaxies]).on('selectionchange', updateSubmit);
+        submit.addEventListener('click', function () {
+            const url = new URL({{ url_for('tags_ui.add_tags', type=modal_add_tags['object_type'], subtype=modal_add_tags['object_subtype'], id=modal_add_tags['object_id'])|tojson }}, window.location.href);
+            for (const tag of tags.getValue()) {
+                url.searchParams.append('tags[]', tag);
+            }
+            for (const tag of galaxies.getValue()) {
+                url.searchParams.append('tagsgalaxies[]', tag);
+            }
+            window.location.replace(url);
+        });
     });
-
-$.getJSON("{{ url_for('tags_ui.tag_galaxies_tags_enabled_json') }}",
-  function(data) {
-
-    ltagsgalaxies_modal_add = $('#ltagsgalaxies_add_modal').tagSuggest({
-      data: data,
-      maxDropHeight: 200,
-      name: 'ltagsgalaxies_modal_add'
-    });
-  });
-
-jQuery("#add-modal-all-tags-taxonomies").click(function(e){
-        //change input tags list
-      $.getJSON("{{ url_for('tags_ui.get_all_taxonomies_customs_tags') }}",
-        function(data) {
-          ltags_modal_add.setData(data)
-      });
-    });
-
-jQuery("#add-modal-all-tags-galaxies").click(function(e){
-      $.getJSON("{{ url_for('tags_ui.tag_galaxies_tags_enabled_json') }}",
-        function(data) {
-          ltagsgalaxies_modal_add.setData(data)
-      });
-    });
-
-{% for taxo in modal_add_tags['active_taxonomies'] %}
-    jQuery("#add-modal-{{ taxo }}-id{{ loop.index0 }}").click(function(e){
-      $.getJSON("{{ url_for('tags_ui.tag_taxonomie_tags_enabled_json') }}?taxonomie={{ taxo }}",
-        function(data) {
-          ltags_modal_add.setData(data)
-  });
-});
-{% endfor %}
-
-{% for galaxy in modal_add_tags['active_galaxies'] %}
-    jQuery("#add-modal-{{ galaxy }}-idgalax{{ loop.index0 }}").click(function(e){
-      $.getJSON("{{ url_for('tags_ui.tag_galaxy_tags_enabled_json') }}?galaxy={{ galaxy }}",
-        function(data) {
-          ltagsgalaxies_modal_add.setData(data)
-  });
-});
-{% endfor %}
-
-function addTags() {
-  var tags = ltags_modal_add.getValue()
-  var tagsgalaxy = ltagsgalaxies_modal_add.getValue()
-  window.location.replace("{{ url_for('tags_ui.add_tags') }}?tags=" + tags + "&tagsgalaxies=" + tagsgalaxy + "&type={{ modal_add_tags['object_type'] }}&subtype={{ modal_add_tags['object_subtype'] }}&id={{ modal_add_tags['object_id'] }}");
-}
 </script>

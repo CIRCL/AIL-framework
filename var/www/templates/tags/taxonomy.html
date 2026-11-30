@@ -1,7 +1,9 @@
 <!DOCTYPE html>
+{% from 'tags/chip.html' import tag_badge %}
 <html>
 
 <head>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Taxonomy - AIL</title>
 	<link rel="icon" href="{{ url_for('static', filename='image/ail-icon.png') }}">
 
@@ -9,6 +11,7 @@
 	<link href="{{ url_for('static', filename='css/bootstrap4.min.css') }}" rel="stylesheet">
 	<link href="{{ url_for('static', filename='css/font-awesome.min.css') }}" rel="stylesheet">
 	<link href="{{ url_for('static', filename='css/dataTables.bootstrap.min.css') }}" rel="stylesheet">
+	<link href="{{ url_for('static', filename='css/tag-settings.css') }}" rel="stylesheet">
 
   <!-- JS -->
 	<script src="{{ url_for('static', filename='js/jquery.js')}}"></script>
@@ -38,7 +41,7 @@
                 <div class="card">
                     <div class="card-header bg-secondary text-white">
                         <div class="d-flex">
-                            <span class="h3">{{ taxonomy['name'] }}</span>
+                            <span class="h3"><span class="misp-icon misp-icon-taxonomy misp-simple" aria-hidden="true"></span> {{ taxonomy['name'] }}</span>
 
                             <span class="h5 ml-auto">
                                 {% if taxonomy['enabled'] %}
@@ -50,7 +53,7 @@
                         </div>
                     </div>
 
-                    <div class="card-body">
+                    <div class="card-body text-break">
                         {% if taxonomy['expended'] %}
                             <div>{{ taxonomy['expended'] }}</div>
                         {% endif %}
@@ -59,17 +62,19 @@
                         {% if taxonomy['predicates'] %}
                             <br>
                             Predicates:
-                            <table class="table table-sm table-hover">
-                                <tbody>
-                                {% for predicate in taxonomy['predicates'] %}
-                                    <tr>
-                                        <td><b>{{ predicate }}</b></td>
-                                        <td>{{ taxonomy['predicates'][predicate]['expanded'] }}</td>
-                                        <td>{{ taxonomy['predicates'][predicate]['description'] }}</td>
-                                    </tr>
-                                {% endfor %}
-                                </tbody>
-                            </table>
+                            <div class="table-responsive">
+                                <table class="table table-sm table-hover">
+                                    <tbody>
+                                    {% for predicate in taxonomy['predicates'] %}
+                                        <tr>
+                                            <td><b>{{ predicate }}</b></td>
+                                            <td>{{ taxonomy['predicates'][predicate]['expanded'] }}</td>
+                                            <td>{{ taxonomy['predicates'][predicate]['description'] }}</td>
+                                        </tr>
+                                    {% endfor %}
+                                    </tbody>
+                                </table>
+                            </div>
                         {% endif %}
                         {% if taxonomy['refs'] %}
                             <div>Refs: {{ taxonomy['refs'] }}</div>
@@ -93,7 +98,7 @@
                 <form action="{{ url_for('tags_ui.taxonomy_enable_tags') }}" id="checkboxForm">
 				    <input type="hidden" value="{{ taxonomy['name'] }}" name="taxonomy">
 
-                    <table class="table table-bordered table-hover my-4">
+                    <table class="table table-bordered table-hover my-4" id="tag_settings_table">
                         <thead class="bg-dark text-white">
                             <tr>
                                 <th></th>
@@ -107,17 +112,17 @@
                                 <tr>
                                     <td class="text-center">
                                         <div class="custom-control custom-switch">
-                                            <input class="custom-control-input" type="checkbox" name="tags" id="{{ tag['tag'] }}" value="{{ tag['tag'] }}" {% if tag['enabled'] %}checked{% endif %}>
-                                            <label class="custom-control-label" for="{{ tag['tag'] }}"></label>
+                                            <input class="custom-control-input" type="checkbox" name="tags" id="taxonomy-tag-{{ loop.index0 }}" value="{{ tag['tag'] }}" aria-label="Enable {{ tag['tag'] }}" {% if tag['enabled'] %}checked{% endif %}>
+                                            <label class="custom-control-label" for="taxonomy-tag-{{ loop.index0 }}"></label>
                                         </div>
                                     </td>
-                                    <td><span class="badge badge-info">{{ tag['tag'] }}</span></td>
+                                    <td data-search="{{ tag['tag'] }}">{{ tag_badge(tag['tag']) }}</td>
                                     <td>
                                         {% if 'expanded' in tag %}
                                             {{ tag['expanded'] }}
                                         {% endif %}
                                     </td>
-                                    <td>
+                                    <td data-order="{{ 1 if tag['enabled'] else 0 }}">
                                         <div class="text-center">
                                             {% if tag['enabled'] %}
                                                 <div style="color:Green;">
@@ -136,7 +141,7 @@
                     </table>
 
                     <div class="input-group-btn">
-                        <button class="btn btn-primary btn-lg" onclick="submitEnabledTags()">
+                        <button type="submit" class="btn btn-primary btn-lg">
                             <i class="fas fa-check-square"></i> Update Tags
                         </button>
                     </div>
@@ -151,46 +156,6 @@
 
 </body>
 
-<script>
-$(document).ready(function(){
-    $("#navbar-tags").addClass("active");
-    $("#nav_tags_config").removeClass("text-muted");
-
-    table = $('#myTable_').DataTable(
-        {
-            "aLengthMenu": [[5, 10, 15, 20, -1], [5, 10, 15, 20, "All"]],
-            "iDisplayLength": 10,
-            "order": [[ 3, "desc" ]]
-        }
-    );
-
-});
-</script>
-
-<script>
-function submitEnabledTags() {
-    table.destroy();
-	table = $('#myTable_').DataTable(
-		{
-			"iDisplayLength": -1,
-		}
-	);
-
-function toggle_sidebar(){
-	if($('#nav_menu').is(':visible')){
-		$('#nav_menu').hide();
-		$('#side_menu').removeClass('border-right')
-		$('#side_menu').removeClass('col-lg-2')
-		$('#core_content').removeClass('col-lg-10')
-	}else{
-		$('#nav_menu').show();
-		$('#side_menu').addClass('border-right')
-		$('#side_menu').addClass('col-lg-2')
-		$('#core_content').addClass('col-lg-10')
-	}
-}
-
-</script>
-
+{% include 'tags/settings_table_script.html' %}
 
 </html>

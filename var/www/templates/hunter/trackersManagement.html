@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+{% from 'tags/chip.html' import tag_collection, tag_badge %}
 <html>
 <head>
     <meta charset="utf-8">
@@ -277,11 +278,9 @@
 
                 {% if tracker['tags'] %}
                     <div class="tag-list">
-                        {% for tag in tracker['tags'] %}
-                            <a href="{{ url_for('tags_ui.get_obj_by_tags') }}?object_type=item&ltags={{ tag }}">
-                                <span class="badge badge-{{ bootstrap_label[loop.index0 % 5] }}">{{ tag }}</span>
-                            </a>
-                        {% endfor %}
+                        {% call(tag) tag_collection(tracker['tags']) %}
+                            {{ tag_badge(tag, href=url_for('tags_ui.get_obj_by_tags', object_type='item', tag=tag)) }}
+                        {% endcall %}
                     </div>
                 {% endif %}
             </td>

@@ -1,3 +1,4 @@
+{% from 'tags/chip.html' import tag_collection, tag_badge %}
 {% macro screenshot_visibility() %}
     <div class="blur" role="group" aria-label="Screenshot visibility">
         <button type="button" data-blur="0"><i class="fas fa-eye-slash" aria-hidden="true"></i>Hide</button>
@@ -62,9 +63,9 @@
             </dl>
             {% if domain.tags %}
                 <div class="tags">
-                    {% for tag in domain.tags %}
-                        <a {% if tag.startswith('tlp:') %}class="tlp" {% endif %}href="{{ url_for('tags_ui.get_obj_by_tags', object_type='domain', ltags=tag) }}">{{ tag }}</a>
-                    {% endfor %}
+                    {% call(tag) tag_collection(domain.tags) %}
+                        {{ tag_badge(tag, href=url_for('tags_ui.get_obj_by_tags', object_type='domain', tag=tag)) }}
+                    {% endcall %}
                 </div>
             {% endif %}
             <div class="actions">

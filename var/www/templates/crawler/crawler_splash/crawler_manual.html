@@ -648,7 +648,7 @@
                     <fieldset class="capture-optional-settings" data-crawl-only{% if interactive %} hidden disabled{% endif %}>
                         <details class="capture-optional">
                             <summary>Tags <i class="fas fa-chevron-down capture-chevron" aria-hidden="true"></i></summary>
-                            {% with manual_capture_tags=true %}{% include 'tags/block_tags_selector.html' %}{% endwith %}
+                            {% include 'tags/block_tags_selector.html' %}
                         </details>
                         <details class="capture-optional" id="capture-schedule"{% if target_mode != 'single' %} hidden{% endif %}>
                             <summary>Schedule <i class="fas fa-chevron-down capture-chevron" aria-hidden="true"></i></summary>

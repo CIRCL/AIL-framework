@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+{% from 'tags/chip.html' import tag_collection, tag_badge, edit_tag_badge %}
 <html>
 <head>
   <title>Show Domain - AIL</title>
@@ -85,11 +86,9 @@
 
 								<div>
                                     {% include 'modals/edit_tag.html' %}
-									{% for tag in dict_domain['tags'] %}
-                                        <button class="btn btn-{{ bootstrap_label[loop.index0 % 5] }}" data-toggle="modal" data-target="#edit_tags_modal" data-tagid="{{ tag }}" data-objtype="domain" data-objsubtype="" data-objid="{{ dict_domain['domain'] }}">
-                                            {{ tag }}
-                                        </button>
-									{%  endfor %}
+									{% call(tag) tag_collection(dict_domain['tags']) %}
+                                        {{ edit_tag_badge(tag, 'domain', '', dict_domain['domain']) }}
+									{% endcall %}
 									<br>
                                     {% include 'modals/add_tags.html' %}
                                     <button type="button" class="btn btn-light" data-toggle="modal" data-target="#add_tags_modal">
@@ -436,13 +435,9 @@
                                         <div style="line-height:0.9;">{{ item['crawler']["url"] }}</div>
                                     </a>
                                     <div>
-                                      {% for tag in item["tags"] %}
-                                          {% if tag != 'infoleak:submission="crawler"' %}
-                                              <a href="{{ url_for('tags_ui.get_obj_by_tags') }}?object_type=item&ltags={{ tag }}">
-                                                <small class="badge badge-{{ bootstrap_label[loop.index0 % 5] }} pull-left">{{ tag }}</small>
-                                              </a>
-                                          {% endif %}
-                                      {%  endfor %}
+                                      {% call(tag) tag_collection(item["tags"]|reject('equalto', 'infoleak:submission="crawler"')|list) %}
+                                          {{ tag_badge(tag, href=url_for('tags_ui.get_obj_by_tags', object_type='item', tag=tag), classes='pull-left') }}
+                                      {% endcall %}
                                     </div>
                                 </td>
                                 {%if item['crawler']["screenshot"]%}

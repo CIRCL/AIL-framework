@@ -1,3 +1,4 @@
+{% from 'tags/chip.html' import tag_collection %}
 <style>
     .object_image {
         filter: blur(var(--object-image-blur, 5px));
@@ -107,9 +108,7 @@
         {% endif %}
 
         <div class="">
-            {% for tag in meta['tags'] %}
-                <span class="badge badge-{{ bootstrap_label[loop.index0 % 5] }}">{{ tag }}</span>
-            {%  endfor %}
+            {{ tag_collection(meta['tags']) }}
         </div>
 
         {% if meta['subchannels'] %}

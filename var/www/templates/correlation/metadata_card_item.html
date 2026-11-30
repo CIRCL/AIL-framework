@@ -1,3 +1,4 @@
+{% from 'tags/chip.html' import tag_collection %}
 <div class="card my-3">
 	<div class="card-header" style="background-color:#d9edf7;font-size: 15px">
 		<h4 class="text-secondary">{{ dict_object["correlation_id"] }} :</h4>
@@ -33,9 +34,7 @@
 				<br>
 				<div class="mb-3">
 					Tags:
-					{% for tag in dict_object["metadata"]['tags'] %}
-						<span class="badge badge-{{ bootstrap_label[loop.index0 % 5] }}">{{ tag }}</span>
-					{%  endfor %}
+					{{ tag_collection(dict_object["metadata"]['tags']) }}
 				</div>
 				<div class="mb-2 float-right">
 					<a href="{{ url_for('objects_item.showItem')}}?id={{ dict_object["correlation_id"] }}" target="_blank" style="font-size: 15px">

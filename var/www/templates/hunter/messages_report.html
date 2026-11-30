@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+{% from 'tags/chip.html' import tag_collection %}
 <html>
 
 <head>
@@ -129,9 +130,7 @@
                                 <tr>
                                     <td class="text-right"><b>Tags</b></td>
                                     <td>
-                                        {%for tag in meta['tags']%}
-                                            <span class="badge badge-{{ bootstrap_label[loop.index0 % 5] }}">{{ tag }}</span>
-                                        {%endfor%}
+                                        {{ tag_collection(meta['tags']) }}
                                     </td>
                                 </tr>
 

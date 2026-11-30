@@ -560,11 +560,17 @@
             const seen = new Set();
             for (const contribution of this.details(node)) {
                 for (const field of contribution.fields) {
-                    const value = Array.isArray(field.value) ? field.value.join('\n') : field.name === 'First seen' || field.name === 'Last seen' ? readableDate(field.value) : field.value;
+                    const isTagField = field.name === 'Tags';
+                    let value = field.value;
+                    if (!isTagField && Array.isArray(value)) {
+                        value = value.join('\n');
+                    } else if (field.name === 'First seen' || field.name === 'Last seen') {
+                        value = readableDate(value);
+                    }
                     const key = JSON.stringify([field.name, value]);
                     if (!seen.has(key)) {
                         seen.add(key);
-                        rows.push({name: field.name, value});
+                        rows.push({name: field.name, value: isTagField ? AILTagChips.renderList(value) : value});
                     }
                 }
             }
@@ -577,7 +583,9 @@
             wrapper.append(element('div', 'misp-graph-source', 'MISP Modules'));
             const list = element('dl', 'misp-graph-fields');
             for (const row of rows) {
-                list.append(element('dt', '', row.name), element('dd', '', row.value));
+                const description = element('dd');
+                description.append(row.value);
+                list.append(element('dt', '', row.name), description);
             }
             wrapper.append(list);
             return wrapper;

@@ -87,9 +87,7 @@ function mouseover_tooltip_ail_obj(event, d, obj_gid, obj_label, additional_text
             desc = desc + "</dl>"
 
             if (data["tags"]) {
-                data["tags"].forEach(function(tag) {
-                    desc = desc + "<span class=\"badge badge-warning\">"+ sanitize_text(tag) +"</span>";
-                });
+                desc += AILTagChips.renderList(data["tags"]).outerHTML;
             }
 
             if (data["img"]) {

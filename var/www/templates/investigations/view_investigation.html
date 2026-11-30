@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+{% from 'tags/chip.html' import tag_collection, tag_badge %}
 
 <html>
 <head>
@@ -69,9 +70,9 @@
                                         <tr>
                                           <th>Tags</th>
                                           <td>
-                                              {% for tag in metadata['tags'] %}
-                                                  <span class="badge badge-{{ bootstrap_label[loop.index0 % 5] }} pull-left">{{ tag }}</span>
-                                              {% endfor %}
+                                              {% call(tag) tag_collection(metadata['tags']) %}
+                                                  {{ tag_badge(tag, classes='pull-left') }}
+                                              {% endcall %}
                                           </td>
                                         </tr>
                                         <tr>
@@ -202,9 +203,9 @@
 									</a>
 								</td>
 								<td>
-									{% for tag in object['tags'] %}
-										<span class="badge badge-{{ bootstrap_label[loop.index0 % 5] }} pull-left">{{ tag }}</span>
-									{% endfor %}
+									{% call(tag) tag_collection(object['tags']) %}
+										{{ tag_badge(tag, classes='pull-left') }}
+									{% endcall %}
 								</td>
                                 <td>
 									{% if 'comment' in object %}

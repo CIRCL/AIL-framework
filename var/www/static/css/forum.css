@@ -404,11 +404,11 @@
     opacity: .6;
 }
 
-.forum-reading-page :is(button, a, select, input, summary) {
+.forum-reading-page :is(button, a, select, input, summary):where(:not(.ail-tag-chip)) {
     outline-offset: 3px;
 }
 
-.forum-reading-page :is(button, a, summary):focus-visible {
+.forum-reading-page :is(button, a, summary):where(:not(.ail-tag-chip)):focus-visible {
     outline: 2px solid var(--thread-link);
 }
 
@@ -540,15 +540,6 @@
 .forum-reading-page button.forum-object-tag:hover {
     border-color: #9fb3c9;
     background: #dfe9f4;
-}
-
-.forum-reading-page #add_tags_modal :is(.tag-ctn, .tag-res-ctn) {
-    width: 100% !important;
-    max-width: 100%;
-}
-
-.forum-reading-page #add_tags_modal .tag-ctn input {
-    max-width: calc(100% - 42px);
 }
 
 .forum-reading-page .forum-reading-heading > .forum-thread-name-translation {

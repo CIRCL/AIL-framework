@@ -1,3 +1,4 @@
+{% from 'tags/chip.html' import tag_collection %}
 {% from 'forums_explorer/forum_macros.html' import author_name, author_link, author_avatar, post_reaction_label, forum_translation_icon %}
 {% set user = post.get('user-account') or {} %}
 {% set display_name = author_name(user)|trim %}
@@ -79,9 +80,7 @@
       {% endif %}
       {% if in_thread and post.get('tags') %}
         <div class="post-tags" aria-label="Post tags">
-          {% for tag in post['tags'] %}
-            <span class="badge badge-info">{{ tag }}</span>
-          {% endfor %}
+          {{ tag_collection(post['tags']) }}
         </div>
       {% endif %}
     </div>

@@ -1,3 +1,4 @@
+{% from 'tags/chip.html' import tag_collection, tag_badge %}
 <a href="{{ message['link'] }}"
    class="card mb-3 shadow-sm border-0 block-obj text-body text-decoration-none"
    id="{{ message['_id'] }}">
@@ -53,9 +54,9 @@
 
         {% if message.get('tags') and message['tags'] %}
           <div class="mt-2">
-            {% for tag in message['tags'] %}
-              <span class="badge badge-light border mr-1">{{ tag }}</span>
-            {% endfor %}
+            {% call(tag) tag_collection(message['tags']) %}
+              {{ tag_badge(tag, classes='mr-1') }}
+            {% endcall %}
           </div>
         {% endif %}
 

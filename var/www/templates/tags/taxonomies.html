@@ -2,6 +2,7 @@
 <html>
 
 <head>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Taxonomies - AIL</title>
 	<link rel="icon" href="{{ url_for('static', filename='image/ail-icon.png') }}">
 
@@ -9,6 +10,7 @@
 	<link href="{{ url_for('static', filename='css/bootstrap4.min.css') }}" rel="stylesheet">
 	<link href="{{ url_for('static', filename='css/font-awesome.min.css') }}" rel="stylesheet">
 	<link href="{{ url_for('static', filename='css/dataTables.bootstrap.min.css') }}" rel="stylesheet">
+	<link href="{{ url_for('static', filename='css/tag-settings.css') }}" rel="stylesheet">
 
   <!-- JS -->
 	<script src="{{ url_for('static', filename='js/jquery.js')}}"></script>
@@ -30,7 +32,7 @@
 			<div class="col-12 col-lg-10" id="core_content">
 
                 <h3 class="mt-2 text-secondary">
-					<i class="fas fa-tags"></i> Taxonomies:
+					<span class="misp-icon misp-icon-taxonomy misp-simple" aria-hidden="true"></span> Taxonomies:
 				</h3>
 
                 <table class="table table-bordered table-striped table-hover" id="myTable_">
@@ -70,7 +72,7 @@
                                 </td>
                                 <td>
                                     <a class="btn btn-outline-secondary" href="{{ url_for('tags_ui.tags_taxonomy') }}?taxonomy={{ taxonomy }}" data-toggle="tooltip" title="Show or Enable">
-                                        <i class="fas fa-tag"></i>
+                                        <i class="fas fa-eye" aria-hidden="true"></i>
                                     </a>
                                 </td>
                             </tr>
@@ -98,26 +100,11 @@ $(document).ready(function(){
   $("#nav_taxonomies").addClass("active");
 
 
-  $('#myTable_').DataTable({ "lengthMenu": [ 5, 10, 25, 50, 100 ], "pageLength": 15, "order": [[ 3, "desc" ]] });
+  $('#myTable_').DataTable({ "lengthMenu": [ 5, 10, 25, 50, 100 ], "pageLength": 15, "scrollX": true, "order": [[ 3, "desc" ]] });
 
 });
 </script>
 
-<script>
-function toggle_sidebar(){
-	if($('#nav_menu').is(':visible')){
-		$('#nav_menu').hide();
-		$('#side_menu').removeClass('border-right')
-		$('#side_menu').removeClass('col-lg-2')
-		$('#core_content').removeClass('col-lg-10')
-	}else{
-		$('#nav_menu').show();
-		$('#side_menu').addClass('border-right')
-		$('#side_menu').addClass('col-lg-2')
-		$('#core_content').addClass('col-lg-10')
-	}
-}
-</script>
 
 
 </html>

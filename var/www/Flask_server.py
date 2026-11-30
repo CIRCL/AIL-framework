@@ -205,6 +205,7 @@ def list_len(s):
 
 
 app.jinja_env.filters['list_len'] = list_len
+app.jinja_env.globals.update(tag_chip=Tag.get_tag_chip, tag_chip_groups=Tag.get_tag_chip_groups, tag_chip_palette=Tag.get_tag_chip_palette)
 
 # ========= PROXY ========
 app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1)

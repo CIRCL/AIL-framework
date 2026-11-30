@@ -1,21 +1,20 @@
 <!DOCTYPE html>
+{% from 'tags/chip.html' import tag_badge %}
 <html>
 
 <head>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Galaxy - AIL</title>
 	<link rel="icon" href="{{ url_for('static', filename='image/ail-icon.png') }}">
 
   <!-- Core CSS -->
 	<link href="{{ url_for('static', filename='css/bootstrap4.min.css') }}" rel="stylesheet">
 	<link href="{{ url_for('static', filename='css/font-awesome.min.css') }}" rel="stylesheet">
-	<link href="{{ url_for('static', filename='css/dataTables.bootstrap.min.css') }}" rel="stylesheet">
 
   <!-- JS -->
 	<script src="{{ url_for('static', filename='js/jquery.js')}}"></script>
 	<script src="{{ url_for('static', filename='js/popper.min.js')}}"></script>
 	<script src="{{ url_for('static', filename='js/bootstrap4.min.js')}}"></script>
-	<script src="{{ url_for('static', filename='js/jquery.dataTables.min.js')}}"></script>
-	<script src="{{ url_for('static', filename='js/dataTables.bootstrap.min.js')}}"></script>
 
 </head>
 <body>
@@ -52,26 +51,28 @@
                         </div>
                     </div>
 
-                    <div class="card-body">
+                    <div class="card-body text-break">
                         <h3><div class="mb-4">
-                            <span class="badge badge-primary">{{ tag['tag'] }}</span>
+                            {{ tag_badge(tag['tag']) }}
                         </div></h3>
-                        <table class="table table-sm table-hover">
-                            <tbody>
-                                {% if 'description' in tag %}
-                                    <tr>
-                                        <td><b>Description</b></td>
-                                    <td>{{ tag['description'] }}</td>
-                                    </tr>
-                                {% endif %}
-                                {% if 'refs' in tag %}
-                                    <tr>
-                                        <td><b>Refs</b></td>
-                                        <td>{{ tag['refs'] }}</td>
-                                    </tr>
-                                {% endif %}
-                            </tbody>
-                        </table>
+                        <div class="table-responsive">
+                            <table class="table table-sm table-hover">
+                                <tbody>
+                                    {% if 'description' in tag %}
+                                        <tr>
+                                            <td><b>Description</b></td>
+                                        <td>{{ tag['description'] }}</td>
+                                        </tr>
+                                    {% endif %}
+                                    {% if 'refs' in tag %}
+                                        <tr>
+                                            <td><b>Refs</b></td>
+                                            <td>{{ tag['refs'] }}</td>
+                                        </tr>
+                                    {% endif %}
+                                </tbody>
+                            </table>
+                        </div>
 
                         {% if 'meta' in tag %}
                             <hr>
@@ -102,45 +103,10 @@
 </body>
 
 <script>
-$(document).ready(function(){
-    $("#navbar-tags").addClass("active");
-    $("#nav_tags_config").removeClass("text-muted");
-
-    table = $('#myTable_').DataTable(
-        {
-            "aLengthMenu": [[5, 10, 15, 20, -1], [5, 10, 15, 20, "All"]],
-            "iDisplayLength": 10,
-            "order": [[ 3, "desc" ]]
-        }
-    );
-
-});
+    $(function () {
+        $('#navbar-tags, #nav_galaxies').addClass('active');
+        $('#nav_tags_config').removeClass('text-muted');
+    });
 </script>
-
-<script>
-function submitEnabledTags() {
-    table.destroy();
-	table = $('#myTable_').DataTable(
-		{
-			"iDisplayLength": -1,
-		}
-	);
-
-function toggle_sidebar(){
-	if($('#nav_menu').is(':visible')){
-		$('#nav_menu').hide();
-		$('#side_menu').removeClass('border-right')
-		$('#side_menu').removeClass('col-lg-2')
-		$('#core_content').removeClass('col-lg-10')
-	}else{
-		$('#nav_menu').show();
-		$('#side_menu').addClass('border-right')
-		$('#side_menu').addClass('col-lg-2')
-		$('#core_content').addClass('col-lg-10')
-	}
-}
-
-</script>
-
 
 </html>

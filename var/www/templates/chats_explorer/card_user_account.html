@@ -1,3 +1,4 @@
+{% from 'tags/chip.html' import tag_collection, edit_tag_badge %}
 <link href="{{ url_for('static', filename='css/tags.css') }}" rel="stylesheet" type="text/css">
 <link href="{{ url_for('static', filename='css/ail-project.css') }}" rel="stylesheet" type="text/css">
 <script src="{{ url_for('static', filename='js/tags.js') }}"></script>
@@ -79,9 +80,9 @@
         <div class="account-detail mt-3">
             <div class="d-flex align-items-center flex-wrap account-tags">
                 <span class="account-eyebrow mr-3">Tags</span>
-                {% for tag in meta['tags'] %}
-                    <button class="btn btn-sm btn-{{ bootstrap_label[loop.index0 % 5] }}" data-toggle="modal" data-target="#edit_tags_modal" data-tagid="{{ tag }}" data-objtype="{{ meta['type'] }}" data-objsubtype="{{ meta['subtype'] }}" data-objid="{{ meta['id'] }}">{{ tag }}</button>
-                {% endfor %}
+                {% call(tag) tag_collection(meta['tags']) %}
+                    {{ edit_tag_badge(tag, meta['type'], meta['subtype'], meta['id']) }}
+                {% endcall %}
                 <button type="button" class="btn btn-sm btn-outline-secondary" data-toggle="modal" data-target="#add_tags_modal"><i class="fas fa-plus mr-1" aria-hidden="true"></i> Add tag</button>
             </div>
         </div>

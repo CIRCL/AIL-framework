@@ -1,4 +1,5 @@
 {% extends 'crawler/crawler_splash/explorer_vanity_clusters.html' %}
+{% from 'tags/chip.html' import tag_collection, tag_badge %}
 
 {% block vanity_table_assets %}
     <link rel="stylesheet" href="{{ url_for('static', filename='css/crawler-domain-cards.css') }}">
@@ -84,7 +85,13 @@
                             <div><dt>First seen</dt><dd>{{ domain.first_seen|crawler_date }}</dd></div>
                             <div><dt>Last seen</dt><dd>{{ domain.last_check|crawler_date }}</dd></div>
                         </dl>
-                        {% if domain.tags %}<div class="vanity-tags">{% for tag in domain.tags %}<a href="{{ url_for('tags_ui.get_obj_by_tags', object_type='domain', ltags=tag) }}">{{ tag }}</a>{% endfor %}</div>{% endif %}
+                        {% if domain.tags %}
+                            <div class="vanity-tags">
+                                {% call(tag) tag_collection(domain.tags) %}
+                                    {{ tag_badge(tag, href=url_for('tags_ui.get_obj_by_tags', object_type='domain', tag=tag)) }}
+                                {% endcall %}
+                            </div>
+                        {% endif %}
                         <div class="vanity-domain-actions">
                             <a href="{{ domain_url }}">View domain<i class="fas fa-external-link-alt" aria-hidden="true"></i></a>
                             <a class="vanity-correlation" href="{{ url_for('correlation.show_correlation', type='domain', id=domain.id) }}" target="_blank" rel="noopener noreferrer"><i class="fas fa-project-diagram" aria-hidden="true"></i>Correlations</a>

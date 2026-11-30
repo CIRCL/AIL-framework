@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+{% from 'tags/chip.html' import tag_badge %}
 <html>
 
 <head>
@@ -12,6 +13,7 @@
     <link href="{{ url_for('static', filename='css/bootstrap4.min.css') }}" rel="stylesheet">
     <link href="{{ url_for('static', filename='css/font-awesome.min.css') }}" rel="stylesheet">
     <link href="{{ url_for('static', filename='css/dataTables.bootstrap.min.css') }}" rel="stylesheet">
+    <link href="{{ url_for('static', filename='css/tag-settings.css') }}" rel="stylesheet">
     <!-- JS -->
     <script src="{{ url_for('static', filename='js/jquery.js') }}"></script>
     <script src="{{ url_for('static', filename='js/bootstrap4.min.js') }}"></script>
@@ -50,7 +52,7 @@
                         <div class="card-body">
 
                             <div class="text-center">
-                                <img id="misp-logo" src="{{url_for('static', filename='image/misp-logo.png') }}" class="text-center" >
+                                <img class="img-fluid" src="{{ url_for('static', filename='image/misp-logo.png') }}" alt="MISP">
 
                                 <br><br>
 
@@ -93,7 +95,7 @@
                         <div class="card-body">
 
                             <div class="text-center">
-                                <img id="misp-logo" src="{{url_for('static', filename='image/thehive-logo.png') }}" width="500">
+                                <img class="img-fluid" src="{{ url_for('static', filename='image/thehive-logo.png') }}" width="500" alt="TheHive">
                                 <br>
 
                                 {% if meta['thehive']['enabled'] %}
@@ -144,14 +146,14 @@
                                                         <td class="text-center">
                                                             {% if tag in meta['misp']['tags'] %}
                                                                 <div style="display:none;">Enabled</div>
-                                                                <input type="checkbox" value="{{ tag }}" name="tag_enabled_misp" checked>
+                                                                <input type="checkbox" value="{{ tag }}" name="tag_enabled_misp" aria-label="Push {{ tag }} to MISP" checked>
                                                             {% else %}
                                                                 <div style="display:none;">Disabled</div>
-                                                                <input type="checkbox" value="{{ tag }}" name="tag_enabled_misp" >
+                                                                <input type="checkbox" value="{{ tag }}" name="tag_enabled_misp" aria-label="Push {{ tag }} to MISP">
                                                             {% endif %}
                                                         </td>
-                                                        <td>
-                                                            {{ tag }}
+                                                        <td data-search="{{ tag }}">
+                                                            {{ tag_badge(tag) }}
                                                         </td>
                                                     </tr>
                                                 {%  endfor %}
@@ -185,14 +187,14 @@
                                                         <td class="text-center">
                                                             {% if tag in meta['thehive']['tags'] %}
                                                                 <div style="display:none;">Enabled</div>
-                                                                <input type="checkbox" value="{{ tag }}" name="tag_enabled_hive" checked>
+                                                                <input type="checkbox" value="{{ tag }}" name="tag_enabled_hive" aria-label="Push {{ tag }} to TheHive" checked>
                                                             {% else %}
                                                                 <div style="display:none;">Disabled</div>
-                                                                <input type="checkbox" value="{{ tag }}" name="tag_enabled_hive" >
+                                                                <input type="checkbox" value="{{ tag }}" name="tag_enabled_hive" aria-label="Push {{ tag }} to TheHive">
                                                             {% endif %}
                                                         </td>
-                                                        <td>
-                                                            {{ tag }}
+                                                        <td data-search="{{ tag }}">
+                                                            {{ tag_badge(tag) }}
                                                         </td>
                                                     </tr>
                                                 {%  endfor %}
@@ -207,7 +209,7 @@
 
                 </div>
                 <div class="text-center my-4">
-                    <button class="btn btn-primary btn-lg" onclick="submitActiveTags()">
+                    <button class="btn btn-primary btn-lg" type="submit">
                         <i class="fas fa-check-square"></i> Update Tags
                     </button>
                 </div>
@@ -219,45 +221,22 @@
 </body>
 
 <script>
-var table_misp
-var table_hive
-$(document).ready(function(){
-    $("#navbar-tags").addClass("active");
-    $("#nav_tags_export").removeClass("text-muted");
-    $("#nav_auto_push").addClass("active");
+    $(function () {
+        $('#navbar-tags, #nav_auto_push').addClass('active');
+        $('#nav_tags_export').removeClass('text-muted');
 
-		table_misp = $('#myTable_misp').DataTable(
-			{
-				"aLengthMenu": [[5, 10, 15, -1], [5, 10, 15, "All"]],
-				"iDisplayLength": 10,
-				"order": [[ 1, "asc" ]]
-			}
-		);
-
-		table_hive = $('#myTable_hive').DataTable(
-			{
-				"aLengthMenu": [[5, 10, 15, -1], [5, 10, 15, "All"]],
-				"iDisplayLength": 10,
-				"order": [[ 1, "asc" ]]
-			}
-		);
-
-});
-
-  function submitActiveTags(){
-		table_misp.destroy()
-		table_misp = $('#myTable_misp').DataTable(
-			{
-				"iDisplayLength": -1,
-			}
-		);
-		table_hive.destroy()
-		table_hive = $('#myTable_hive').DataTable(
-			{
-				"iDisplayLength": -1,
-			}
-		);
-  }
+        const tables = $('#myTable_misp, #myTable_hive').DataTable({
+            lengthMenu: [[5, 10, 15, -1], [5, 10, 15, 'All']],
+            pageLength: 10,
+            scrollX: true,
+            order: [[1, 'asc']],
+            columnDefs: [{targets: 1, render: {filter: AILTagChips.tableFilterText}}],
+        });
+        $('#checkboxForm').on('submit', function () {
+            // Restore the checkboxes from both tables before the form is serialized.
+            tables.destroy();
+        });
+    });
 </script>
 
 </html>

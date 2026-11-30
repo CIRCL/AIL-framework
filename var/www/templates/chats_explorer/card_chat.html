@@ -1,3 +1,4 @@
+{% from 'tags/chip.html' import tag_collection, edit_tag_badge %}
 <link href="{{ url_for('static', filename='css/tags.css') }}" rel="stylesheet" type="text/css" />
 <script src="{{ url_for('static', filename='js/tags.js') }}"></script>
 
@@ -383,7 +384,7 @@
         <div class="chat-object-section">
             <div class="d-flex flex-column flex-sm-row align-items-sm-center justify-content-between mb-2">
                 <div class="chat-object-section-title mb-2 mb-sm-0">
-                    <i class="fas fa-tags mr-1" aria-hidden="true"></i>
+                    <span class="misp-icon misp-icon-tag misp-simple mr-1" aria-hidden="true"></span>
                     Tags
                 </div>
 
@@ -398,18 +399,9 @@
 
             <div class="chat-object-tags d-flex flex-wrap align-items-center">
                 {% if meta['tags'] %}
-                    {% for tag in meta['tags'] %}
-                        <button class="btn btn-outline-{{ bootstrap_label[loop.index0 % 5] }} btn-sm rounded-pill mr-2 mb-2"
-                                data-toggle="modal"
-                                data-target="#edit_tags_modal"
-                                data-tagid="{{ tag }}"
-                                data-objtype="{{ meta['type'] }}"
-                                data-objsubtype="{{ meta['subtype'] }}"
-                                data-objid="{{ meta['id'] }}"
-                                title="Edit tag {{ tag }}">
-                            {{ tag }}
-                        </button>
-                    {% endfor %}
+                    {% call(tag) tag_collection(meta['tags']) %}
+                        {{ edit_tag_badge(tag, meta['type'], meta['subtype'], meta['id'], classes='mr-2 mb-2') }}
+                    {% endcall %}
                 {% else %}
                     <span class="text-muted small">
                         No tags yet.

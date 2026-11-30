@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+{% from 'tags/chip.html' import tag_collection %}
 <html lang="en">
 <head>
     <meta charset="utf-8">
@@ -46,7 +47,7 @@
                     <a class="investigation-link" href="{{ investigation_url }}"><i class="fas fa-folder" aria-hidden="true"></i><span>{{ investigation['info'] }}</span></a>
                     {% if investigation['tags'] %}
                     <div class="investigation-tags">
-                        {% for tag in investigation['tags'] %}<span class="badge">{{ tag }}</span>{% endfor %}
+                        {{ tag_collection(investigation['tags']) }}
                     </div>
                     {% endif %}
                 </td>

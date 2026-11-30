@@ -126,8 +126,8 @@
             },
 
             /**
-             * @cfg {String} groupBy
-             * <p>JSON property by which the list should be grouped</p>
+             * @cfg {String|Function} groupBy
+             * <p>Property name or function returning a {key, label} for each suggestion</p>
              * Defaults to null
              */
             groupBy: null,
@@ -138,6 +138,12 @@
              * Defaults to <code>false</code>.
              */
             hideTrigger: false,
+
+            /**
+             * @cfg {String} triggerLabel
+             * <p>Accessible label to render the suggestion trigger as a button.</p>
+             */
+            triggerLabel: null,
 
             /**
              * @cfg {Boolean} highlight
@@ -286,6 +292,12 @@
             renderer: null,
 
             /**
+             * @cfg {Function} selectionLayout
+             * <p>Optionally arrange the rendered selection items before inserting them.</p>
+             */
+            selectionLayout: null,
+
+            /**
              * @cfg {Boolean} required
              * <p>Whether or not this field should be required</p>
              * Defaults to false
@@ -367,6 +379,12 @@
              * Defaults to <code>''</code>.
              */
             style: '',
+
+            /**
+             * @cfg {Boolean} openOnClick
+             * <p>Opens suggestions when the input is clicked, including when already focused.</p>
+             */
+            openOnClick: false,
 
             /**
              * @cfg {Boolean} toggleOnClick
@@ -490,6 +508,9 @@
             if (cfg.expanded === true) {
                 this.combobox.detach();
                 cfg.expanded = false;
+                if (cfg.triggerLabel && this.trigger) {
+                    this.trigger.attr('aria-expanded', 'false');
+                }
                 $(this).trigger('collapse', [this]);
             }
         };
@@ -502,6 +523,9 @@
             this.container.addClass('tag-ctn-disabled');
             cfg.disabled = true;
             ms.input.attr('disabled', true);
+            if (cfg.triggerLabel && this.trigger) {
+                this.trigger.prop('disabled', true);
+            }
         };
 
         /**
@@ -520,6 +544,9 @@
             this.container.removeClass('tag-ctn-disabled');
             cfg.disabled = false;
             ms.input.attr('disabled', false);
+            if (cfg.triggerLabel && this.trigger) {
+                this.trigger.prop('disabled', false);
+            }
         };
 
         /**
@@ -529,9 +556,14 @@
         {
             if (!cfg.expanded && (this.input.val().length >= cfg.minChars || this.combobox.children().length > 0)) {
                 this.combobox.appendTo(this.container);
-                self._processSuggestions();
                 cfg.expanded = true;
-                $(this).trigger('expand', [this]);
+                if (cfg.triggerLabel && this.trigger) {
+                    this.trigger.attr('aria-expanded', 'true');
+                }
+                self._processSuggestions();
+                if (cfg.expanded) {
+                    $(this).trigger('expand', [this]);
+                }
             }
         };
 
@@ -710,13 +742,13 @@
                     resHeight = _comboItemHeight * data.length;
                 }
                 else {
-                    for(var grpName in _groups) {
+                    for (var group of _groups.values()) {
                         nbGroups += 1;
                         $('<div/>', {
                             'class': 'tag-res-group',
-                            text: grpName
+                            text: group.label
                         }).appendTo(ms.combobox);
-                        self._renderComboItems(_groups[grpName].items, true);
+                        self._renderComboItems(group.items, true);
                     }
                     resHeight = _comboItemHeight * (data.length + nbGroups);
                 }
@@ -903,20 +935,40 @@
                 ms.input.on("focus", $.proxy(handlers._onInputFocus, this));
                 ms.input.on("click", $.proxy(handlers._onInputClick, this));
 
+                var suggestionsId = cfg.triggerLabel ? 'tag-suggestions-' + cfg.id : 'tag-res-ctn-' + $('div[id^="tag-res-ctn"]').length;
+
                 // holds the trigger on the right side
                 if(cfg.hideTrigger === false) {
-                    ms.trigger = $('<div/>', {
+                    var triggerAttrs = {
                         id: 'tag-trigger-' + $('div[id^="tag-trigger"]').length,
                         'class': 'tag-trigger',
-                        html: '<div class="tag-trigger-ico"></div>'
-                    });
+                        html: '<span class="tag-trigger-ico" aria-hidden="true"></span>'
+                    };
+                    if (cfg.triggerLabel) {
+                        $.extend(triggerAttrs, {
+                            id: 'tag-trigger-' + cfg.id,
+                            type: 'button',
+                            tabindex: -1,
+                            disabled: cfg.disabled,
+                            'aria-label': cfg.triggerLabel,
+                            'aria-controls': suggestionsId,
+                            'aria-expanded': 'false'
+                        });
+                    }
+                    ms.trigger = $(cfg.triggerLabel ? '<button/>' : '<div/>', triggerAttrs);
+                    if (cfg.triggerLabel) {
+                        // Keep keyboard interaction on the search field when using the pointer toggle.
+                        ms.trigger.on('mousedown', function (event) {
+                            event.preventDefault();
+                        });
+                    }
                     ms.trigger.on("click", $.proxy(handlers._onTriggerClick, this));
                     ms.container.append(ms.trigger);
                 }
 
                 // holds the suggestions. will always be placed on focus
                 ms.combobox = $('<div/>', {
-                    id: 'tag-res-ctn-' + $('div[id^="tag-res-ctn"]').length,
+                    id: suggestionsId,
                     'class': 'tag-res-ctn '
                 }).width(w).height(cfg.maxDropHeight);
 
@@ -974,8 +1026,7 @@
                 $("body").on("click", function(e) {
                     if(ms.container.hasClass('tag-ctn-bootstrap-focus') &&
                         ms.container.has(e.target).length === 0 &&
-                        e.target.className.indexOf('tag-res-item') < 0 &&
-                        e.target.className.indexOf('tag-close-btn') < 0 &&
+                        $(e.target).closest('.tag-res-item, .tag-close-btn').length === 0 &&
                         ms.container[0] !== e.target) {
                         handlers._onBlur();
                     }
@@ -1019,7 +1070,11 @@
                 var ref = this, w = 0, inputOffset = 0, items = [],
                     asText = cfg.resultAsString === true && !_hasFocus;
 
-                ms.selectionContainer.find('.tag-sel-item').remove();
+                if (ms._selectionLayout) {
+                    ms._selectionLayout.remove();
+                } else {
+                    ms.selectionContainer.find('.tag-sel-item').remove();
+                }
                 if(ms._valueContainer !== undefined) {
                     ms._valueContainer.remove();
                 }
@@ -1062,7 +1117,12 @@
                     items.push(selectedItemEl);
                 });
 
-                ms.selectionContainer.prepend(items);
+                if (cfg.selectionLayout) {
+                    ms._selectionLayout = $(cfg.selectionLayout(items, _selection));
+                    ms.selectionContainer.prepend(ms._selectionLayout);
+                } else {
+                    ms.selectionContainer.prepend(items);
+                }
                 ms._valueContainer = $('<input/>', {
                     type: 'hidden',
                     name: cfg.name,
@@ -1158,15 +1218,16 @@
                     newSuggestions = newSuggestions.slice(0, cfg.maxSuggestions);
                 }
                 // build groups
-                if(cfg.groupBy !== null) {
-                    _groups = Object.create(null);
+                if (cfg.groupBy !== null) {
+                    _groups = new Map();
                     $.each(newSuggestions, function(index, value) {
-                        if(_groups[value[cfg.groupBy]] === undefined) {
-                            _groups[value[cfg.groupBy]] = {title: value[cfg.groupBy], items: [value]};
+                        var heading = typeof cfg.groupBy === 'function'
+                            ? cfg.groupBy(value)
+                            : {key: value[cfg.groupBy], label: value[cfg.groupBy]};
+                        if (!_groups.has(heading.key)) {
+                            _groups.set(heading.key, {label: heading.label, items: []});
                         }
-                        else {
-                            _groups[value[cfg.groupBy]].items.push(value);
-                        }
+                        _groups.get(heading.key).items.push(value);
                     });
                 }
                 return newSuggestions;
@@ -1190,6 +1251,7 @@
              * @private
              */
             _onBlur: function() {
+                clearTimeout(_timer);
                 ms.container.removeClass('tag-ctn-bootstrap-focus');
                 ms.collapse();
                 _hasFocus = false;
@@ -1251,7 +1313,9 @@
              */
             _onInputClick: function(){
                 if (ms.isDisabled() === false && _hasFocus) {
-                    if (cfg.toggleOnClick === true) {
+                    if (cfg.openOnClick === true) {
+                        ms.expand();
+                    } else if (cfg.toggleOnClick === true) {
                         if (cfg.expanded){
                             ms.collapse();
                         } else {
@@ -1324,6 +1388,11 @@
                     case 13: // enter
                         e.preventDefault();
                         break;
+                    case 27: // escape
+                        if(cfg.expanded) {
+                            e.stopPropagation();
+                        }
+                        break;
                     case 17: // ctrl
                         _ctrlDown = true;
                         break;
@@ -1361,7 +1430,7 @@
 
                 // collapse if escape, but keep focus.
                 if(e.keyCode === 27 && cfg.expanded) {
-                    ms.combobox.height(0);
+                    ms.collapse();
                 }
                 // ignore a bunch of keys
                 if((e.keyCode === 9 && cfg.useTabKey === false) || (e.keyCode > 13 && e.keyCode < 32)) {

@@ -1,3 +1,4 @@
+{% from 'tags/chip.html' import tag_collection, tag_badge, edit_tag_badge %}
 {% macro translated_name(obj) -%}
   <span class="forum-name-translation" data-object-type="{{ obj['type'] }}" data-object-subtype="{{ obj.get('subtype') or '' }}" data-object-id="{{ obj['id'] }}" {% if not obj.get('name_translation') %}hidden{% endif %}>{{ obj.get('name_translation') or '' }}</span>
 {%- endmacro %}
@@ -46,19 +47,19 @@
 {% endmacro %}
 
 {% macro forum_add_tags_button(object_name) %}
-  <button type="button" class="thread-header-button forum-add-tags" data-toggle="modal" data-target="#add_tags_modal" title="Add tags to {{ object_name }}" aria-label="Add tags to {{ object_name }}"><i class="fas fa-tag" aria-hidden="true"></i></button>
+  <button type="button" class="thread-header-button forum-add-tags" data-toggle="modal" data-target="#add_tags_modal" title="Add tags to {{ object_name }}" aria-label="Add tags to {{ object_name }}"><span class="misp-icon misp-icon-tag misp-simple" aria-hidden="true"></span></button>
 {% endmacro %}
 
 {% macro forum_object_tags(tags, obj_type, obj_id, obj_subtype, can_annotate, label) %}
   {% if tags %}
     <div class="forum-object-tags" role="group" aria-label="{{ label }}">
-      {% for tag in tags %}
+      {% call(tag) tag_collection(tags) %}
         {% if can_annotate %}
-          <button type="button" class="forum-object-tag" data-toggle="modal" data-target="#edit_tags_modal" data-tagid="{{ tag }}" data-objtype="{{ obj_type }}" data-objsubtype="{{ obj_subtype }}" data-objid="{{ obj_id }}" title="Edit or remove tag" aria-label="Edit or remove tag {{ tag }}">{{ tag }}</button>
+          {{ edit_tag_badge(tag, obj_type, obj_subtype, obj_id) }}
         {% else %}
-          <span class="forum-object-tag" title="{{ tag }}">{{ tag }}</span>
+          {{ tag_badge(tag) }}
         {% endif %}
-      {% endfor %}
+      {% endcall %}
     </div>
   {% endif %}
 {% endmacro %}

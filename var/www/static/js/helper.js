@@ -64,9 +64,7 @@ function show_obj_tooltip(container, obj_gid) {
             desc = desc + "</dl>"
 
             if (data["tags"]) {
-                data["tags"].forEach(function(tag) {
-                    desc = desc + "<span class=\"badge badge-warning\">"+ sanitize_text(tag) +"</span>";
-                });
+                desc += AILTagChips.renderList(data["tags"]).outerHTML;
             }
 
             /*if (data["img"]) {

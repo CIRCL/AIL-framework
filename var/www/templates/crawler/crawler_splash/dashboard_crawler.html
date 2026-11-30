@@ -249,39 +249,39 @@
             display: none;
         }
 
-        .dashboard-search .tag-ctn,
-        .dashboard-search .tag-res-ctn {
+        .dashboard-search .tag-ctn:where(:not(.ail-tag-picker)),
+        .dashboard-search .tag-ctn:where(:not(.ail-tag-picker)) .tag-res-ctn {
             width: 100% !important;
             max-width: 100%;
         }
 
-        .dashboard-search .tag-ctn input {
+        .dashboard-search .tag-ctn:where(:not(.ail-tag-picker)) input {
             max-width: calc(100% - 42px);
             font-size: 1rem;
         }
 
-        .dashboard-search .tag-ctn {
+        .dashboard-search .tag-ctn:where(:not(.ail-tag-picker)) {
             min-height: 3rem;
             border-color: #ccd7e3;
             border-radius: .5rem;
             box-shadow: none;
         }
 
-        .dashboard-search .tag-sel-ctn {
+        .dashboard-search .tag-ctn:where(:not(.ail-tag-picker)) .tag-sel-ctn {
             padding: .55rem .5rem;
         }
 
-        .dashboard-search .tag-ctn .tag-trigger {
+        .dashboard-search .tag-ctn:where(:not(.ail-tag-picker)) .tag-trigger {
             background: #f5f7fa;
             border-color: #e1e7ef;
             border-radius: 0 .5rem .5rem 0;
         }
 
-        .dashboard-search .tag-ctn .tag-trigger-ico {
+        .dashboard-search .tag-ctn:where(:not(.ail-tag-picker)) .tag-trigger-ico {
             margin-top: 20px;
         }
 
-        .dashboard-search .tag-sel-item {
+        .dashboard-search .tag-ctn:where(:not(.ail-tag-picker)) .tag-sel-item {
             max-width: calc(100% - 10px);
             overflow-wrap: anywhere;
         }
@@ -949,9 +949,13 @@
 
             function navigateSearch(form, values) {
                 const url = new URL(form.action);
-                Object.keys(values).forEach(function (key) {
-                    url.searchParams.set(key, values[key]);
-                });
+                for (const [key, value] of Object.entries(values)) {
+                    if (Array.isArray(value)) {
+                        value.forEach(entry => url.searchParams.append(key, entry));
+                    } else {
+                        url.searchParams.set(key, value);
+                    }
+                }
                 window.location.assign(url.href);
             }
 
@@ -975,7 +979,13 @@
                 $('#' + kind + '-load-status').text('Loading choices…');
                 $('#' + kind + '-retry').prop('hidden', true);
                 $.ajax({url: kind === 'tags' ? config.tagsUrl : config.languagesUrl, dataType: 'json', timeout: 15000}).done(function (data) {
-                    selectors[kind] = $('#dashboard-' + kind).tagSuggest({data: data, sortOrder: 'name', maxDropHeight: 200, name: 'dashboard_' + kind, emptyText: kind === 'tags' ? 'Select tags…' : 'Select languages…', inputCfg: {id: 'dashboard-' + kind + '-input', 'aria-describedby': kind + '-help'}});
+                    const element = '#dashboard-' + kind;
+                    const options = {
+                        data, sortOrder: 'name', maxDropHeight: 200, name: 'dashboard_' + kind,
+                        emptyText: kind === 'tags' ? 'Search tags…' : 'Select languages…',
+                        inputCfg: {id: element.slice(1) + '-input', 'aria-describedby': kind + '-help'},
+                    };
+                    selectors[kind] = kind === 'tags' ? AILTagChips.picker(element, options) : $(element).tagSuggest(options);
                     $('label[for="dashboard-' + kind + '"]').attr('for', 'dashboard-' + kind + '-input');
                     $('#' + kind + '-submit').prop('disabled', data.length === 0);
                     $('#' + kind + '-load-status').text(data.length ? '' : 'No ' + kind + ' are available for stored domains yet.');
@@ -1002,7 +1012,7 @@
                         return;
                     }
                     if (kind === 'tags') {
-                        navigateSearch(this, {ltags: values.join(','), object_type: 'domain'});
+                        navigateSearch(this, {tag: values, object_type: 'domain'});
                     } else {
                         navigateSearch(this, {languages: values.join(','), domain_types: $('#language-network').val()});
                     }

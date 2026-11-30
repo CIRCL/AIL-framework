@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+{% from 'tags/chip.html' import tag_collection, tag_badge %}
 
 <html>
 <head>
@@ -234,9 +235,9 @@
 							<div class="col-12 col-md-3 org-meta-key">Tags</div>
 							<div class="col-12 col-md-9 org-meta-value">
 								{% if meta['tags'] %}
-									{% for tag in meta['tags'] %}
-										<span class="badge badge-{{ bootstrap_label[loop.index0 % 5] }} org-tag">{{ tag }}</span>
-									{% endfor %}
+									{% call(tag) tag_collection(meta['tags']) %}
+										{{ tag_badge(tag, classes='org-tag') }}
+									{% endcall %}
 								{% else %}
 									<span class="org-empty">No tags assigned.</span>
 								{% endif %}

@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+{% from 'tags/chip.html' import tag_collection, tag_badge, edit_tag_badge %}
 <html>
 
 <head>
@@ -93,12 +94,9 @@
                                 <br>
                                 <div class="mb-3">
                                     Tags:
-                                    {% for tag in meta['tags'] %}
-                                        <button class="btn btn-{{ bootstrap_label[loop.index0 % 5] }}" data-toggle="modal" data-target="#edit_tags_modal"
-                                        data-tagid="{{ tag }}" data-objtype="chat" data-objsubtype="{{ meta["subtype"] }}" data-objid="{{ meta["id"] }}">
-                                            {{ tag }}
-                                        </button>
-                                    {%  endfor %}
+                                    {% call(tag) tag_collection(meta['tags']) %}
+                                        {{ edit_tag_badge(tag, 'chat', meta["subtype"], meta["id"]) }}
+                                    {% endcall %}
                                     <button type="button" class="btn btn-light" data-toggle="modal" data-target="#add_tags_modal">
                                         <i class="far fa-plus-square"></i>
                                     </button>
@@ -116,9 +114,9 @@
                     </div>
                 </div>
 
-                {% for tag in mess_tags %}
-                    <span class="badge badge-{{ bootstrap_label[loop.index0 % 5] }}">{{ tag }} <span class="badge badge-light">{{ mess_tags[tag] }}</span></span>
-                {%  endfor %}
+                {% call(tag) tag_collection(mess_tags) %}
+                    {{ tag_badge(tag, count=mess_tags[tag]) }}
+                {% endcall %}
 
                 <div>
                     <div class="list-group d-inline-block">
@@ -158,9 +156,7 @@
                                                     {% endif %}
                                                 </div>
                                                 <pre class="my-0">{{ mess['reply_to']['content'] }}</pre>
-                                                {% for tag in mess['reply_to']['tags'] %}
-                                                    <span class="badge badge-{{ bootstrap_label[loop.index0 % 5] }}">{{ tag }}</span>
-                                                {%  endfor %}
+                                                {{ tag_collection(mess['reply_to']['tags']) }}
                                                 <div class="text-muted small text-nowrap">{{ mess['reply_to']['date'] }}</div>
 {#                                                <div class="">#}
 {#                                                    <a class="btn btn-light btn-sm text-secondary py-0" href="{{ url_for('correlation.show_correlation')}}?type={{ mess['reply_to']['type'] }}&subtype={{ mess['reply_to']['subtype'] }}&id={{ mess['reply_to']['id'] }}"><i class="fas fa-project-diagram"></i></a>#}
@@ -169,9 +165,7 @@
                                             </div>
                                         {% endif %}
                                         <pre class="my-0">{{ mess['content'] }}</pre>
-                                        {% for tag in mess['tags'] %}
-                                            <span class="badge badge-{{ bootstrap_label[loop.index0 % 5] }}">{{ tag }}</span>
-                                        {%  endfor %}
+                                        {{ tag_collection(mess['tags']) }}
                                         <div class="">
                                             <a class="btn btn-light btn-sm text-secondary px-1" href="{{ url_for('correlation.show_correlation')}}?type={{ mess['type'] }}&subtype={{ mess['subtype'] }}&id={{ mess['id'] }}"><i class="fas fa-project-diagram"></i></a>
                                             <a class="btn btn-light btn-sm text-secondary px-1" href="{{ mess['link'] }}"><i class="fas fa-eye"></i></a>

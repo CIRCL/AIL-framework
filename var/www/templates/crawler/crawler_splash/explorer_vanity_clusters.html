@@ -773,22 +773,6 @@
             margin-bottom:10px;
         }
 
-        .vanity-tags a {
-            max-width:100%;
-            padding:3px 6px;
-            border-radius:4px;
-            background:#edf3fb;
-            color:#6a87ad;
-            font-size:11px;
-            line-height:1.4;
-            overflow-wrap:anywhere;
-        }
-
-        .vanity-tags a:nth-child(even) {
-            background:#eff5f1;
-            color:#70927b;
-        }
-
         .vanity-domain-actions {
             display:flex;
             align-items:center;
@@ -889,7 +873,7 @@
             font-size:28px;
         }
 
-        .vanity-page a:focus-visible,.vanity-page button:focus-visible {
+        .vanity-page a:where(:not(.ail-tag-chip)):focus-visible,.vanity-page button:focus-visible {
             outline:2px solid #6d96c6;
             outline-offset:3px;
         }

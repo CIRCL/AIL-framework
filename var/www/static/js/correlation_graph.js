@@ -53,11 +53,9 @@
         desc = desc + '</div>';
 
         if (data.tags) {
-            desc = desc + '<div class="pivotik-tooltip-tags">';
-            data.tags.forEach(function(tag) {
-                desc = desc + '<span class="badge badge-warning">' + sanitize_text(tag) + '</span> ';
-            });
-            desc = desc + '</div>';
+            const tags = AILTagChips.renderList(data.tags);
+            tags.className = 'pivotik-tooltip-tags';
+            desc += tags.outerHTML;
         }
 
         if (data.img) {
@@ -214,7 +212,8 @@
                 return key && value !== null && value !== undefined && value !== '' && !SIDEBAR_HIDDEN_KEYS.has(key);
             })
             .map(function(entry) {
-                return { name: entry[0], value: entry[1] };
+                const [name, value] = entry;
+                return {name, value: name === 'tags' && Array.isArray(value) ? AILTagChips.renderList(value) : value};
             }).concat(all_graph.misp_expansion?.properties(element) || []);
     }
 

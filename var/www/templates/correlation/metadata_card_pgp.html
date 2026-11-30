@@ -1,3 +1,4 @@
+{% from 'tags/chip.html' import tag_collection, edit_tag_badge %}
 <link href="{{ url_for('static', filename='css/tags.css') }}" rel="stylesheet" type="text/css" />
 <script src="{{ url_for('static', filename='js/tags.js') }}"></script>
 
@@ -52,12 +53,9 @@
 				<br>
 				<div class="mb-3">
 					Tags:
-					{% for tag in dict_object["metadata"]['tags'] %}
-						<button class="btn btn-{{ bootstrap_label[loop.index0 % 5] }}" data-toggle="modal" data-target="#edit_tags_modal"
-						data-tagid="{{ tag }}" data-objtype="decoded" data-objsubtype="" data-objid="{{ dict_object["correlation_id"] }}">
-							{{ tag }}
-						</button>
-					{%  endfor %}
+					{% call(tag) tag_collection(dict_object["metadata"]['tags']) %}
+						{{ edit_tag_badge(tag, 'decoded', '', dict_object["correlation_id"]) }}
+					{% endcall %}
 					<button type="button" class="btn btn-light" data-toggle="modal" data-target="#add_tags_modal">
           	            <i class="far fa-plus-square"></i>
                     </button>

@@ -1,0 +1,20 @@
+<script>
+    $(function () {
+        $('#navbar-tags').addClass('active');
+        $('#nav_tags_config').removeClass('text-muted');
+
+        const table = $('#tag_settings_table').DataTable({
+            lengthMenu: [10, 25, 50, 100],
+            scrollX: true,
+            order: [[3, 'desc']],
+            columnDefs: [
+                {targets: 0, orderable: false, searchable: false},
+                {targets: 1, render: {filter: AILTagChips.tableFilterText}},
+            ],
+        });
+        $('#checkboxForm').on('submit', function () {
+            // Restore the controls from every page before the browser serializes the form.
+            table.destroy();
+        });
+    });
+</script>

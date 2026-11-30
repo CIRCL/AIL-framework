@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+{% from 'tags/chip.html' import tag_collection, tag_badge %}
 <html>
 
 <head>
@@ -90,11 +91,9 @@
                           <div style="line-height:0.9;">{{ dict_obj['id'] }}</div>
                         </a>
                         <div class="mb-2">
-  				                {% for tag in dict_obj['tags'] %}
-    				                <a href="{{ url_for('tags_ui.get_obj_by_tags') }}?object_type={{dict_tagged['object_type']}}&ltags={{ tag }}">
-    				                  <span class="badge badge-{{ bootstrap_label[loop.index0 % 5] }}">{{ tag }}</span>
-    				                </a>
-  				                {%  endfor %}
+                          {% call(tag) tag_collection(dict_obj['tags']) %}
+                            {{ tag_badge(tag, href=url_for('tags_ui.get_obj_by_tags', object_type=dict_tagged['object_type'], tag=tag)) }}
+                          {% endcall %}
   				              </div>
                       </td>
   				            <td class="pb-0">
@@ -121,11 +120,9 @@
                           <div style="line-height:0.9;">{{ dict_obj['id'] }}</div>
                         </a>
                         <div class="mb-2">
-                          {% for tag in dict_obj['tags'] %}
-                            <a href="{{ url_for('tags_ui.get_obj_by_tags') }}?object_type={{dict_tagged['object_type']}}&ltags={{ tag }}">
-                              <span class="badge badge-{{ bootstrap_label[loop.index0 % 5] }}">{{ tag }}</span>
-                            </a>
-                          {%  endfor %}
+                          {% call(tag) tag_collection(dict_obj['tags']) %}
+                            {{ tag_badge(tag, href=url_for('tags_ui.get_obj_by_tags', object_type=dict_tagged['object_type'], tag=tag)) }}
+                          {% endcall %}
                         </div>
                       </td>
                     </tr>
@@ -140,11 +137,9 @@
                                     <div style="line-height:0.9;">{{ dict_obj['id'] }}</div>
                                 </a>
                                 <div class="mb-2">
-                                    {% for tag in dict_obj['tags'] %}
-                                        <a href="{{ url_for('tags_ui.get_obj_by_tags') }}?object_type={{dict_tagged['object_type']}}&ltags={{ tag }}">
-                                            <span class="badge badge-{{ bootstrap_label[loop.index0 % 5] }}">{{ tag }}</span>
-                                        </a>
-                                    {%  endfor %}
+                                    {% call(tag) tag_collection(dict_obj['tags']) %}
+                                        {{ tag_badge(tag, href=url_for('tags_ui.get_obj_by_tags', object_type=dict_tagged['object_type'], tag=tag)) }}
+                                    {% endcall %}
                                 </div>
                             </td>
                         </tr>
@@ -159,11 +154,9 @@
                                     <div style="line-height:0.9;">{{ dict_obj['id'] }}</div>
                                 </a>
                                 <div class="mb-2">
-                                    {% for tag in dict_obj['tags'] %}
-                                        <a href="{{ url_for('tags_ui.get_obj_by_tags') }}?object_type={{dict_tagged['object_type']}}&ltags={{ tag }}">
-                                            <span class="badge badge-{{ bootstrap_label[loop.index0 % 5] }}">{{ tag }}</span>
-                                        </a>
-                                    {%  endfor %}
+                                    {% call(tag) tag_collection(dict_obj['tags']) %}
+                                        {{ tag_badge(tag, href=url_for('tags_ui.get_obj_by_tags', object_type=dict_tagged['object_type'], tag=tag)) }}
+                                    {% endcall %}
                                 </div>
                             </td>
                         </tr>
@@ -177,11 +170,9 @@
                           <div style="line-height:0.9;">{{ dict_obj['id'] }}</div>
                         </a>
                         <div class="mb-2">
-                          {% for tag in dict_obj['tags'] %}
-                            <a href="{{ url_for('tags_ui.get_obj_by_tags') }}?object_type={{dict_tagged['object_type']}}&ltags={{ tag }}">
-                              <span class="badge badge-{{ bootstrap_label[loop.index0 % 5] }}">{{ tag }}</span>
-                            </a>
-                          {%  endfor %}
+                          {% call(tag) tag_collection(dict_obj['tags']) %}
+                            {{ tag_badge(tag, href=url_for('tags_ui.get_obj_by_tags', object_type=dict_tagged['object_type'], tag=tag)) }}
+                          {% endcall %}
                         </div>
                       </td>
                     </tr>
@@ -196,11 +187,9 @@
                           <div style="line-height:0.9;">{{ dict_obj['id'] }}</div>
                         </a>
                         <div class="mb-2">
-                          {% for tag in dict_obj['tags'] %}
-                            <a href="{{ url_for('tags_ui.get_obj_by_tags') }}?object_type={{dict_tagged['object_type']}}&ltags={{ tag }}">
-                              <span class="badge badge-{{ bootstrap_label[loop.index0 % 5] }}">{{ tag }}</span>
-                            </a>
-                          {%  endfor %}
+                          {% call(tag) tag_collection(dict_obj['tags']) %}
+                            {{ tag_badge(tag, href=url_for('tags_ui.get_obj_by_tags', object_type=dict_tagged['object_type'], tag=tag)) }}
+                          {% endcall %}
                         </div>
                       </td>
                       <td class="pb-0">
@@ -220,11 +209,9 @@
                           <div style="line-height:0.9;">{{ dict_obj['id'] }}</div>
                         </a>
                         <div class="mb-2">
-                          {% for tag in dict_obj['tags'] %}
-                            <a href="{{ url_for('tags_ui.get_obj_by_tags') }}?object_type={{dict_tagged['object_type']}}&ltags={{ tag }}">
-                              <span class="badge badge-{{ bootstrap_label[loop.index0 % 5] }}">{{ tag }}</span>
-                            </a>
-                          {%  endfor %}
+                          {% call(tag) tag_collection(dict_obj['tags']) %}
+                            {{ tag_badge(tag, href=url_for('tags_ui.get_obj_by_tags', object_type=dict_tagged['object_type'], tag=tag)) }}
+                          {% endcall %}
                         </div>
                       </td>
                       <td class="pb-0">{{ dict_obj['first_seen'] }}</td>
@@ -242,7 +229,7 @@
         {%if 'tagged_obj' in dict_tagged%}
           {% with page=dict_tagged['page'], nb_page_max=dict_tagged['nb_pages'],  nb_first_elem=dict_tagged['nb_first_elem'], nb_last_elem=dict_tagged['nb_last_elem'], nb_all_elem=dict_tagged['nb_all_elem'] %}
             {% set object_name= dict_tagged['object_name'] %}
-            {% set target_url=url_for('tags_ui.get_obj_by_tags') + "?object_type=" + dict_tagged['object_type'] + "&ltags=" + dict_tagged['current_tags_str'] %}
+            {% set target_url=url_for('tags_ui.get_obj_by_tags', object_type=dict_tagged['object_type'], tag=dict_tagged['current_tags']) %}
             {%if dict_tagged["object_type"]=="item" or dict_tagged["object_type"]=="message"%}
               {% set target_url= target_url + "&date_from=" + dict_tagged['date']['date_from'] + "&date_to=" + dict_tagged['date']['date_to'] %}
             {%endif%}
@@ -256,11 +243,11 @@
                     - {{ dict_tagged['date']['date_to'][0:4] }}-{{ dict_tagged['date']['date_to'][4:6] }}-{{ dict_tagged['date']['date_to'][6:8] }} No Result
                 </h2>
             {% endif %}
-            {% for tag in dict_tagged['current_tags'] %}
-                <span class="badge badge-secondary my-1">{{ tag }}"</span>
-            {% endfor %}
+            {% call(tag) tag_collection(dict_tagged['current_tags']) %}
+                {{ tag_badge(tag, classes='my-1') }}
+            {% endcall %}
             {% if dict_tagged['tag_last_seen'] %}
-                <h3 class="mt-2">Last Result: <a href="{{ url_for('tags_ui.get_obj_by_tags')}}?object_type={{ dict_tagged['object_type'] }}&ltags={{ dict_tagged['current_tags_str'] }}">{{ dict_tagged['tag_last_seen'][0:4] }}-{{ dict_tagged['tag_last_seen'][4:6] }}-{{ dict_tagged['tag_last_seen'][6:8] }}</a></h3>
+                <h3 class="mt-2">Last Result: <a href="{{ url_for('tags_ui.get_obj_by_tags', object_type=dict_tagged['object_type'], tag=dict_tagged['current_tags']) }}">{{ dict_tagged['tag_last_seen'][0:4] }}-{{ dict_tagged['tag_last_seen'][4:6] }}-{{ dict_tagged['tag_last_seen'][6:8] }}</a></h3>
             {% endif %}
         {%endif%}
 
@@ -290,21 +277,6 @@ $(document).ready(function(){
 });
 </script>
 
-<script>
-function toggle_sidebar(){
-	if($('#nav_menu').is(':visible')){
-		$('#nav_menu').hide();
-		$('#side_menu').removeClass('border-right')
-		$('#side_menu').removeClass('col-lg-2')
-		$('#core_content').removeClass('col-lg-10')
-	}else{
-		$('#nav_menu').show();
-		$('#side_menu').addClass('border-right')
-		$('#side_menu').addClass('col-lg-2')
-		$('#core_content').addClass('col-lg-10')
-	}
-}
-</script>
 
 
 </html>

@@ -318,14 +318,14 @@
     overflow-wrap: anywhere;
 }
 
-.domain-cell a {
+.domain-cell a:where(:not(.ail-tag-chip)) {
     color: #315b87;
     font-size: 15px;
     font-weight: 500;
     text-decoration: none;
 }
 
-.domain-cell a:hover {
+.domain-cell a:where(:not(.ail-tag-chip)):hover {
     text-decoration: underline;
     text-underline-offset: 3px;
 }

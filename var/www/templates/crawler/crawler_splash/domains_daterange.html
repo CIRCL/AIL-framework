@@ -1,3 +1,4 @@
+{% from 'tags/chip.html' import tag_collection, tag_badge %}
 {% from 'crawler/menu_navbar.html' import dashboard_icon %}
 {% from 'crawler/results_pagination.html' import numbered_pages %}
 <!DOCTYPE html>
@@ -85,17 +86,6 @@
             flex-wrap: wrap;
             gap: 5px;
             margin-top: 4px;
-        }
-
-        .domain-tags a {
-            display: inline-block;
-            padding: 2px 6px;
-            border: 1px solid #dfe8f1;
-            border-radius: 4px;
-            background: #f8fafc;
-            color: #496784;
-            font-size: 12px;
-            line-height: 1.3;
         }
 
         .results-paging {
@@ -247,9 +237,9 @@
                                         <a href="{{ url_for('crawler_splash.showDomain', domain=domain.id) }}" target="_blank" rel="noopener noreferrer">{{ domain.id }}</a>
                                         {% if domain.tags %}
                                             <div class="domain-tags">
-                                                {% for tag in domain.tags %}
-                                                    <a href="{{ url_for('tags_ui.get_obj_by_tags', object_type='domain', ltags=tag) }}">{{ tag }}</a>
-                                                {% endfor %}
+                                                {% call(tag) tag_collection(domain.tags) %}
+                                                    {{ tag_badge(tag, href=url_for('tags_ui.get_obj_by_tags', object_type='domain', tag=tag)) }}
+                                                {% endcall %}
                                             </div>
                                         {% endif %}
                                     </td>

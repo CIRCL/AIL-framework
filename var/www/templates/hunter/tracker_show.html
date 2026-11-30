@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+{% from 'tags/chip.html' import tag_collection, tag_badge %}
 <html>
 
 <head>
@@ -302,9 +303,7 @@
                                             <span class="tracker-detail-label">Tags</span>
                                             <div class="tracker-detail-value">
                                                 <div class="tracker-chip-list justify-content-end">
-                                        {%for tag in meta['tags']%}
-                                            <span class="badge badge-{{ bootstrap_label[loop.index0 % 5] }}">{{ tag }}</span>
-                                        {%endfor%}
+                                        {{ tag_collection(meta['tags']) }}
                                                 </div>
                                             </div>
                                         </div>
@@ -624,9 +623,9 @@
                                     {% include 'hunter/block_match_context.html' %}
                                     {% if object['tags'] %}
                                         <div>
-                                            {% for tag in object['tags'] %}
-                                                <span class="badge badge-{{ bootstrap_label[loop.index0 % 5] }} pull-left">{{ tag }}</span>
-                                            {% endfor %}
+                                            {% call(tag) tag_collection(object['tags']) %}
+                                                {{ tag_badge(tag, classes='pull-left') }}
+                                            {% endcall %}
                                         </div>
                                     {% endif %}
 								</td>

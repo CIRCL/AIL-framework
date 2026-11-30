@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+{% from 'tags/chip.html' import tag_collection, tag_badge %}
 
 <html>
 <head>
@@ -45,9 +46,9 @@
 									<td class="text-right"><b>Tags Filter</b></td>
 									<td>
 										<div>
-											{% for tag in queue_metadata['tags'] %}
-												<span class="badge badge-{{ bootstrap_label[loop.index0 % 5] }} pull-left">{{ tag }}</span>
-											{% endfor %}
+											{% call(tag) tag_collection(queue_metadata['tags']) %}
+												{{ tag_badge(tag, classes='pull-left') }}
+											{% endcall %}
 										</div>
 									</td>
 								</tr>

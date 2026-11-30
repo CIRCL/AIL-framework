@@ -9,6 +9,7 @@ import os
 import json
 import sys
 
+from functools import lru_cache
 from glob import glob
 
 sys.path.append(os.environ['AIL_BIN'])
@@ -18,6 +19,7 @@ sys.path.append(os.environ['AIL_BIN'])
 from lib.ConfigLoader import ConfigLoader
 from lib import ail_core
 from lib import item_basic
+from lib import tag_chips
 from packages import Date
 
 from pytaxonomies import Taxonomies
@@ -366,11 +368,7 @@ def get_galaxy_meta(galaxy_name, nb_active_tags=False):
     galaxy = get_galaxy(galaxy_name)
     meta = {'name': galaxy.name, 'namespace': galaxy.namespace, 'description': galaxy.description,
             'type': galaxy.type, 'version': galaxy.version, 'enabled': is_galaxy_enabled(galaxy.type)}
-    icon = galaxy.icon
-    if icon == 'android' or icon == 'optin-monster' or icon == 'internet-explorer' or icon == 'btc':
-        meta['icon'] = f'fab fa-{icon}'
-    else:
-        meta['icon'] = f'fas fa-{icon}'
+    meta['icon'] = tag_chips.galaxy_icon_class(galaxy.icon)
     if nb_active_tags:
         meta['nb_active_tags'] = get_galaxy_nb_tags_enabled(galaxy.type)
         meta['nb_tags'] = len(get_galaxy_tags(galaxy.type))
@@ -383,20 +381,18 @@ def get_galaxies_meta():
     return galaxies
 
 def get_galaxy_tag_meta(galaxy_type, tag):
+    prefix = f'misp-galaxy:{galaxy_type}="'
+    if not galaxy_type or not tag or not tag.startswith(prefix) or not tag.endswith('"'):
+        return {}
     cluster = get_cluster(galaxy_type)
     if not cluster:
         return {}
-    try:
-        tag_val = tag.rsplit('=', 1)[1][1:-1]
-    except:
-        return {}
-    cluster_val = cluster.cluster_values.get(tag_val)
+    cluster_val = cluster.get(tag[len(prefix):-1])
     if not cluster_val:
         return {}
     meta = cluster_val.to_dict()
     if 'meta' in meta:
-        meta['meta'] = json.loads(meta.get('meta').to_json())
-        meta['meta'] = json.dumps(meta['meta'], ensure_ascii=False, indent=4)
+        meta['meta'] = json.dumps(cluster_val.meta.to_dict(), ensure_ascii=False, indent=4, sort_keys=True)
     meta['tag'] = f'misp-galaxy:{galaxy_type}="{cluster_val.value}"'
     meta['enabled'] = is_galaxy_tag_enabled(galaxy_type, meta['tag'])
     return meta
@@ -445,6 +441,8 @@ def get_cluster_meta(cluster_type, tags=False, enabled=False):
     meta = {'name': cluster.name, 'type': cluster.type, 'source': cluster.source,
             'authors': cluster.authors, 'description': cluster.description, 'version': cluster.version,
             'category': cluster.category}
+    galaxy = get_galaxy(cluster_type)
+    meta['icon'] = tag_chips.galaxy_icon_class(galaxy.icon) if galaxy else ''
     if enabled:
         meta['enabled'] = is_galaxy_enabled(cluster_type)
     if tags:
@@ -1145,7 +1143,7 @@ def get_tag_dislay_name(tag):
     if not tag_synonyms:
         return tag
     else:
-        return tag + ', '.join(tag_synonyms)
+        return f'{tag} - synonyms: {", ".join(sorted(tag_synonyms))}'
 
 def get_tags_selector_dict(tags):
     list_tags = []
@@ -1161,6 +1159,23 @@ def get_tags_selector_data():
     dict_selector['active_taxonomies'] = get_active_taxonomies()
     dict_selector['active_galaxies'] = get_active_galaxies()
     return dict_selector
+
+@lru_cache(maxsize=1)
+def get_tag_chip_palette():
+    palettes = tag_chips.taxonomy_palettes(TAXONOMIES[name] for name in get_taxonomies())
+    galaxies = {}
+    for galaxy_type in get_galaxies():
+        galaxy = get_galaxy(galaxy_type)
+        galaxies[galaxy_type] = (galaxy.name, tag_chips.galaxy_hue(galaxy.name), tag_chips.galaxy_icon_class(galaxy.icon))
+    return {'taxonomies': palettes, 'galaxies': galaxies}
+
+@lru_cache(maxsize=4096)
+def get_tag_chip(tag):
+    palette = get_tag_chip_palette()
+    return tag_chips.describe(tag, palette['taxonomies'], palette['galaxies'])
+
+def get_tag_chip_groups(tags):
+    return tag_chips.group_by_namespace(get_tag_chip(tag) for tag in tags)
 
 def get_min_tag(tag):
     tag = tag.split('=')
@@ -1589,20 +1604,15 @@ def get_domain_vanity_tags():
 
 def add_obj_tags(object_id, object_subtype, object_type, tags=[], galaxy_tags=[]):
     for tag in tags:
-        if tag:
-            taxonomy = get_taxonomie_from_tag(tag)
-            if is_taxonomy_tag_enabled(taxonomy, tag) or is_custom_tag_enabled(tag):
-                add_object_tag(tag, object_type, object_id, object_subtype)
-            else:
-                return {'status': 'error', 'reason': 'Tags or Galaxy not enabled', 'value': tag}, 400
+        if tag and not (is_taxonomy_tag_enabled(get_taxonomie_from_tag(tag), tag) or is_custom_tag_enabled(tag)):
+            return {'status': 'error', 'reason': 'Tags or Galaxy not enabled', 'value': tag}, 400
 
     for tag in galaxy_tags:
-        if tag:
-            galaxy = get_galaxy_from_tag(tag)
-            if is_galaxy_tag_enabled(galaxy, tag):
-                add_object_tag(tag, object_type, object_id, object_subtype)
-            else:
-                return {'status': 'error', 'reason': 'Tags or Galaxy not enabled', 'value': tag}, 400
+        if tag and not is_galaxy_tag_enabled(get_galaxy_from_tag(tag), tag):
+            return {'status': 'error', 'reason': 'Tags or Galaxy not enabled', 'value': tag}, 400
+
+    for tag in filter(None, [*tags, *galaxy_tags]):
+        add_object_tag(tag, object_type, object_id, object_subtype)
 
 # TEMPLATE + API QUERY
 # WARNING CHECK IF OBJECT EXISTS

@@ -21,13 +21,13 @@
 				</div>
 			{%endif%}
 
-			<div class="input-group mb-3">
+			<div class="input-group align-items-start mb-3">
 			  <div class="input-group-prepend">
-					<button class="btn btn-outline-danger" type="button" id="button-clear-tags" style="z-index: 1;" onclick="emptyTags()">
+					<button class="btn btn-outline-danger" type="button" id="button-clear-tags" aria-label="Clear tags" onclick="emptyTags()">
 						<i class="fas fa-eraser"></i>
 					</button>
 			  </div>
-				<input id="ltags" name="ltags" type="text" class="form-control" aria-describedby="button-clear-tags" autocomplete="off">
+				<input id="ltags" name="ltags" type="text" class="form-control" autocomplete="off">
 			</div>
 
 			<button class="btn btn-primary" type="button" id="button-search-tags" onclick="searchTags()">
@@ -42,11 +42,11 @@
 <script src="{{ url_for('static', filename='js/tags.js') }}"></script>
 <script>
   var ltags;
-  $.getJSON("{{ url_for('tags_ui.get_all_obj_tags') }}?object_type={{ object_type }}",
+  $.getJSON({{ url_for('tags_ui.get_all_obj_tags', object_type=object_type)|tojson }},
     function(data) {
-      ltags = $('#ltags').tagSuggest({
+      ltags = AILTagChips.picker('#ltags', {
         data: data,
-				value: [{%if "current_tags"%}{% for tag in current_tags %}{{tag|tojson}},{%endfor%}{%endif%}],
+        value: {{ current_tags|default([])|tojson }},
         sortOrder: 'name',
         maxDropHeight: 200,
         name: 'ltags'
@@ -54,17 +54,23 @@
   });
 
   function searchTags() {
-  	var data = ltags.getValue();
-		var parameter = "?ltags=" + data + "&object_type={{ object_type }}{%if page%}&page={{ page }}{%endif%}";
-		{%if object_type=='item' or object_type=='message'%}
-			var date_from = $('#date-range-from-input').val();
-	  	var date_to =$('#date-range-to-input').val();
-			parameter = parameter + "&date_from=" + date_from + "&date_to=" + date_to;
-		{%endif%}
-  	window.location.replace("{{ url_for('tags_ui.get_obj_by_tags') }}" + parameter);
+    if (!ltags) {
+      return;
+    }
+    const url = new URL({{ url_for('tags_ui.get_obj_by_tags', object_type=object_type, page=page|default(none))|tojson }}, window.location.href);
+    for (const tag of ltags.getValue()) {
+      url.searchParams.append('tag', tag);
+    }
+    {% if object_type == 'item' or object_type == 'message' %}
+    url.searchParams.set('date_from', $('#date-range-from-input').val());
+    url.searchParams.set('date_to', $('#date-range-to-input').val());
+    {% endif %}
+    window.location.replace(url);
   }
   function emptyTags() {
-  	ltags.clear();
+    if (ltags) {
+      ltags.clear();
+    }
   }
 
 

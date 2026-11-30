@@ -1,7 +1,9 @@
 <!DOCTYPE html>
+{% from 'tags/chip.html' import tag_collection %}
 <html lang="en">
 <head>
     <title>Item - AIL</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/tag-chips.css') }}">
     <link rel="icon" href="{{ url_for('static', filename='image/ail-icon.png') }}">
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -62,9 +64,7 @@
 
       <div>
         <h5>
-          {% for tag in meta['tags'] %}
-            <span class="badge badge-{{ bootstrap_label[loop.index0 % 5] }}">{{ tag }}</span>
-          {%  endfor %}
+          {{ tag_collection(meta['tags']) }}
         </h5>
       </div>
 

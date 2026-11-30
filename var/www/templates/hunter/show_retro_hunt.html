@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+{% from 'tags/chip.html' import tag_collection, tag_badge %}
 <html>
 
 <head>
@@ -360,11 +361,9 @@
                                             <span class="retro-detail-label">Tags</span>
                                             <div class="retro-detail-value">
                                                 <div class="retro-chip-list justify-content-end">
-                                                    {% for tag in dict_task['tags'] %}
-                                                        <a href="{{ url_for('tags_ui.get_obj_by_tags') }}?object_type=item&ltags={{ tag }}">
-                                                            <span class="badge badge-{{ bootstrap_label[loop.index0 % 5] }}">{{ tag }}</span>
-                                                        </a>
-                                                    {% endfor %}
+                                                    {% call(tag) tag_collection(dict_task['tags']) %}
+                                                        {{ tag_badge(tag, href=url_for('tags_ui.get_obj_by_tags', object_type='item', tag=tag)) }}
+                                                    {% endcall %}
                                                     {% if not dict_task['tags'] %}
                                                         <span class="badge badge-secondary">No tags</span>
                                                     {% endif %}
@@ -537,9 +536,9 @@
                                         </a>
                                         {% include 'hunter/block_match_context.html' %}
                                         <div>
-                                            {% for tag in object['tags'] %}
-                                                <span class="badge badge-{{ bootstrap_label[loop.index0 % 5] }} pull-left">{{ tag }}</span>
-                                            {% endfor %}
+                                            {% call(tag) tag_collection(object['tags']) %}
+                                                {{ tag_badge(tag, classes='pull-left') }}
+                                            {% endcall %}
                                         </div>
                                     </td>
                                     <td class="text-center">

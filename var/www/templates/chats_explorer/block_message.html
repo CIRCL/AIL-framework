@@ -1,3 +1,4 @@
+{% from 'tags/chip.html' import tag_collection %}
 <style>
     .chat-message-left,
     .chat-message-right {
@@ -103,9 +104,7 @@
                     <hr class="m-1">
                     <div class="my-0 text-secondary">{{ message['reply_to']['translation'] }}</div>
                 {% endif %}
-                {% for tag in message['reply_to']['tags'] %}
-                    <span class="badge badge-{{ bootstrap_label[loop.index0 % 5] }}">{{ tag }}</span>
-                {%  endfor %}
+                {{ tag_collection(message['reply_to']['tags']) }}
                 <div class="text-muted small text-nowrap">{{ message['reply_to']['full_date'] }}</div>
     {#              <div class="">#}
     {#                  <a class="btn btn-light btn-sm text-secondary py-0" href="{{ url_for('correlation.show_correlation')}}?type={{ message['reply_to']['type'] }}&subtype={{ message['reply_to']['subtype'] }}&id={{ message['reply_to']['id'] }}"><i class="fas fa-project-diagram"></i></a>#}
@@ -138,9 +137,7 @@
                             <a class="btn btn-info" target="_blank" href="{{ url_for('correlation.show_correlation', type='barcode', id=barcode['id'])}}" style="max-width: 49%">
                                 <i class="fas fa-barcode fa-lg"></i> {{ barcode['content'] }}
                                 <div>
-                                    {% for tag in barcode['tags'] %}
-                                        <span class="badge badge-{{ bootstrap_label[loop.index0 % 5] }}">{{ tag }}</span>
-                                    {%  endfor %}
+                                    {{ tag_collection(barcode['tags']) }}
                                 </div>
                             </a>
                         </span>
@@ -153,9 +150,7 @@
                             <a class="btn btn-info" target="_blank" href="{{ url_for('correlation.show_correlation', type='qrcode', id=qrcode['id'])}}" style="max-width: 49%">
                                 <i class="fas fa-qrcode fa-lg"></i> {{ qrcode['content'] }}
                                 <div>
-                                    {% for tag in qrcode['tags'] %}
-                                        <span class="badge badge-{{ bootstrap_label[loop.index0 % 5] }}">{{ tag }}</span>
-                                    {%  endfor %}
+                                    {{ tag_collection(qrcode['tags']) }}
                                 </div>
                             </a>
                         </span>
@@ -178,9 +173,7 @@
                             {% endif %}
                             {% if obj['tags'] %}
                                 <div>
-                                    {% for tag in obj['tags'] %}
-                                        <span class="badge badge-{{ bootstrap_label[loop.index0 % 5] }}">{{ tag }}</span>
-                                    {%  endfor %}
+                                    {{ tag_collection(obj['tags']) }}
                                 </div>
                             {%  endif %}
                         {% endfor %}
@@ -199,9 +192,7 @@
                             {% endif %}
                             {% if message['files'][file_name][0]['tags'] %}
                                 <div>
-                                    {% for tag in message['files'][file_name][0]['tags'] %}
-                                        <span class="badge badge-{{ bootstrap_label[loop.index0 % 5] }}">{{ tag }}</span>
-                                    {%  endfor %}
+                                    {{ tag_collection(message['files'][file_name][0]['tags']) }}
                                 </div>
                             {%  endif %}
                         </div>
@@ -238,9 +229,7 @@
                 <a href="{{ url_for('chats_explorer.objects_thread_messages')}}?subtype={{ message['thread']['subtype'] }}&id={{ message['thread']['id'] }}"><i class="far fa-comment"></i> {{ message['thread']['nb'] }} Messages</a>
             </div>
         {% endif %}
-        {% for tag in message['tags'] %}
-            <span class="badge badge-{{ bootstrap_label[loop.index0 % 5] }}">{{ tag }}</span>
-        {%  endfor %}
+        {{ tag_collection(message['tags']) }}
         <div class="">
 
             <span class="btn btn-outline-dark p-0 px-1" type="button" data-toggle="collapse" data-target="#collapseTrans{{ mess_id_escape }}" aria-expanded="false" aria-controls="collapseTrans{{ mess_id_escape }}">

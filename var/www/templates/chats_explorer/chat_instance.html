@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+{% from 'tags/chip.html' import tag_collection %}
 <html lang="en">
 <head>
     <title>{{ chat_instance['network'] or chat_instance['protocol'] }} - Chats - AIL</title>
@@ -536,9 +537,7 @@
                                                         <small class="instance-chat-id">ID: {{ chat['id'] }}</small>
                                                         {% if chat['tags'] %}
                                                             <div class="instance-chat-tags">
-                                                                {% for tag in chat['tags'] %}
-                                                                    <span class="badge badge-{{ bootstrap_label[loop.index0 % 5] }}">{{ tag }}</span>
-                                                                {% endfor %}
+                                                                {{ tag_collection(chat['tags']) }}
                                                             </div>
                                                         {% endif %}
                                                     </div>

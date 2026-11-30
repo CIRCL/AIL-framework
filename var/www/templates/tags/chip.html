@@ -1,0 +1,51 @@
+{% macro attributes(chip, classes='') -%}
+    class="ail-tag-chip{% if not chip.namespace %} ail-tag-chip-single{% endif %}{% if chip.colour %} ail-tag-chip-declared{% if not chip.saturation %} ail-tag-chip-neutral{% endif %}{% endif %}{% if classes %} {{ classes }}{% endif %}"
+    style="--ail-tag-hue: {{ chip.hue }}; --ail-tag-saturation: {{ chip.saturation }}%{% if chip.colour %}; --ail-tag-colour: {{ chip.colour }}{% endif %}"
+    title="{{ chip.name }}" aria-label="{{ chip.name }}"
+{%- endmacro %}
+
+{% macro content(chip, count=none) -%}
+    {% if chip.namespace -%}
+        <span class="ail-tag-path{% if not chip.path %} ail-tag-path-namespace-only{% endif %}">{% if chip.icon %}<i class="ail-tag-galaxy-icon {{ chip.icon }}" aria-hidden="true"></i>{% endif %}<b>{{ chip.namespace }}</b>{% for segment in chip.path %}<span aria-hidden="true"> › </span>{{ segment }}{% endfor %}</span>
+    {%- endif %}
+    <span class="ail-tag-value">{{ chip.leaf }}</span>
+    {% if count is not none %}<span class="ail-tag-count">{{ count }}</span>{% endif %}
+{%- endmacro %}
+
+{% macro tag_collection(tags) -%}
+    {% for group in tag_chip_groups(tags|default([], true)) -%}
+        {% if group|length > 1 -%}
+            {% set first = group[0] -%}
+            <span class="ail-tag-group" role="group" aria-label="{{ first.group_label }}" style="--ail-tag-group-hue: {{ first.group_hue }}">
+                <span class="ail-tag-group-heading">
+                    {%- if first.icon %}<i class="ail-tag-galaxy-icon {{ first.icon }}" aria-hidden="true"></i>{% endif -%}
+                    <b>{{ first.group_label }}</b>
+                </span>
+                <span class="ail-tag-group-members">
+        {%- endif %}
+        {% for chip in group -%}
+            {{ caller(chip.name) if caller is defined else tag_badge(chip.name) }}
+        {%- endfor %}
+        {% if group|length > 1 -%}
+                </span>
+            </span>
+        {%- endif %}
+    {%- endfor %}
+{%- endmacro %}
+
+{% macro tag_badge(tag, href=none, classes='', count=none) -%}
+    {%- set chip = tag_chip(tag) -%}
+    {% if href -%}
+        <a href="{{ href }}" {{ attributes(chip, classes) }}>{{ content(chip, count) }}</a>
+    {%- else -%}
+        <span {{ attributes(chip, classes) }}>{{ content(chip, count) }}</span>
+    {%- endif %}
+{%- endmacro %}
+
+{% macro edit_tag_badge(tag, object_type, object_subtype, object_id, classes='') -%}
+    {%- set chip = tag_chip(tag) -%}
+    <button type="button" {{ attributes(chip, classes) }} data-toggle="modal" data-target="#edit_tags_modal"
+            data-tagid="{{ tag }}" data-objtype="{{ object_type }}" data-objsubtype="{{ object_subtype }}" data-objid="{{ object_id }}">
+        {{- content(chip) -}}
+    </button>
+{%- endmacro %}

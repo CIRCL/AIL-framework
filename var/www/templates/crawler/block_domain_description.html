@@ -1,3 +1,4 @@
+{% from 'tags/chip.html' import tag_collection, tag_badge %}
 <div class="card mb-3 shadow-sm border-0 block-obj">
   <a href="{{ obj['link'] }}" class="text-decoration-none text-body">
 
@@ -89,9 +90,9 @@
       <!-- Tags -->
       {% if obj.get('tags') %}
       <div class="mt-1">
-        {% for tag in obj['tags'] %}
-          <span class="badge badge-light border mr-1">{{ tag }}</span>
-        {% endfor %}
+        {% call(tag) tag_collection(obj['tags']) %}
+          {{ tag_badge(tag, classes='mr-1') }}
+        {% endcall %}
       </div>
       {% endif %}
 

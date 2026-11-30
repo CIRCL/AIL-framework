@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+{% from 'tags/chip.html' import tag_collection %}
 <html>
 
 <head>
@@ -358,7 +359,7 @@
                         <tr>
                             <th class="text-center"><i class="fas fa-cube"></i></th>
                             <th>ID</th>
-                            <th><i class="fas fa-tag"></i> Tags</th>
+                            <th><span class="misp-icon misp-icon-tag misp-simple" aria-hidden="true"></span> Tags</th>
                             <th>Time</th>
                         </tr>
                     </thead>
@@ -383,9 +384,7 @@
                                     <a href="{{ t_obj['link'] }}">{{ t_obj['id'] }}</a>
                                 </td>
                                 <td>
-                                    {% for tag in t_obj['tags'] %}
-                                        <span class="badge badge-{{ bootstrap_label[loop.index0 % 5] }}">{{ tag }}</span>
-                                    {%  endfor %}
+                                    {{ tag_collection(t_obj['tags']) }}
                                 </td>
                                 <td>{{ t_obj['date_tag'] }}</td>
                             </tr>
@@ -561,14 +560,6 @@ function create_obj_svg(container, obj_gid, url, color, fa_style, icon) {
     return container
 }
 
-function create_tags_badges(container, tags) {
-    var tspan = '';
-    for (const i in tags) {
-        tspan = tspan + '<span class="badge badge-' + 'primary' + '">' + sanitize_text(tags[i]) + '</span>'
-    }
-    return tspan;
-}
-
 function update_tags_obj_dashboard(data) {
     // delete table
     var tbody = $("#t_tags_objs");
@@ -582,15 +573,11 @@ function update_tags_obj_dashboard(data) {
         const objectLink = $('<a>').attr('href', obj['link']).text(obj['id']);
         row.append($('<td>').css('word-break', 'break-all').append(objectLink));
         ntd = $('<td></td>');
-        row.append(create_tags_badges(ntd, obj['tags']));
+        row.append(ntd.append(obj['tags'].map(AILTagChips.render)));
         row.append('<td>' + obj['date_tag'] + '</td>');
         tbody.append(row);
 
 
-{#   {% for tag in t_obj['tags'] %}#}
-{#       <span class="badge badge-{{ bootstrap_label[loop.index0 % 5] }}">{{ tag }}</span>#}
-{#   {%  endfor %}#}
-{#</td>#}
     }
 }
 

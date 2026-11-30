@@ -570,7 +570,7 @@
 
 								<div class="card tracker-card mb-4 mb-xl-0">
 									<div class="card-header bg-white py-3">
-										<h5 class="mb-1"><i class="fas fa-tags text-danger mr-2"></i>Tags</h5>
+										<h5 class="mb-1"><span class="misp-icon misp-icon-tag misp-simple text-danger mr-2" aria-hidden="true"></span>Tags</h5>
 										<p class="mb-0 text-muted">Apply tags to matched objects.</p>
 									</div>
 									<div class="card-body">
@@ -580,7 +580,7 @@
 											<label for="tags" class="font-weight-bold">Custom tags</label>
 											<div class="input-group">
 												<div class="input-group-prepend">
-													<div class="input-group-text bg-danger text-white"><i class="fas fa-tag"></i></div>
+													<div class="input-group-text bg-danger text-white"><span class="misp-icon misp-icon-tag misp-simple" aria-hidden="true"></span></div>
 												</div>
 												<input id="tags" name="tags" class="form-control" placeholder="my-tag1 tag2" type="text" {%if dict_tracker%}{%if dict_tracker['tags']%}value="{%for tag in dict_tracker['tags']%}{{tag}} {%endfor%}"{%endif%}{%endif%}>
 											</div>

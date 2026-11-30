@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+{% from 'tags/chip.html' import tag_collection, edit_tag_badge %}
 <html lang="en">
 <head>
   <title>Show Item Object - AIL</title>
@@ -199,17 +200,14 @@
         <div class="col-lg-5">
           <div class="card border-0 shadow-sm mb-2">
             <div class="card-header text-light py-2">
-              <strong><i class="fas fa-tags"></i> Tags</strong>
+              <strong><span class="misp-icon misp-icon-tag misp-simple" aria-hidden="true"></span> Tags</strong>
             </div>
             <div class="card-body py-2">
               <div class="pill-tags">
                 {% include 'modals/edit_tag.html' %}
-                {% for tag in meta['tags'] %}
-                  <button class="btn btn-sm btn-{{ bootstrap_label[loop.index0 % 5] }}" data-toggle="modal" data-target="#edit_tags_modal"
-                  data-tagid="{{ tag }}" data-objtype="item" data-objsubtype="" data-objid="{{ meta['id'] }}">
-                    {{ tag }}
-                  </button>
-                {%  endfor %}
+                {% call(tag) tag_collection(meta['tags']) %}
+                  {{ edit_tag_badge(tag, 'item', '', meta['id']) }}
+                {% endcall %}
                 {% include 'modals/add_tags.html' %}
                 <button type="button" class="btn btn-sm btn-light border" data-toggle="modal" data-target="#add_tags_modal" title="Add tag">
                   <i class="far fa-plus-square"></i>

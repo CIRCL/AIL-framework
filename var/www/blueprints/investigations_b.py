@@ -123,6 +123,8 @@ def add_investigation():
                 galaxies_tags = json.loads(galaxies_tags)
             except Exception:
                 galaxies_tags = []
+        else:
+            galaxies_tags = []
         tags = taxonomies_tags + galaxies_tags
 
         input_dict = {"user_org": user_org, "user_id": user_id, "level": level, "name": name,
@@ -166,6 +168,8 @@ def edit_investigation():  # TODO CHECK ACL
                 galaxies_tags = json.loads(galaxies_tags)
             except Exception:
                 galaxies_tags = []
+        else:
+            galaxies_tags = []
         tags = taxonomies_tags + galaxies_tags
 
         input_dict = {"user_id": user_id, "uuid": investigation_uuid, "level": level,

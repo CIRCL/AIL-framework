@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+{% from 'tags/chip.html' import tag_collection %}
 <html>
 
 <head>
@@ -48,9 +49,7 @@
                         <div class="card-body py-1">
                             <div>
                                 <h5>
-                                    {% for tag in obj['tags'] %}
-                                        <span class="badge badge-{{ bootstrap_label[loop.index0 % 5] }}">{{ tag }}</span>
-                                    {% endfor %}
+                                    {{ tag_collection(obj['tags']) }}
                                 </h5>
                             </div>
 

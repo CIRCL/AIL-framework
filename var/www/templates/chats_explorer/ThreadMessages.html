@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+{% from 'tags/chip.html' import tag_collection, tag_badge %}
 <html>
 
 <head>
@@ -130,9 +131,9 @@
                     </div>
                 </div>
 
-                {% for tag in meta['tags_messages'] %}
-                    <span class="badge badge-{{ bootstrap_label[loop.index0 % 5] }}">{{ tag }} <span class="badge badge-light">{{ meta['tags_messages'][tag] }}</span></span>
-                {%  endfor %}
+                {% call(tag) tag_collection(meta['tags_messages']) %}
+                    {{ tag_badge(tag, count=meta['tags_messages'][tag]) }}
+                {% endcall %}
 
                 <div>
                     <div class="list-group d-inline-block">

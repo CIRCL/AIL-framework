@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+{% from 'tags/chip.html' import tag_collection, edit_tag_badge %}
 <html>
 
 <head>
@@ -98,12 +99,9 @@
                                 <span>
                                     {% include 'modals/edit_tag.html' %}
 
-                                    {% for tag in meta['tags'] %}
-                                        <button class="btn btn-{{ bootstrap_label[loop.index0 % 5] }}" data-toggle="modal" data-target="#edit_tags_modal"
-                                        data-tagid="{{ tag }}" data-objtype="{{ meta['type'] }}" data-objsubtype="" data-objid="{{ meta['id'] }}">
-                                            {{ tag }}
-                                        </button>
-                                    {%  endfor %}
+                                    {% call(tag) tag_collection(meta['tags']) %}
+                                        {{ edit_tag_badge(tag, meta['type'], '', meta['id']) }}
+                                    {% endcall %}
                                     {% include 'modals/add_tags.html' %}
                                 </span>
                             </h5>
@@ -114,7 +112,7 @@
                         {% endwith %}
                         <div class="d-flex flex-wrap justify-content-end align-items-center" style="gap: .5rem;">
                             <button type="button" class="btn btn-lg btn-outline-secondary" data-toggle="modal" data-target="#add_tags_modal">
-                                <i class="fas fa-tags mr-1" aria-hidden="true"></i> Add tags
+                                <span class="misp-icon misp-icon-tag misp-simple mr-1" aria-hidden="true"></span> Add tags
                             </button>
                             {% with obj_type=meta['type'], obj_id=meta['id'], obj_subtype='', investigations_button_class='btn-lg' %}
                                 {% include 'investigations/block_object_investigations.html' %}

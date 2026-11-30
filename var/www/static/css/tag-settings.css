@@ -1,0 +1,22 @@
+#core_content .dataTables_info {
+    white-space: normal;
+}
+
+#core_content .dataTables_filter label {
+    display: inline-flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.25rem 0.5rem;
+    max-width: 100%;
+}
+
+#core_content .dataTables_filter input {
+    flex: 1 1 8rem;
+    min-width: 0;
+    max-width: 100%;
+    margin-left: 0;
+}
+
+#core_content .dataTables_paginate .pagination {
+    flex-wrap: wrap;
+}
