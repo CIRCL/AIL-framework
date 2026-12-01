@@ -1,260 +1,139 @@
 <!DOCTYPE html>
-{% from 'tags/chip.html' import tag_collection, edit_tag_badge %}
-<html>
-
+<html lang="en">
+{% from 'forums_explorer/forum_macros.html' import forum_add_tags_button, forum_object_tags, forum_investigations_menu, forum_translation_icon %}
+{% from 'chats_explorer/viewer_parts.html' import chat_profile_avatar, chat_protocol_label, seen_date, viewer_dialog, image_blur_controls, image_viewer_dialog %}
+{% from 'chats_explorer/viewer_chat_info.html' import chat_info_dialog %}
+{% set chat_name = chat.get('name') or chat['id'] %}
+{% set chat_url = url_for('chats_explorer.chats_explorer_chat', id=chat['id'], subtype=chat['subtype'], target=translation_target) %}
+{% set investigations = get_object_investigations('message', '', message['id']) %}
+{% set message_title = 'Message #' ~ message['_id'] %}
+{% set has_text = message.get('content') or (message.get('reply_to') or {}).get('content') %}
 <head>
-  <title>Message - AIL</title>
-	<link rel="icon" href="{{ url_for('static', filename='image/ail-icon.png') }}">
-
-  <!-- Core CSS -->
-	<link href="{{ url_for('static', filename='css/bootstrap4.min.css') }}" rel="stylesheet">
-	<link href="{{ url_for('static', filename='css/font-awesome.min.css') }}" rel="stylesheet">
-	<link href="{{ url_for('static', filename='css/dataTables.bootstrap.min.css') }}" rel="stylesheet">
-    <link href="{{ url_for('static', filename='css/tags.css') }}" rel="stylesheet" type="text/css" />
-    <link href="{{ url_for('static', filename='css/ail-project.css') }}" rel="stylesheet">
-
-  <!-- JS -->
-	<script src="{{ url_for('static', filename='js/jquery.js')}}"></script>
-    <script src="{{ url_for('static', filename='js/popper.min.js')}}"></script>
-    <script src="{{ url_for('static', filename='js/bootstrap4.min.js') }}"></script>
-	<script src="{{ url_for('static', filename='js/jquery.dataTables.min.js')}}"></script>
-	<script src="{{ url_for('static', filename='js/dataTables.bootstrap.min.js')}}"></script>
-    <script src="{{ url_for('static', filename='js/tags.js') }}"></script>
-    <script src="{{ url_for('static', filename='js/helper.js') }}"></script>
-
-	<style>
-        .chat-message-left,
-        .chat-message-right {
-            display: flex;
-            flex-shrink: 0;
-        }
-        .chat-message-right {
-            flex-direction: row-reverse;
-            margin-left: auto
-        }
-        .divider:after,
-        .divider:before {
-            content: "";
-            flex: 1;
-            height: 2px;
-            background: #eee;
-        }
-	</style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ message_title }} · {{ chat_name }} · AIL</title>
+  <link rel="icon" href="{{ url_for('static', filename='image/ail-icon.png') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/bootstrap4.min.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/font-awesome.min.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/ail-project.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/forum.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/chat_viewer.css') }}">
+  <script src="{{ url_for('static', filename='js/jquery.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/popper.min.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/bootstrap4.min.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/helper.js') }}" defer></script>
+  <script src="{{ url_for('static', filename='js/chat_viewer.js') }}" defer></script>
 </head>
-<body>
-
-	{% include 'nav_bar.html' %}
-
-	<div class="container-fluid">
-		<div class="row">
-
-
-			<div class="col-12" id="core_content">
-
-                <div class="card my-3">
-                    <div class="card-header" style="background-color:#d9edf7;font-size: 15px">
-                        <h3 class="text-secondary">{{ meta["id"] }} :</h3>
-                        <ul class="list-group mb-2">
-                            <li class="list-group-item py-0">
-                                <div class="row">
-                                    <div class="col-md-10">
-                                        <table class="table">
-                                            <thead>
-                                                <tr>
-                                                    <th></th>
-                                                    <th>Date</th>
-                                                    <th>Username</th>
-                                                </tr>
-                                            </thead>
-                                            <tbody>
-                                                <tr>
-                                                    <td>
-                                                        <svg height="26" width="26">
-                                                            <g class="nodes">
-                                                                <circle cx="13" cy="13" r="13" fill="{{ meta["icon"]["color"] }}"></circle>
-                                                                <text x="13" y="13" text-anchor="middle" dominant-baseline="central" class="graph_node_icon {{ meta["icon"]["style"] }}" font-size="16px">{{ meta["icon"]["icon"] }}</text>
-                                                            </g>
-                                                        </svg>
-                                                        {{ meta["subtype"] }}
-                                                    </td>
-                                                    <td>{{ meta['full_date'] }}</td>
-                                                    <td>
-                                                        {% if 'username' in meta['user-account'] %}
-                                                            {{ meta['user-account']['username']['id'] }}
-                                                        {% endif %}
-                                                    </td>
-                                                </tr>
-                                            </tbody>
-                                        </table>
-                                    </div>
-                                    <div class="col-md-1">
-                                        <div id="sparkline"></div>
-                                    </div>
-                                </div>
-                            </li>
-                        </ul>
-
-                        <div>
-                            <h5>
-                                <span>
-                                    {% include 'modals/edit_tag.html' %}
-
-                                    {% call(tag) tag_collection(meta['tags']) %}
-                                        {{ edit_tag_badge(tag, meta['type'], '', meta['id']) }}
-                                    {% endcall %}
-                                    {% include 'modals/add_tags.html' %}
-                                </span>
-                            </h5>
-                        </div>
-
-                        {% with obj_type=meta['type'], obj_id=meta['id'], obj_subtype='', show_object_investigations=false %}
-                            {% include 'modals/investigations_register_obj.html' %}
-                        {% endwith %}
-                        <div class="d-flex flex-wrap justify-content-end align-items-center" style="gap: .5rem;">
-                            <button type="button" class="btn btn-lg btn-outline-secondary" data-toggle="modal" data-target="#add_tags_modal">
-                                <span class="misp-icon misp-icon-tag misp-simple mr-1" aria-hidden="true"></span> Add tags
-                            </button>
-                            {% with obj_type=meta['type'], obj_id=meta['id'], obj_subtype='', investigations_button_class='btn-lg' %}
-                                {% include 'investigations/block_object_investigations.html' %}
-                            {% endwith %}
-                            <button type="button" class="btn btn-lg btn-primary" data-toggle="modal" data-target="#investigations_register_obj_modal">
-                                <i class="fas fa-plus mr-1"></i> Add to investigation
-                            </button>
-                            <a class="btn btn-lg btn-info" href="{{ url_for('correlation.show_correlation', type=meta['type'], id=meta['id']) }}" target="_blank">
-                                <i class="fas fa-project-diagram"></i> Correlations Graph
-                            </a>
-                        </div>
-
-                    </div>
-                </div>
-
-
-                {% if meta['extracted_matches'] %}
-                    <div id="accordion_extracted" class="mb-3 mx-3">
-                        <div class="card">
-                            <div class="card-header py-1" id="heading_extracted">
-                                <div class="row">
-                                    <div class="col-11">
-                                        <div class="mt-2">
-                                            <img id="misp-logo" src="{{ url_for('static', filename='image/ail-icon.png')}}" height="32"> Extracted&nbsp;&nbsp;
-                                            <div class="badge badge-warning">{{meta['extracted_matches']|length}}</div>
-                                        </div>
-                                    </div>
-                                    <div class="col-1">
-                                        <button class="btn btn-link btn-lg py-2 float-right rotate down" data-toggle="collapse" data-target="#collapse_extracted" aria-expanded="true" aria-controls="collapseDecoded">
-                                            <i class="fas fa-chevron-circle-down"></i>
-                                        </button>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <div id="collapse_extracted" class="collapse" aria-labelledby="heading_extracted" data-parent="#accordion_extracted">
-                                <div class="card-body">
-                                    <table id="table_extracted" class="table table-striped">
-                                        <thead class="thead-dark">
-                                        <tr>
-                                            <th>Type</th>
-                                            <th>ID</th>
-                                            <th>Extracted</th>
-                                        </tr>
-                                        </thead>
-                                        <tbody>
-                                        {% for match in meta['extracted_matches'] %}
-                                            <tr>
-                                                <td>
-                                                    <svg height="26" width="26">
-                                                        <g class="nodes">
-                                                            <circle cx="13" cy="13" r="13" fill="{{ meta['extracted_matches'][match]['icon']['color'] }}"></circle>
-                                                            <text x="13" y="13" text-anchor="middle" dominant-baseline="central" class="graph_node_icon {{ meta['extracted_matches'][match]['icon']['style'] }}" font-size="16px">{{ meta['extracted_matches'][match]['icon']['icon'] }}</text>
-                                                        </g>
-                                                    </svg>
-                                                    {{ meta['extracted_matches'][match]['subtype'] }}
-                                                </td>
-                                                <td>
-                                                    {% if meta['extracted_matches'][match]['subtype'] == 'tracker' %}
-                                                          <a href="{{ url_for('hunters.show_tracker') }}?uuid={{ meta['extracted_matches'][match]['id'] }}">{{ meta['extracted_matches'][match]['id'] }}</a>
-                                                      {% else %}
-                                                          {{ meta['extracted_matches'][match]['id'] }}
-                                                      {% endif %}
-                                                </td>
-                                                <td>
-                                                    {% for row in meta['extracted_matches'][match]['matches'] %}
-                                                        <a href="#{{ row[0] }}:{{row[1] }}">{{ row[2] }}</a><br>
-                                                    {% endfor %}
-                                                </td>
-                                            </tr>
-                                        {% endfor %}
-                                        </tbody>
-                                    </table>
-                                </div>
-                            </div>
-
-                        </div>
-                    </div>
-                {% endif %}
-
-
-                {% include 'objects/image/block_blur_img_slider.html' %}
-                {% with translate_url=url_for('chats_explorer.objects_message', id=meta['id']), obj_id=meta['id'] %}
-                    {% include 'chats_explorer/block_translation.html' %}
-                {% endwith %}
-
-                <div class="text-center my-2">
-                    <div class="card-body">
-                        <h4 class="card-title">
-                            {% if meta['protocol']['icon'] %}
-                                <i class="{{ meta['protocol']['icon']['style'] }} {{ meta['protocol']['icon']['icon'] }}"></i>
-                            {% endif %}
-                            <b>{{ meta['protocol']['id'] }}</b>
-                        </h4>
-                        {% if meta['network'] or meta['address'] %}<h6 class="card-title">
-                            {% if meta['network'] %}{{ meta['network'] }} {% endif %}{% if meta['address'] %}{{ meta['address'] }} {% endif %}
-                        </h6>{% endif %}
-                    </div>
-                </div>
-
-                {% if meta['chat'] %}
-                    <div class="my-2">
-                        {% with meta=meta['chat'],report_mode=False %}
-                            {% include 'chats_explorer/basic_card_chat.html' %}
-                        {% endwith %}
-                    </div>
-                {% endif %}
-
-
-                <div class="position-relative">
-                    <div class="chat-messages p-2">
-
-                        <div class="divider d-flex align-items-center mb-4">
-                                <p class="text-center h2 mx-3 mb-0" style="color: #a2aab7;">
-                                    <span class="badge badge-secondary mb-2" id="date_section_{{ meta['date'] }}">{{ meta['date'] }}</span>
-                                </p>
-                            </div>
-
-                        {% with message=meta %}
-                            {% include 'chats_explorer/block_message.html' %}
-                        {% endwith %}
-
-                    </div>
-                </div>
-
+<body class="forum-page forum-reading-page chat-viewer-page">
+  {% include 'nav_bar.html' %}
+  <main class="chat-viewer" id="core_content">
+    <header class="chat-profile">
+      <nav class="chat-back" aria-label="Conversation navigation">
+        <a class="chat-button" href="{{ container_url }}"><i class="fas fa-arrow-left" aria-hidden="true"></i>Back to {{ container_label }}</a>
+      </nav>
+      {{ chat_profile_avatar(chat.get('icon') if chat.get('tags_safe') else none, chat_name, 72) }}
+      <div class="chat-identity">
+        <div class="chat-title">
+          <div class="chat-message-title">
+            <span class="chat-source-path">
+              <a href="{{ chat_url }}"><strong>{{ chat_name }}</strong></a>
+              {% if subchannel_url %}
+                <span class="chat-subchannel-name"><i class="fas fa-chevron-right" aria-hidden="true"></i><a href="{{ subchannel_url }}">{{ subchannel_name }}</a></span>
+              {% endif %}
+            </span>
+            <h1>{{ message_title }}</h1>
+          </div>
+          {% if can_annotate or investigations %}
+            <div class="chat-annotation-actions" role="group" aria-label="Message annotations">
+              {% if can_annotate %}{{ forum_add_tags_button('message') }}{% endif %}
+              {{ forum_investigations_menu(investigations, can_annotate) }}
             </div>
-
+          {% endif %}
         </div>
+        {{ forum_object_tags(message.get('tags'), 'message', message['id'], '', can_annotate, 'Message tags') }}
+        <div class="chat-account">
+          {% if chat.get('username') %}<span>{{ chat['username']['id'] }}</span>{% endif %}
+          {{ chat_protocol_label(message.get('protocol')) }}
+          {% if chat.get('nb_participants') is not none %}
+            <a href="{{ url_for('chats_explorer.chats_explorer_chat_participants', type='chat', id=chat['id'], subtype=chat['subtype']) }}">
+              {{ chat['nb_participants'] }} {{ 'participant' if chat['nb_participants'] == 1 else 'participants' }}
+            </a>
+          {% endif %}
+        </div>
+        {% if chat.get('info') %}<p class="chat-description">{{ chat['info'] }}</p>{% endif %}
+        {% if chat.get('translation_info') and chat['translation_info'] != chat.get('info') %}<p class="chat-description text-muted">{{ chat['translation_info'] }}</p>{% endif %}
+      </div>
+      <dl class="chat-seen">
+        <div><dt>First seen</dt><dd>{{ seen_date(chat.get('first_seen')) }}</dd></div>
+        <div><dt>Last seen</dt><dd>{{ seen_date(chat.get('last_seen')) }}</dd></div>
+      </dl>
+    </header>
+
+    <div class="chat-actions" role="group" aria-label="Message tools">
+      <a class="chat-button" href="{{ container_url }}"><i class="fas fa-arrow-right" aria-hidden="true"></i>Jump to chat</a>
+      <button class="chat-button" type="button" data-chat-dialog="chat-info" aria-haspopup="dialog"><i class="fas fa-info-circle" aria-hidden="true"></i>Chat info</button>
+      <div class="chat-object-actions">
+        <a class="chat-button" href="{{ url_for('correlation.show_correlation', type='message', id=message['id']) }}"><i class="fas fa-project-diagram" aria-hidden="true"></i>Correlations</a>
+        <a class="chat-button" href="{{ url_for('correlation.show_relationship', type='message', id=message['id']) }}"><i class="fas fa-link" aria-hidden="true"></i>Relationships</a>
+      </div>
     </div>
 
-<script>
-    var chart = {};
-    $(document).ready(function(){
-        $("#page-Chats-Explorer").addClass("active");
-        $('[data-toggle="popover"]').popover({
-            boundary:'window',
-        });
+    <div class="chat-reading-bar" role="group" aria-label="Message reading controls" {% if not has_text and not message.get('images') %}hidden{% endif %}>
+      {% if has_text %}
+        {% if preferred_language %}
+          <form method="get" action="{{ url_for('chats_explorer.objects_message') }}">
+            <input type="hidden" name="id" value="{{ message['id'] }}">
+            <button class="chat-button" type="submit" name="target" value="{{ preferred_language }}">{{ forum_translation_icon() }}Translate</button>
+          </form>
+        {% endif %}
+        <button class="chat-button" type="button" data-chat-dialog="message-translation-options" aria-haspopup="dialog"><i class="fas fa-globe" aria-hidden="true"></i>Translation language</button>
+      {% endif %}
+      {% if message.get('images') %}
+        <div class="chat-reading-tools">{{ image_blur_controls() }}</div>
+      {% endif %}
+    </div>
 
-  });
+    <section class="chat-timeline chat-standalone-timeline" aria-labelledby="date_section_{{ message['date'] }}">
+      {% if message.get('extracted_matches') %}
+        {% include 'chats_explorer/message_extracted_matches.html' %}
+      {% endif %}
+      <h2 id="date_section_{{ message['date'] }}" class="chat-date" data-chat-short-date="{{ message['date']|chat_date }}"><time datetime="{{ message['date'] }}">{{ message['date']|chat_date(full=true) }}</time></h2>
+      {% with row_id='standalone-message' %}
+        {% include 'chats_explorer/viewer_message.html' %}
+      {% endwith %}
+    </section>
 
-</script>
+    {{ chat_info_dialog(chat, show_profile_image=chat.get('tags_safe')) }}
 
+    {% if has_text %}
+      {% call viewer_dialog('message-translation-options', 'Translation language') %}
+        <form class="chat-option-form" method="get" action="{{ url_for('chats_explorer.objects_message') }}">
+          <input type="hidden" name="id" value="{{ message['id'] }}">
+          <label for="message-translation-target">Translate message</label>
+          <select id="message-translation-target" name="target">
+            <option value="" {% if not translation_target %}selected{% endif %}>Original only</option>
+            {% if translation_target and translation_target not in translation_languages %}<option value="{{ translation_target }}" selected>{{ all_languages.get(translation_target, translation_target) }}</option>{% endif %}
+            {% for language, label in translation_languages.items() %}<option value="{{ language }}" {% if translation_target == language %}selected{% endif %}>{{ label }}</option>{% endfor %}
+          </select>
+          <button type="submit" class="chat-button">{{ forum_translation_icon() }}Apply</button>
+        </form>
+      {% endcall %}
+    {% endif %}
+
+    {% if message.get('images') %}{{ image_viewer_dialog() }}{% endif %}
+    {% if can_annotate %}
+      <template id="chat-language-options">
+        {% for language, label in all_languages.items() %}<option value="{{ language }}">{{ label }}</option>{% endfor %}
+      </template>
+    {% endif %}
+    <button type="button" id="sticky_btn_up" title="Go to top" aria-label="Go to top"><i class="fas fa-circle-chevron-up" aria-hidden="true"></i></button>
+  </main>
+  {% if can_annotate %}
+    {% with obj_type='message', obj_id=message['id'], obj_subtype='', show_object_investigations=false %}
+      {% include 'modals/investigations_register_obj.html' %}
+    {% endwith %}
+    {% include 'modals/add_tags.html' %}
+    {% include 'modals/edit_tag.html' %}
+  {% endif %}
 </body>
-
 </html>

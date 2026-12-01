@@ -1,0 +1,57 @@
+{% from 'chats_explorer/viewer_parts.html' import chat_profile_avatar, chat_profile_title, chat_profile_username, seen_date, viewer_dialog %}
+{% from 'tags/chip.html' import tag_collection, tag_badge %}
+
+{% macro chat_info_dialog(chat, chat_service=none, parent_chat=none, show_profile_image=true) %}
+  {% set subchannel = parent_chat and chat['type'] == 'chat-subchannel' %}
+  {% set profile = parent_chat if subchannel else chat %}
+  {% set profile_name = profile.get('name') or profile['id'] %}
+  {% set subchannel_name = (chat.get('name') or chat['id']) if subchannel else none %}
+  {% set profile_username = chat_profile_username(profile) %}
+  {% set chat_service = chat_service if chat_service is not none else chat %}
+  {% call viewer_dialog('chat-info', 'Chat info', 'chat-info-panel') %}
+    {% set kind = {'chat': 'chat', 'chat-subchannel': 'subchannel', 'chat-thread': 'thread'}.get(chat['type'], chat['type']) %}
+    {% set protocol = profile.get('protocol') or chat_service.get('protocol') %}
+    {% set network = chat_service.get('network') %}
+    <div class="chat-info-profile">
+      {{ chat_profile_avatar(profile.get('icon') if show_profile_image else none, profile_name, 52) }}
+      <div>
+        <h3>{{ chat_profile_title(profile_name, subchannel_name) }}</h3>
+        <p class="chat-info-account">
+          {% if profile_username %}<strong>{{ profile_username }}</strong>{% endif %}
+          <span>{{ protocol|capitalize ~ ' ' ~ kind if protocol else kind|capitalize }}</span>
+        </p>
+        {% if profile.get('info') %}<p class="chat-info-description">{{ profile['info'] }}</p>{% endif %}
+        {% if profile.get('translation_info') and profile['translation_info'] != profile.get('info') %}
+          <p class="chat-info-description text-muted">{{ profile['translation_info'] }}</p>
+        {% endif %}
+      </div>
+    </div>
+    <dl class="chat-details">
+      <div><dt>Chat ID</dt><dd><code>{{ chat['id'] }}</code></dd></div>
+      <div><dt>Address</dt><dd>{% if chat_service.get('address') %}<code>{{ chat_service['address'] }}</code>{% else %}—{% endif %}</dd></div>
+      <div><dt>Network</dt><dd title="Instance {{ chat['subtype'] }}">{{ network if network and network != 'default' else 'Default' }}</dd></div>
+      <div><dt>Created</dt><dd title="{{ chat.get('created_at') or '' }}">{{ chat.get('created_at')|chat_date }}</dd></div>
+      <div><dt>First seen</dt><dd>{{ seen_date(chat.get('first_seen')) }}</dd></div>
+      <div><dt>Last seen</dt><dd>{{ seen_date(chat.get('last_seen')) }}</dd></div>
+      <div><dt>Participants</dt><dd>{{ chat['nb_participants'] if chat.get('nb_participants') is not none else '—' }}</dd></div>
+      <div><dt>Subchannels</dt><dd>{{ chat.get('nb_subchannels', (chat.get('subchannels') or [])|length) }}</dd></div>
+      {% if parent_chat %}
+        <div><dt>{{ 'Parent subchannel' if parent_chat['type'] == 'chat-subchannel' else 'Parent chat' }}</dt><dd>{{ parent_chat.get('name') or parent_chat['id'] }}</dd></div>
+      {% endif %}
+    </dl>
+    <div class="chat-info-tags">
+      <strong>Tags</strong>
+      {% if chat.get('tags') %}
+        <div class="forum-object-tags">{{ tag_collection(chat['tags']) }}</div>
+      {% else %}
+        <span class="text-muted">No tags</span>
+      {% endif %}
+    </div>
+    {% if chat.get('tags_messages') and chat['type'] != 'chat' %}
+      <div class="chat-info-tags">
+        <strong>Tags on this page</strong>
+        <div class="forum-object-tags">{% call(tag) tag_collection(chat['tags_messages']) %}{{ tag_badge(tag, count=chat['tags_messages'][tag]) }}{% endcall %}</div>
+      </div>
+    {% endif %}
+  {% endcall %}
+{% endmacro %}

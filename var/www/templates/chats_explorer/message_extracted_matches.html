@@ -1,0 +1,34 @@
+<details class="chat-channels chat-extractions">
+  <summary><i class="fas fa-filter" aria-hidden="true"></i> Extracted matches <span class="text-muted">· {{ message['extracted_matches']|length }}</span></summary>
+  <div class="table-responsive">
+    <table class="table table-sm table-striped mb-0">
+      <thead><tr><th scope="col">Type</th><th scope="col">ID</th><th scope="col">Extracted text</th></tr></thead>
+      <tbody>
+        {% for key, extracted in message['extracted_matches'].items() %}
+          {% set kind = extracted.get('subtype') or key.split(':', 1)[0] %}
+          <tr>
+            <td>
+              <i class="graph_node_icon {{ extracted['icon']['style'] }} text-muted" aria-hidden="true">{{ extracted['icon']['icon'] }}</i>
+              {{ kind }}
+            </td>
+            <td>
+              {% if kind == 'tracker' %}
+                <a href="{{ url_for('hunters.show_tracker', uuid=extracted['id']) }}">{{ extracted['id'] }}</a>
+              {% else %}
+                {{ extracted['id'] }}
+              {% endif %}
+              {% if extracted.get('name') %}<small class="d-block text-muted">{{ extracted['name'] }}</small>{% endif %}
+            </td>
+            <td>
+              <ul class="list-unstyled mb-0">
+                {% for start, end, match in extracted['matches'] %}
+                  <li><a href="#{{ start }}:{{ end }}">{{ match }}</a></li>
+                {% endfor %}
+              </ul>
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</details>

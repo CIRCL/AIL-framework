@@ -77,17 +77,19 @@
         }
     }
 
-    activityToggle.addEventListener('click', () => {
-        const open = activity.hidden || activity.getBoundingClientRect().top < bar.getBoundingClientRect().bottom;
-        activity.hidden = !open;
-        activityToggle.setAttribute('aria-expanded', String(open));
-        if (open) {
+    if (activityToggle) {
+        activityToggle.addEventListener('click', () => {
+            const open = activity.hidden || activity.getBoundingClientRect().top < bar.getBoundingClientRect().bottom;
+            activity.hidden = !open;
+            activityToggle.setAttribute('aria-expanded', String(open));
+            if (open) {
+                loadActivity();
+                activity.scrollIntoView({block: 'start'});
+            }
+        });
+        if (!activity.hidden) {
             loadActivity();
-            activity.scrollIntoView({block: 'start'});
         }
-    });
-    if (!activity.hidden) {
-        loadActivity();
     }
 
     new ResizeObserver(() => {
@@ -230,6 +232,42 @@
         textObserver.observe(text);
     }
 
+    function setTextExpanded(button, expanded) {
+        button.setAttribute('aria-expanded', String(expanded));
+        button.textContent = expanded ? 'Show less' : 'Show full message';
+        button.parentElement.classList.toggle('chat-text-expanded', expanded);
+        if (expanded) {
+            button.hidden = false;
+            button.parentElement.classList.remove('chat-has-overflow');
+        }
+    }
+
+    if (viewer.querySelector('.chat-extractions')) {
+        function revealExtractedMatch() {
+            const id = window.location.hash.slice(1);
+            if (!id) {
+                return;
+            }
+            const match = viewer.querySelector(`.chat-extracted-mark#${CSS.escape(id)}`);
+            if (match) {
+                const content = match.closest('.chat-message-text');
+                if (match.offsetTop + match.offsetHeight > content.clientHeight) {
+                    setTextExpanded(content.parentElement.querySelector('.chat-expand-text'), true);
+                }
+                match.focus({preventScroll: true});
+                match.scrollIntoView({block: 'start'});
+            }
+        }
+        window.addEventListener('hashchange', revealExtractedMatch);
+        revealExtractedMatch();
+    }
+
+    viewer.addEventListener('change', event => {
+        if (event.target.matches('[data-chat-reset-translation]')) {
+            event.target.form.elements.translation.value = '';
+        }
+    });
+
     viewer.addEventListener('click', event => {
         const dialogButton = event.target.closest('[data-chat-dialog]');
         if (dialogButton) {
@@ -335,9 +373,7 @@
         if (expand) {
             const expanded = expand.getAttribute('aria-expanded') !== 'true';
             const container = expand.parentElement;
-            expand.setAttribute('aria-expanded', String(expanded));
-            expand.textContent = expanded ? 'Show less' : 'Show full message';
-            container.classList.toggle('chat-text-expanded', expanded);
+            setTextExpanded(expand, expanded);
             if (!expanded && expand.getBoundingClientRect().top < bar.getBoundingClientRect().bottom) {
                 container.scrollIntoView({block: 'start'});
             }
@@ -358,7 +394,32 @@
 
     const channelTable = viewer.querySelector('[data-chat-channels]');
     if (channelTable) {
-        $(channelTable).DataTable({pageLength: 10, lengthMenu: [[5, 10, 15, -1], [5, 10, 15, 'All']], order: [[4, 'desc']]});
+        const label = channelTable.dataset.chatChannels;
+        const table = $(channelTable).DataTable({
+            autoWidth: false,
+            dom: 't<"chat-channel-pagination"ip>',
+            pageLength: 10,
+            order: [[4, 'desc']],
+            columnDefs: [{targets: [1, 2, 3, 4, 5], visible: false}],
+            language: {
+                info: '_START_–_END_ of _TOTAL_ ' + label,
+                infoEmpty: '0 ' + label,
+                infoFiltered: '(filtered from _MAX_)',
+                zeroRecords: 'No matching ' + label + '.',
+            },
+        });
+        const controls = channelTable.closest('.chat-channel-directory').querySelector('[data-chat-channel-controls]');
+        controls.querySelector('[data-chat-channel-search]').addEventListener('input', event => {
+            table.search(event.target.value).draw();
+        });
+        controls.querySelector('[data-chat-channel-sort]').addEventListener('change', event => {
+            const [column, direction] = event.target.value.split(':');
+            table.order([[Number(column), direction]]).draw();
+        });
+        controls.querySelector('[data-chat-channel-page-size]').addEventListener('change', event => {
+            table.page.len(Number(event.target.value)).draw();
+        });
+        controls.hidden = false;
     }
     document.getElementById('page-Chats-Explorer')?.classList.add('active');
 })();

@@ -483,6 +483,21 @@ def get_obj_chat_from_global_id(chat_gid):
     chat_type, chat_subtype, chat_id = chat_gid.split(':', 2)
     return get_obj_chat(chat_type, chat_subtype, chat_id)
 
+def get_chat_thread_parent(thread):
+    """Return the chat or subchannel containing the thread."""
+    parent_id = thread.get_parent()
+    if not parent_id:
+        return None
+
+    if parent_id.startswith('message:'):
+        message = Messages.Message(parent_id.split(':', 2)[2])
+        parent_id = message.get_subchannel() or message.get_chat()
+
+    parent = get_obj_chat_from_global_id(parent_id) if parent_id else None
+    if parent and parent.type in {'chat', 'chat-subchannel'}:
+        return parent
+    return None
+
 def get_obj_chat_meta(obj_chat, new_options=set()):
     options = {}
     if obj_chat.type == 'chat':
@@ -1238,12 +1253,11 @@ def api_get_chat(chat_id, chat_instance_uuid, translation_target=None, nb=-1, pa
         meta['username'] = get_username_meta_from_global_id(meta['username'])
     if meta['subchannels']:
         meta['subchannels'] = get_subchannels_meta_from_global_id(meta['subchannels'], translation_target=translation_target)
-    else:
+    if messages and (not meta['subchannels'] or (message and chat.get_message_page(message, 1) > 0)):
         if translation_target not in Language.get_translation_languages():
             translation_target = None
-        if messages:
-            meta['messages'], meta['pagination'], meta['tags_messages'] = chat.get_messages(translation_target=translation_target, message=message, nb=nb, page=page)
-            meta['messages'] = get_chat_object_messages_meta(meta['messages'])
+        meta['messages'], meta['pagination'], meta['tags_messages'] = chat.get_messages(translation_target=translation_target, message=message, nb=nb, page=page)
+        meta['messages'] = get_chat_object_messages_meta(meta['messages'])
     if heatmap:
         meta['years'] = chat.get_message_years()
     return meta, 200

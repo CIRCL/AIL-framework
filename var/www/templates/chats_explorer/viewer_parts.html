@@ -1,8 +1,12 @@
 {% from 'tags/chip.html' import tag_collection %}
 {% from 'forums_explorer/forum_macros.html' import author_name, author_avatar %}
 
-{% macro chat_message_time(message, show_date=false) -%}
-  <time datetime="{{ message['date'] }}T{{ message['hour'] }}Z">{% if show_date %}{{ message['date']|chat_date(full=true) }} · {% endif %}{{ message['hour'][:5] }} UTC</time>
+{% macro chat_message_time(message, show_date=false, show_seconds=false) -%}
+  <time datetime="{{ message['date'] }}T{{ message['hour'] }}Z">{% if show_date %}{{ message['date']|chat_date(full=true) }} · {% endif %}{{ message['hour'] if show_seconds else message['hour'][:5] }} UTC</time>
+{%- endmacro %}
+
+{% macro seen_date(value) -%}
+  {% if value %}{% set iso = value[:4] ~ '-' ~ value[4:6] ~ '-' ~ value[6:8] %}<time datetime="{{ iso }}">{{ value|chat_date }}</time>{% else %}—{% endif %}
 {%- endmacro %}
 
 {% macro chat_profile_avatar(icon, name, size) -%}
@@ -15,6 +19,30 @@
 
 {% macro chat_profile_title(name, subchannel_name) -%}
   {{ name }}{% if subchannel_name %} <span class="chat-subchannel-name"><i class="fas fa-chevron-right" aria-hidden="true"></i>{{ subchannel_name }}</span>{% endif %}
+{%- endmacro %}
+
+{% macro chat_profile_username(profile) -%}
+  {% set username = profile.get('username') %}
+  {%- if username is mapping -%}
+    {{ username.get('id') or '' }}
+  {%- elif username -%}
+    {{ username.split(':', 2)[-1] }}
+  {%- endif -%}
+{%- endmacro %}
+
+{% macro chat_protocol_label(protocol) -%}
+  {% if protocol and protocol.get('id') %}
+    {% set icon = protocol.get('icon') %}
+    <span class="chat-protocol-label">
+      {% if icon and icon['style'] == 'svg' %}
+        {# SVG markup comes from ChatProtocol.get_icon(). #}
+        <span aria-hidden="true">{{ icon['icon']|safe }}</span>
+      {% elif icon %}
+        <i class="{{ icon['style'] }} {{ icon['icon'] }}" aria-hidden="true"></i>
+      {% endif %}
+      {{ protocol['id']|capitalize }}
+    </span>
+  {% endif %}
 {%- endmacro %}
 
 {% macro chat_author_avatar(user) %}
@@ -37,6 +65,29 @@
     </header>
     <div class="chat-dialog-content">{{ caller() }}</div>
   </dialog>
+{% endmacro %}
+
+{% macro image_blur_controls() %}
+  <div class="chat-media-controls" role="group" aria-label="Image blur">
+    <label for="chat-image-visibility">Image blur</label>
+    <button type="button" class="chat-button" data-chat-image-level="0" aria-label="Hide images" title="Hide images"><i class="far fa-eye-slash" aria-hidden="true"></i></button>
+    <input id="chat-image-visibility" type="range" min="0" max="15" step=".1" value="10" aria-label="Image visibility" aria-valuetext="5 pixel blur">
+    <button type="button" class="chat-button" data-chat-image-level="15" aria-label="Reveal images" title="Reveal images"><i class="far fa-eye" aria-hidden="true"></i></button>
+  </div>
+{% endmacro %}
+
+{% macro image_viewer_dialog() %}
+  {% call viewer_dialog('chat-image-viewer', 'Image', 'chat-image-dialog') %}
+    <div class="chat-image-viewer-tools">
+      <button class="chat-button" type="button" data-chat-image-step="-1"><i class="fas fa-arrow-left" aria-hidden="true"></i>Previous image</button>
+      <button class="chat-button" type="button" data-chat-image-step="1">Next image<i class="fas fa-arrow-right" aria-hidden="true"></i></button>
+      <button class="chat-button ml-auto" type="button" data-chat-reveal aria-pressed="false">Reveal this image</button>
+    </div>
+    <div class="chat-full-image" tabindex="0" role="region" aria-label="Full-size image">
+      <img class="object_image" alt="">
+    </div>
+    <div class="chat-image-viewer-details"></div>
+  {% endcall %}
 {% endmacro %}
 
 {% macro image_codes(codes) %}

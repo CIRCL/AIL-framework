@@ -5,8 +5,22 @@
 {% set known_author = user.get('subtype') and user.get('id') and user['id'] != 'UNKNOWN' %}
 {% set reply = message.get('reply_to') %}
 {% set forwarded = message.get('forwarded_from') %}
-{% set correlation_url = url_for('correlation.show_correlation', type=message['type'], id=message['id'], subtype=message['subtype']) %}
-{% set message_url = url_for('chats_explorer.objects_message', id=message['id'], target=translation_target or none) %}
+{% set editor_target = (translation_target or preferred_language) if message_page else translation_target %}
+{% macro message_text() -%}
+  {%- set content = message['content'] -%}
+  {%- set position = namespace(end=0) -%}
+  {%- for start, end, _, matches in message.get('extracted', []) -%}
+    {{- content[position.end:start] -}}
+    {%- set hints = [] -%}
+    {%- for key, match in matches -%}
+      {%- set extracted = message['extracted_matches'][key] -%}
+      {%- set _ = hints.append((extracted.get('name') or extracted['id']) ~ ' · ' ~ match) -%}
+    {%- endfor -%}
+    <mark class="chat-extracted-mark" id="{{ start }}:{{ end }}" tabindex="-1" title="{{ hints|join('\n') }}">{{ content[start:end] }}</mark>
+    {%- set position.end = end -%}
+  {%- endfor -%}
+  {{- content[position.end:] -}}
+{%- endmacro %}
 <article class="forum-post chat-message" id="{{ message['_id'] }}" data-chat-message-id="{{ message['id'] }}" tabindex="-1">
   <div class="chat-author-avatar">
     {% if known_author %}
@@ -17,7 +31,11 @@
   </div>
   <header class="chat-message-heading">
     <strong>{{ author_link(user) }}</strong>
-    <a href="{{ url_for(endpoint, message=message['id'], **nav_params) }}" title="Link to this message">{{ chat_message_time(message) }}</a>
+    {% if message_page %}
+      {{ chat_message_time(message) }}
+    {% else %}
+      <a href="{{ url_for(endpoint, message=message['id'], **nav_params) }}" title="Link to this message">{{ chat_message_time(message) }}</a>
+    {% endif %}
   </header>
   <div class="chat-bubble">
     {% if forwarded %}
@@ -27,7 +45,7 @@
     {% endif %}
     {% if reply %}
       <div class="chat-reply">
-        {% if reply.get('outside_chat') %}
+        {% if message_page or reply.get('outside_chat') %}
           <a href="{{ url_for('chats_explorer.objects_message', id=reply['id'], target=translation_target or none) }}"><i class="fas fa-reply" aria-hidden="true"></i> Reply to {{ author_name(reply.get('user-account')) }}</a>
         {% else %}
           <a href="{{ url_for(endpoint, message=reply['id'], **nav_params) }}" data-chat-reply="{{ reply['id'] }}"><i class="fas fa-reply" aria-hidden="true"></i> Reply to {{ author_name(reply.get('user-account')) }}</a>
@@ -36,16 +54,25 @@
           {% set origin = reply['forwarded_from'] %}
           <small>Forwarded from <a href="{{ url_for('chats_explorer.chats_explorer_chat', subtype=origin['subtype'], id=origin['id']) }}">{{ origin.get('name') or origin['id'] }}</a></small>
         {% endif %}
-        <div>{{ (reply.get('content') or '')|truncate(280, true) }}</div>
-        {% if reply.get('translation') %}<div class="text-muted">{{ reply['translation']|truncate(280, true) }}</div>{% endif %}
+        {% set reply_text = reply.get('content') or '' %}
+        {% set reply_translation = reply.get('translation') or '' %}
+        <div>{{ reply_text|truncate(280, true) }}</div>
+        {% if reply_translation %}<div class="text-muted">{{ reply_translation|truncate(280, true) }}</div>{% endif %}
+        {% if message_page and (reply_text|length > 280 or reply_translation|length > 280) %}
+          <details>
+            <summary>Full reply</summary>
+            <div>{{ reply_text }}</div>
+            {% if reply_translation %}<div class="text-muted">{{ reply_translation }}</div>{% endif %}
+          </details>
+        {% endif %}
         {{ tag_collection(reply.get('tags', [])) }}
-        {% if reply.get('date') and reply.get('hour') %}{{ chat_message_time(reply, show_date=true) }}{% endif %}
+        {% if reply.get('date') and reply.get('hour') %}{{ chat_message_time(reply, show_date=true, show_seconds=message_page) }}{% endif %}
       </div>
     {% endif %}
 
     {% if message.get('content') %}
       <div class="chat-long-content">
-        <div class="forum-post-content chat-message-text" id="{{ row_id }}-text">{{ message['content'] }}</div>
+        <div class="forum-post-content chat-message-text" id="{{ row_id }}-text">{{ message_text() }}</div>
         <button class="chat-button chat-expand-text" type="button" aria-expanded="false" aria-controls="{{ row_id }}-text" hidden>Show full message</button>
       </div>
     {% endif %}
@@ -103,19 +130,19 @@
       <section class="language-editor" id="{{ row_id }}-language" hidden aria-labelledby="{{ row_id }}-language-title">
         <form method="post" action="{{ url_for('chats_explorer.objects_message_translate') }}">
           <input type="hidden" name="id" value="{{ message['id'] }}">
-          <h3 class="language-editor-heading" id="{{ row_id }}-language-title"><i class="fas fa-language" aria-hidden="true"></i>{{ 'Edit language and translation' if translation_target else 'Edit source language' }}</h3>
+          <h3 class="language-editor-heading" id="{{ row_id }}-language-title"><i class="fas fa-language" aria-hidden="true"></i>{{ 'Edit language and translation' if editor_target else 'Edit source language' }}</h3>
           <div class="language-editor-field">
             <label for="{{ row_id }}-source">Source language</label>
-            <select id="{{ row_id }}-source" name="language_target" required>
+            <select id="{{ row_id }}-source" name="language_target" required {% if message_page and editor_target %}data-chat-reset-translation{% endif %}>
               {% set source = message.get('language') %}
               {% if source in all_languages %}<option value="{{ source }}" selected>{{ all_languages[source] }}</option>
               {% else %}<option value="" selected disabled>Unknown</option>{% endif %}
             </select>
           </div>
-          {% if translation_target %}
-            <input type="hidden" name="target" value="{{ translation_target }}">
+          {% if editor_target %}
+            <input type="hidden" name="target" value="{{ editor_target }}">
             <div class="language-editor-field language-editor-field-translation">
-              <label for="{{ row_id }}-translation">Translation ({{ all_languages.get(translation_target, translation_target) }})</label>
+              <label for="{{ row_id }}-translation">Translation ({{ all_languages.get(editor_target, editor_target) }})</label>
               <textarea id="{{ row_id }}-translation" name="translation" rows="4">{{ message.get('translation') or '' }}</textarea>
             </div>
           {% endif %}
@@ -127,7 +154,7 @@
       </section>
     {% endif %}
 
-    {% if message.get('tags') %}<div class="post-tags" aria-label="Message tags">{{ tag_collection(message['tags']) }}</div>{% endif %}
+    {% if not message_page and message.get('tags') %}<div class="post-tags" aria-label="Message tags">{{ tag_collection(message['tags']) }}</div>{% endif %}
     {% if message.get('thread') %}
       {% set thread = message['thread'] %}
       <a class="chat-thread-link" href="{{ url_for('chats_explorer.objects_thread_messages', subtype=thread['subtype'], id=thread['id']) }}"><i class="far fa-comment" aria-hidden="true"></i> {{ thread['nb'] }} {{ 'reply' if thread['nb'] == 1 else 'replies' }}</a>
@@ -142,14 +169,14 @@
         <div class="post-language-controls">
           {% if can_annotate %}
             <button type="button" class="language-button" data-chat-language-editor aria-expanded="false" aria-controls="{{ row_id }}-language" title="Edit source language" aria-label="Edit source language ({{ message.get('language') or 'unknown' }})"><i class="fas fa-language" aria-hidden="true"></i><span>{{ (message.get('language') or '?')|upper }}</span><i class="fas fa-chevron-down" aria-hidden="true"></i></button>
-            {% if message.get('language') and preferred_language %}
+            {% if not message_page and message.get('language') and preferred_language %}
               <button type="button" class="post-translate post-icon-button" data-chat-translate-message title="Translate to preferred language" aria-label="Translate message to preferred language">{{ forum_translation_icon() }}</button>
             {% endif %}
           {% elif message.get('language') %}
             <span class="chat-readonly-language" title="Message language"><i class="fas fa-language" aria-hidden="true"></i> {{ message['language']|upper }}</span>
           {% endif %}
         </div>
-        <a class="post-icon-button correlation-link" href="{{ correlation_url }}" title="Message correlations" aria-label="Message correlations"><i class="fas fa-project-diagram" aria-hidden="true"></i></a>
+        <a class="post-icon-button correlation-link" href="{{ url_for('correlation.show_correlation', type=message['type'], id=message['id'], subtype=message['subtype']) }}" title="Message correlations" aria-label="Message correlations"><i class="fas fa-project-diagram" aria-hidden="true"></i></a>
         <button class="post-icon-button chat-message-info" type="button" data-chat-dialog="{{ row_id }}-info" aria-haspopup="dialog" title="Message details" aria-label="Message details"><i class="far fa-eye" aria-hidden="true"></i></button>
       </div>
     </footer>
@@ -159,10 +186,12 @@
     <dl class="chat-details">
       <div><dt>Message ID</dt><dd><code>{{ message['id'] }}</code></dd></div>
       <div><dt>Sender</dt><dd>{{ author_link(user) }}</dd></div>
-      <div><dt>Sent</dt><dd>{{ chat_message_time(message, show_date=true) }}</dd></div>
+      <div><dt>Sent</dt><dd>{{ chat_message_time(message, show_date=true, show_seconds=message_page) }}</dd></div>
       <div><dt>Language</dt><dd>{{ all_languages.get(message.get('language'), message.get('language') or 'Unknown') }}</dd></div>
       {% if message.get('tags') %}<div class="chat-detail-line"><dt>Tags</dt><dd>{{ tag_collection(message['tags']) }}</dd></div>{% endif %}
     </dl>
-    <a class="chat-button" href="{{ message_url }}"><i class="fas fa-external-link-alt" aria-hidden="true"></i>Open message</a>
+    {% if not message_page %}
+      <a class="chat-button" href="{{ url_for('chats_explorer.objects_message', id=message['id'], target=translation_target or none) }}"><i class="fas fa-external-link-alt" aria-hidden="true"></i>Open message</a>
+    {% endif %}
   {% endcall %}
 </article>

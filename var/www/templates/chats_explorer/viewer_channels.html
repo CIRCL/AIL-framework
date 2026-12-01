@@ -1,0 +1,91 @@
+{% from 'chats_explorer/viewer_parts.html' import seen_date %}
+{% set is_subchannel = chat.get('subchannels') %}
+{% set channel_endpoint = 'chats_explorer.objects_subchannel_messages' if is_subchannel else 'chats_explorer.objects_thread_messages' %}
+{% set channel_label = 'Subchannels' if is_subchannel else 'Threads' %}
+<details class="chat-channels chat-channel-list" {% if not messages %}open{% endif %}>
+  <summary class="chat-channel-summary">{{ channel_label }} <span class="chat-channel-count">{{ channels|length }}</span></summary>
+  <div class="chat-channel-directory">
+    <div class="chat-channel-toolbar" data-chat-channel-controls hidden>
+      <label class="chat-channel-search">
+        <span class="sr-only">Search {{ channel_label|lower }}</span>
+        <i class="fas fa-search" aria-hidden="true"></i>
+        <input type="search" class="form-control form-control-sm" placeholder="Search {{ channel_label|lower }}" data-chat-channel-search>
+      </label>
+      <div class="chat-channel-options">
+        <label>
+          Sort by
+          <select class="form-control form-control-sm" data-chat-channel-sort>
+            <option value="4:desc" selected>Last seen (newest)</option>
+            <option value="4:asc">Last seen (oldest)</option>
+            <option value="0:asc">Name (A–Z)</option>
+            <option value="0:desc">Name (Z–A)</option>
+            <option value="5:desc">Most messages</option>
+            <option value="5:asc">Fewest messages</option>
+            <option value="3:desc">First seen (newest)</option>
+            <option value="3:asc">First seen (oldest)</option>
+            <option value="2:desc">Created (newest)</option>
+            <option value="2:asc">Created (oldest)</option>
+            <option value="1:asc">ID (A–Z)</option>
+            <option value="1:desc">ID (Z–A)</option>
+          </select>
+        </label>
+        <label>
+          Per page
+          <select class="form-control form-control-sm" data-chat-channel-page-size>
+            <option value="5">5</option>
+            <option value="10" selected>10</option>
+            <option value="15">15</option>
+            <option value="-1">All</option>
+          </select>
+        </label>
+      </div>
+    </div>
+
+    <table class="chat-channel-table" data-chat-channels="{{ channel_label|lower }}" aria-label="{{ channel_label }}">
+      <thead hidden><tr><th>Name</th><th>ID</th><th>Created</th><th>First seen</th><th>Last seen</th><th>Messages</th></tr></thead>
+      <tbody>
+        {% for channel in channels %}
+          {% set name = channel.get('name') or channel['id'] %}
+          {% set translation = channel.get('translation_name') %}
+          {% set count = channel.get('nb_messages', 0) %}
+          {% set row_id = 'chat-channel-' ~ loop.index %}
+          <tr>
+            <td data-order="{{ name }}">
+              <a class="chat-channel-row" href="{{ url_for(channel_endpoint, subtype=channel['subtype'], id=channel['id'], target=translation_target or none) }}"
+                 aria-labelledby="{{ row_id }}-name" aria-describedby="{{ row_id }}-details {{ row_id }}-activity">
+                <span class="chat-channel-avatar" aria-hidden="true">
+                  {% if channel.get('icon') %}
+                    <img src="{{ url_for('objects_image.image', filename=channel['icon']) }}" width="44" height="44" loading="lazy" alt="">
+                  {% else %}
+                    <i class="fas {{ 'fa-hashtag' if is_subchannel else 'fa-comments' }}"></i>
+                  {% endif %}
+                </span>
+                <span class="chat-channel-identity">
+                  <strong class="chat-channel-name" id="{{ row_id }}-name">{{ name }}</strong>
+                  <span class="chat-channel-details" id="{{ row_id }}-details">
+                    {% if translation and translation != name %}<span class="chat-channel-translation">{{ translation }}</span>{% endif %}
+                    <span class="chat-channel-meta">
+                      {% if channel['id'] != name %}<code>{{ channel['id'] }}</code>{% endif %}
+                      <span class="chat-channel-created" title="{{ channel.get('created_at') or '' }}">Created {{ channel.get('created_at')|chat_date }}</span>
+                      <span class="chat-channel-first-seen">First seen {{ seen_date(channel.get('first_seen')) }}</span>
+                    </span>
+                  </span>
+                </span>
+                <span class="chat-channel-activity" id="{{ row_id }}-activity">
+                  <span>Last seen {{ seen_date(channel.get('last_seen')) }}</span>
+                  <span class="chat-channel-message-count"><i class="far fa-comment" aria-hidden="true"></i>{{ count }} {{ 'message' if count == 1 else 'messages' }}</span>
+                </span>
+                <i class="fas fa-chevron-right chat-channel-chevron" aria-hidden="true"></i>
+              </a>
+            </td>
+            <td hidden>{{ channel['id'] }}</td>
+            <td hidden>{{ channel.get('created_at') or '' }}</td>
+            <td hidden>{{ channel.get('first_seen') or '' }}</td>
+            <td hidden>{{ channel.get('last_seen') or '' }}</td>
+            <td hidden>{{ count }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</details>

@@ -157,6 +157,7 @@ def _render_chat_viewer(chat, endpoint, target, message_id, parent=None, **activ
     can_annotate = current_user.is_in_role('user_no_api')
     obj = chats_viewer.get_obj_chat(chat['type'], chat['subtype'], chat['id'])
     chat_service = chat if 'protocol' in chat else chats_viewer.ChatServiceInstance(chat['subtype']).get_meta()
+    protocol_id = chat.get('protocol') or (parent or {}).get('protocol') or chat_service.get('protocol')
     years = chat.get('years')
     if years is None:
         years = obj.get_message_years()
@@ -171,7 +172,8 @@ def _render_chat_viewer(chat, endpoint, target, message_id, parent=None, **activ
     languages_stats = sorted(chats_viewer.api_get_languages_stats(chat['type'], chat['subtype'], chat['id']),
                              key=lambda language: language['value'], reverse=True)
     return render_template(
-        'chat_viewer.html', chat=chat, chat_service=chat_service, endpoint=endpoint, parent_chat=parent, message_id=message_id,
+        'chat_viewer.html', chat=chat, chat_service=chat_service, protocol=chats_viewer.get_chat_protocol_meta(protocol_id),
+        endpoint=endpoint, parent_chat=parent, message_id=message_id,
         can_annotate=can_annotate, modal_add_tags=Tag.get_modal_add_tags(chat['id'], chat['type'], chat['subtype']) if can_annotate else None,
         ollama_enabled=images_engine.is_ollama_enabled(), ollama_models=images_engine.get_ollama_models(),
         all_languages=Language.get_all_languages(), translation_languages=Language.get_translation_languages(),
@@ -301,16 +303,8 @@ def objects_thread_messages():
     if status != 200:
         return create_json_response(chat, status)
     thread = chats_viewer.get_obj_chat(chat['type'], chat['subtype'], chat['id'])
-    parent_id = thread.get_parent()
-    parent = None
-    if parent_id:
-        parent_obj = ail_objects.get_obj_from_global_id(parent_id)
-        if parent_obj and parent_obj.type == 'message':
-            parent_id = parent_obj.get_subchannel() or parent_obj.get_chat()
-            parent_obj = ail_objects.get_obj_from_global_id(parent_id) if parent_id else None
-        if parent_obj and parent_obj.type in {'chat', 'chat-subchannel'}:
-            parent = parent_obj.get_meta()
-    return _render_chat_viewer(chat, 'chats_explorer.objects_thread_messages', target, message, parent=parent)
+    parent = chats_viewer.get_chat_thread_parent(thread)
+    return _render_chat_viewer(chat, 'chats_explorer.objects_thread_messages', target, message, parent=parent.get_meta() if parent else None)
 
 @chats_explorer.route("/chats/explorer/participants", methods=['GET'])
 @login_required
@@ -444,28 +438,57 @@ def chat_monitoring_request_delete():
 @login_read_only
 def objects_message():
     message_id = request.args.get('id')
-    target = request.args.get('target')
+    target = request.args.get('target') or None
     if target == "Don't Translate":
         target = None
-    message = chats_viewer.api_get_message(message_id, translation_target=target)
-    if message[1] != 200:
-        return create_json_response(message[0], message[1])
-    else:
-        message = message[0]
+    message, status = chats_viewer.api_get_message(message_id, translation_target=target)
+    if status != 200:
+        return create_json_response(message, status)
 
-        languages = Language.get_all_languages()
-        translation_languages = Language.get_translation_languages()
-        target = ail_users.AILUser(current_user.get_user_id()).get_preferred_language()
-        container_url = ail_objects.get_obj_from_global_id(message['container']).get_link(flask_context=True)
-        extracted = module_extractor.extract(current_user.get_user_id(), 'message', '', message['id'], content=message['content'])
-        extracted_matches = module_extractor.get_extracted_by_match(extracted)
-        message['extracted'] = extracted
-        message['extracted_matches'] = extracted_matches
-        return render_template('ChatMessage.html', meta=message, bootstrap_label=bootstrap_label,
-                               ollama_enabled=images_engine.is_ollama_enabled(), all_languages=languages,
-                               ollama_models=images_engine.get_ollama_models(),
-                               translation_languages=translation_languages, translation_target=target, container_url=container_url,
-                               modal_add_tags=Tag.get_modal_add_tags(message['id'], object_type='message'))
+    chat = message['chat']
+    if message.get('container'):
+        container_type, subtype, container_id = ail_objects.get_obj_type_subtype_id_from_global_id(message['container'])
+    else:
+        container_type, subtype, container_id = 'chat', chat['subtype'], chat['id']
+    endpoint, container_label = {
+        'chat': ('chats_explorer.chats_explorer_chat', 'chat'),
+        'chat-subchannel': ('chats_explorer.objects_subchannel_messages', 'subchannel'),
+        'chat-thread': ('chats_explorer.objects_thread_messages', 'thread'),
+    }[container_type]
+    container_url = url_for(endpoint, subtype=subtype, id=container_id, message=message_id, target=target)
+    subchannel = None
+    if container_type == 'chat-subchannel':
+        subchannel = chats_viewer.get_obj_chat(container_type, subtype, container_id)
+    elif container_type == 'chat-thread':
+        subchannel_id = ail_objects.get_object('message', '', message_id).get_subchannel()
+        if subchannel_id:
+            subchannel = chats_viewer.get_obj_chat_from_global_id(subchannel_id)
+        else:
+            thread = chats_viewer.get_obj_chat(container_type, subtype, container_id)
+            parent = chats_viewer.get_chat_thread_parent(thread)
+            if parent and parent.type == 'chat-subchannel':
+                subchannel = parent
+
+    subchannel_name = None
+    subchannel_url = None
+    if subchannel:
+        subchannel_name = subchannel.get_name() or subchannel.id
+        subchannel_url = container_url if container_type == 'chat-subchannel' else url_for(
+            'chats_explorer.objects_subchannel_messages', subtype=subchannel.subtype, id=subchannel.id, target=target)
+    chats_viewer.add_chat_image_evidence({message['date']: [message]})
+    user_id = current_user.get_user_id()
+    extracted = module_extractor.extract(user_id, 'message', '', message_id, content=message['content'])
+    message['extracted'] = extracted
+    message['extracted_matches'] = module_extractor.get_extracted_by_match(extracted)
+    can_annotate = current_user.is_in_role('user_no_api')
+    return render_template(
+        'ChatMessage.html', message=message, chat=chat, message_page=True,
+        container_url=container_url, container_label=container_label, subchannel_name=subchannel_name, subchannel_url=subchannel_url,
+        all_languages=Language.get_all_languages(), translation_languages=Language.get_translation_languages(),
+        translation_target=target, preferred_language=ail_users.AILUser(user_id).get_preferred_language(),
+        ollama_enabled=images_engine.is_ollama_enabled(), ollama_models=images_engine.get_ollama_models(),
+        can_annotate=can_annotate, modal_add_tags=Tag.get_modal_add_tags(message_id, object_type='message') if can_annotate else None,
+    )
 
 @chats_explorer.route("/objects/message/translate", methods=['POST'])
 @login_required
