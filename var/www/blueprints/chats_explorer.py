@@ -395,7 +395,8 @@ def chat_monitoring_request():
 @login_admin
 def chat_monitoring_requests():
     metas = chats_viewer.get_chats_monitoring_requests_metas()
-    return render_template('chat_monitoring_requests.html', metas=metas)
+    protocols = {protocol: chats_viewer.get_chat_protocol_meta(protocol) for protocol in {meta['chat_type'] for meta in metas}}
+    return render_template('chat_monitoring_requests.html', metas=metas, protocols=protocols)
 
 @chats_explorer.route("/chats/explorer/chat/monitoring/request/done", methods=['GET']) # TODO LOG
 @login_required

@@ -1,97 +1,221 @@
 <!DOCTYPE html>
-
-<html>
+<html lang="en">
+{% from 'chats_explorer/viewer_parts.html' import chat_protocol_icon %}
+{% set pending = metas|rejectattr('status')|list|length %}
 <head>
-	<title>Chats Monitoring Requests - AIL-Framework</title>
-	<link rel="icon" href="{{ url_for('static', filename='image/ail-icon.png')}}">
-	<!-- Core CSS -->
-	<link rel="stylesheet" type="text/css" href="{{ url_for('static', filename='css/ail-project.css') }}" />
-	<link href="{{ url_for('static', filename='css/bootstrap4.min.css') }}" rel="stylesheet">
-	<link href="{{ url_for('static', filename='css/font-awesome.min.css') }}" rel="stylesheet">
-	<link href="{{ url_for('static', filename='css/dataTables.bootstrap.min.css') }}" rel="stylesheet">
-
-	<!-- JS -->
-	<script src="{{ url_for('static', filename='js/jquery.js')}}"></script>
-	<script src="{{ url_for('static', filename='js/popper.min.js')}}"></script>
-  <script src="{{ url_for('static', filename='js/bootstrap4.min.js')}}"></script>
-  <script src="{{ url_for('static', filename='js/jquery.dataTables.min.js')}}"></script>
-	<script src="{{ url_for('static', filename='js/dataTables.bootstrap.min.js')}}"></script>
-
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Chat monitoring requests · AIL</title>
+  <link rel="icon" href="{{ url_for('static', filename='image/ail-icon.png') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/bootstrap4.min.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/font-awesome.min.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/ail-project.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/dataTables.bootstrap.min.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/chat_viewer.css') }}">
+  <script src="{{ url_for('static', filename='js/jquery.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/popper.min.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/bootstrap4.min.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/jquery.dataTables.min.js') }}" defer></script>
+  <script src="{{ url_for('static', filename='js/dataTables.bootstrap.min.js') }}" defer></script>
+  <script src="{{ url_for('static', filename='js/chat_list.js') }}" defer></script>
+  <style>
+    .monitoring-header { padding: .8rem clamp(.7rem, 3vw, 1.45rem); background: #fff; }
+    .monitoring-header-content { width: min(100%, 70rem); margin-inline: auto; }
+    .monitoring-title {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        gap: .35rem .7rem;
+        margin-block-start: .65rem;
+    }
+    .monitoring-title h1 { margin: 0; font-size: clamp(1.25rem, 2vw, 1.65rem); font-weight: 720; }
+    .monitoring-pending-count { color: var(--chat-muted); font-weight: 650; }
+    .monitoring-row {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr) auto;
+        grid-template-areas: "avatar identity actions";
+        align-items: start;
+        gap: .5rem .85rem;
+        padding: .75rem .85rem;
+    }
+    .monitoring-row .chat-channel-name { color: var(--chat-link); }
+    .monitoring-row .chat-channel-avatar { font-size: 1.15rem; }
+    .monitoring-row .chat-channel-avatar svg { display: block; width: 1em; height: 1em; }
+    .monitoring-meta, .monitoring-actions {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: .28rem .65rem;
+    }
+    .monitoring-meta { margin-block-start: .15rem; color: var(--chat-muted); font-size: .79rem; }
+    .monitoring-meta time { font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .monitoring-invite, .monitoring-description { margin-block: .35rem 0; }
+    .monitoring-invite { display: flex; flex-wrap: wrap; align-items: baseline; gap: .3rem .5rem; }
+    .monitoring-invite code { color: var(--chat-link); font-size: inherit; overflow-wrap: anywhere; }
+    .monitoring-description { white-space: pre-wrap; }
+    .monitoring-review {
+        grid-area: actions;
+        display: grid;
+        justify-items: end;
+        align-content: start;
+        gap: .4rem;
+    }
+    .monitoring-actions { justify-content: flex-end; gap: .3rem; }
+    .monitoring-actions .monitoring-danger { color: #983b43; border-color: #e7c7cb; }
+    .monitoring-actions .monitoring-danger:hover { background: #f9ecee; }
+    .monitoring-status {
+        display: inline-flex;
+        align-items: center;
+        gap: .3rem;
+        padding: .12rem .45rem;
+        border-radius: .65rem;
+        background: var(--chat-soft);
+        color: var(--chat-link);
+        font-size: .78rem;
+        font-weight: 700;
+    }
+    .monitoring-status-pending { background: #fff1da; color: #79500f; }
+    .monitoring-status-done { background: #e3f3eb; color: #225d41; }
+    .monitoring-status-rejected { background: #f7e8eb; color: #8c3140; }
+    @media (max-width: 650px) {
+        .monitoring-row { grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "avatar identity" ". actions"; padding: .6rem; }
+        .monitoring-review { justify-items: start; }
+        .monitoring-actions { justify-content: flex-start; }
+    }
+  </style>
 </head>
+<body class="chat-viewer-page">
+  {% include 'nav_bar.html' %}
+  <main class="chat-viewer" id="core_content">
+    <header class="monitoring-header">
+      <div class="monitoring-header-content">
+        <nav aria-label="Chat navigation">
+          <a class="chat-button" href="{{ url_for('chats_explorer.chats_explorer_protocols') }}"><i class="fas fa-arrow-left" aria-hidden="true"></i>All protocols</a>
+        </nav>
+        <div class="monitoring-title">
+          <h1>Chat monitoring requests</h1>
+          <span class="monitoring-pending-count">{{ pending }} pending</span>
+        </div>
+      </div>
+    </header>
 
-<body>
+    <section class="chat-channels chat-channel-list" aria-label="Monitoring requests">
+      <div class="chat-channel-directory">
+        <div class="chat-channel-toolbar" data-chat-channel-controls hidden>
+          <label class="chat-channel-search">
+            <span class="sr-only">Search requests</span>
+            <i class="fas fa-search" aria-hidden="true"></i>
+            <input type="search" class="form-control form-control-sm" placeholder="Search requests" data-chat-channel-search>
+          </label>
+          <div class="chat-channel-options">
+            <label>
+              <span id="monitoring-status-label">Status</span>
+              <select class="form-control form-control-sm" aria-labelledby="monitoring-status-label" data-monitoring-status>
+                <option value="">All statuses</option>
+                <option value="Pending">Pending</option>
+                <option value="Done">Done</option>
+                <option value="Rejected">Rejected</option>
+              </select>
+            </label>
+            <label>
+              Sort by
+              <select class="form-control form-control-sm" data-chat-channel-sort>
+                <option value="0:desc" selected>Newest first</option>
+                <option value="0:asc">Oldest first</option>
+                <option value="1:asc">Creator (A–Z)</option>
+                <option value="1:desc">Creator (Z–A)</option>
+                <option value="2:asc">Protocol (A–Z)</option>
+                <option value="2:desc">Protocol (Z–A)</option>
+                <option value="3:asc">Username (A–Z)</option>
+                <option value="3:desc">Username (Z–A)</option>
+                <option value="4:asc">Invite (A–Z)</option>
+                <option value="4:desc">Invite (Z–A)</option>
+                <option value="5:asc">Description (A–Z)</option>
+                <option value="5:desc">Description (Z–A)</option>
+                <option value="6:asc">Status (A–Z)</option>
+                <option value="6:desc">Status (Z–A)</option>
+              </select>
+            </label>
+            <label>
+              Per page
+              <select class="form-control form-control-sm" data-chat-channel-page-size>
+                <option value="5">5</option>
+                <option value="10" selected>10</option>
+                <option value="15">15</option>
+                <option value="-1">All</option>
+              </select>
+            </label>
+          </div>
+        </div>
 
-	{% include 'nav_bar.html' %}
+        <table class="chat-channel-table" data-chat-channels="requests" aria-label="Chat monitoring requests">
+          <thead hidden><tr><th>Date</th><th>Creator</th><th>Protocol</th><th>Username</th><th>Invite</th><th>Description</th><th>Status</th></tr></thead>
+          <tbody>
+            {% for meta in metas %}
+              {% set status = meta['status'] or 'pending' %}
+              {% set status_icon = {'pending': 'far fa-clock', 'done': 'fas fa-check', 'rejected': 'fas fa-times'}.get(status) %}
+              {% set protocol = protocols.get(meta['chat_type']) %}
+              {% set date = meta['date'] or '' %}
+              {% set name = meta['username'] or ('Invite request' if meta['invite'] else 'Monitoring request') %}
+              {% set title_id = 'monitoring-request-' ~ loop.index %}
+              <tr>
+                <td data-order="{{ date }}">
+                  <article class="monitoring-row" aria-labelledby="{{ title_id }}">
+                    <span class="chat-channel-avatar" aria-hidden="true">{{ chat_protocol_icon(protocol, fallback='far fa-comments') }}</span>
+                    <div class="chat-channel-identity">
+                      <h2 class="chat-channel-name mb-0" id="{{ title_id }}">{{ name }}</h2>
+                      <div class="monitoring-meta">
+                        {% if date %}<time datetime="{{ date|replace(' ', 'T') }}" title="{{ date }}">{{ date|chat_date }}{% if date|length > 10 %} · {{ date[11:19] }}{% endif %}</time>{% endif %}
+                        {% if protocol and protocol['id'] %}<span>{{ protocol['id']|capitalize }}</span>{% endif %}
+                        {% if meta['creator'] %}<span>Requested by <strong>{{ meta['creator'] }}</strong></span>{% endif %}
+                      </div>
+                      {% if meta['invite'] %}
+                        <p class="monitoring-invite"><strong>Invite</strong><code>{{ meta['invite'] }}</code></p>
+                      {% endif %}
+                      {% if meta['description'] %}<p class="monitoring-description">{{ meta['description'] }}</p>{% endif %}
+                    </div>
+                    <div class="monitoring-review">
+                      <span class="monitoring-status{% if status_icon %} monitoring-status-{{ status }}{% endif %}">
+                        {% if status_icon %}<i class="{{ status_icon }}" aria-hidden="true"></i>{% endif %}{{ status|capitalize }}
+                      </span>
+                      <div class="monitoring-actions" role="group" aria-label="Request actions">
+                        {% if not meta['status'] %}
+                          <a class="chat-button" href="{{ url_for('chats_explorer.chat_monitoring_request_done', uuid=meta['uuid']) }}"><i class="fas fa-check" aria-hidden="true"></i>Done</a>
+                          <a class="chat-button monitoring-danger" href="{{ url_for('chats_explorer.chat_monitoring_request_reject', uuid=meta['uuid']) }}"><i class="fas fa-times" aria-hidden="true"></i>Reject</a>
+                        {% endif %}
+                        <a class="chat-button monitoring-danger" href="{{ url_for('chats_explorer.chat_monitoring_request_delete', uuid=meta['uuid']) }}"><i class="far fa-trash-alt" aria-hidden="true"></i>Delete</a>
+                      </div>
+                    </div>
+                  </article>
+                </td>
+                <td hidden>{{ meta['creator'] or '' }}</td>
+                <td hidden>{{ meta['chat_type'] or '' }}</td>
+                <td hidden>{{ meta['username'] or '' }}</td>
+                <td hidden>{{ meta['invite'] or '' }}</td>
+                <td hidden>{{ meta['description'] or '' }}</td>
+                <td hidden>{{ status|capitalize }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+        {% if not metas %}<noscript><p class="chat-empty">No monitoring requests yet.</p></noscript>{% endif %}
+      </div>
+    </section>
+  </main>
 
-	<div class="container-fluid">
-		<div class="row">
+  <script>
+    'use strict';
 
-
-			<div class="col-12" id="core_content">
-
-                <h3>Chats Monitoring Requests:</h3>
-
-                <table id="table_investigation" class="table table-striped border-primary">
-                    <thead class="bg-dark text-white">
-                    <tr>
-                        <th>Date</th>
-                        <th>Creator</th>
-                        <th>Type</th>
-                        <th>Username</th>
-                        <th>Invite</th>
-                        <th>Description</th>
-                        <th>Status</th>
-                        <th></th>
-                    </tr>
-                    </thead>
-                    <tbody style="font-size: 15px;">
-                    {% for meta in metas %}
-                        <tr class="border-color: blue;">
-{#                            <td>{% if meta['status'] == 'imported' %}<i class="text-success fa-solid fa-check-to-slot"></i>{% elif meta['status'] == 'rejected' %}<i class="text-danger fa-solid fa-xmark"></i>{% else %}<i class="text-secondary fa-regular fa-envelope-open"></i>{% endif %}</td>#}
-                            <td>{{ meta['date'] }}</td>
-                            <td>{{ meta['creator'] }}</td>
-                            <td>{{ meta['chat_type'] }}</td>
-                            <td>{% if meta['username'] %}{{ meta['username'] }}{% endif %}</td>
-                            <td>{% if meta['invite'] %}{{ meta['invite'] }}{% endif %}</td>
-                            <td>{% if meta['description'] %}{{ meta['description'] }}{% endif %}</td>
-                            <td>
-                                {% if meta['status'] == 'done' %}
-                                    <i class="text-success fa-solid fa-check-to-slot"></i>
-                                {% elif meta['status'] == 'rejected' %}
-                                    <i class="text-danger fa-solid fa-xmark"></i>
-                                {% endif %}
-                            </td>
-                            <td class="text-center">
-                                {% if not meta['status'] %}
-                                    <a class="btn btn-sm btn-primary" href="{{ url_for('chats_explorer.chat_monitoring_request_done', uuid=meta['uuid'])}}"><i class="fa-solid fa-check-to-slot"></i> Done</a>
-                                    <a class="btn btn-sm btn-danger" href="{{ url_for('chats_explorer.chat_monitoring_request_reject', uuid=meta['uuid'])}}"><i class="fa-solid fa-xmark"></i> Reject</a>
-                                {% endif %}
-                                <a class="btn btn-sm btn-outline-danger" href="{{ url_for('chats_explorer.chat_monitoring_request_delete', uuid=meta['uuid'])}}"><i class="fa-solid fa-trash-alt"></i></a>
-{#                                <i class="fa-solid fa-boxes-packing"></i>#}
-                            </td>
-                        </tr>
-                    {% endfor %}
-                    </tbody>
-                </table>
-
-
-			</div>
-
-		</div>
-	</div>
-
+    document.addEventListener('DOMContentLoaded', () => {
+        const element = document.querySelector('[data-chat-channels]');
+        const status = document.querySelector('[data-monitoring-status]');
+        const table = window.setupChatList(element, {emptyTable: 'No monitoring requests yet.'});
+        status.addEventListener('change', () => {
+            const value = status.value;
+            table.column(6).search(value ? '^' + value + '$' : '', true, false).draw();
+        });
+        document.getElementById('page-Chats-Explorer')?.classList.add('active');
+    });
+  </script>
 </body>
-
-<script>
-$(document).ready(function(){
-	$("#page-Chats-Explorer").addClass("active");
-
-});
-
-$('#table_investigation').DataTable({
-        "aLengthMenu": [[5, 10, 15, -1], [5, 10, 15, "All"]],
-        "iDisplayLength": 10,
-        "order": [[ 0, "desc" ]]
-  });
-
-</script>
+</html>

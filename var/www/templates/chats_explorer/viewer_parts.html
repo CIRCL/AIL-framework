@@ -30,18 +30,21 @@
   {%- endif -%}
 {%- endmacro %}
 
+{% macro chat_protocol_icon(protocol, fallback=none) -%}
+  {% set icon = protocol.get('icon') if protocol else none %}
+  {%- if icon and icon['style'] == 'svg' -%}
+    {# SVG markup comes from ChatProtocol.get_icon(). #}
+    <span aria-hidden="true">{{ icon['icon']|safe }}</span>
+  {%- elif icon -%}
+    <i class="{{ icon['style'] }} {{ icon['icon'] }}" aria-hidden="true"></i>
+  {%- elif fallback -%}
+    <i class="{{ fallback }}" aria-hidden="true"></i>
+  {%- endif -%}
+{%- endmacro %}
+
 {% macro chat_protocol_label(protocol) -%}
   {% if protocol and protocol.get('id') %}
-    {% set icon = protocol.get('icon') %}
-    <span class="chat-protocol-label">
-      {% if icon and icon['style'] == 'svg' %}
-        {# SVG markup comes from ChatProtocol.get_icon(). #}
-        <span aria-hidden="true">{{ icon['icon']|safe }}</span>
-      {% elif icon %}
-        <i class="{{ icon['style'] }} {{ icon['icon'] }}" aria-hidden="true"></i>
-      {% endif %}
-      {{ protocol['id']|capitalize }}
-    </span>
+    <span class="chat-protocol-label">{{ chat_protocol_icon(protocol) }} {{ protocol['id']|capitalize }}</span>
   {% endif %}
 {%- endmacro %}
 
