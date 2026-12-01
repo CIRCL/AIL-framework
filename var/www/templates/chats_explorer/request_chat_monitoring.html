@@ -1,91 +1,196 @@
 <!DOCTYPE html>
-
-<html>
+<html lang="en">
+{% from 'chats_explorer/viewer_parts.html' import chat_protocol_icon %}
+{% set request_id = none if error else get_flashed_messages(category_filter=['chat-monitoring-request-created'])|first|default(none) %}
 <head>
-	<title>AIL-Framework</title>
-	<link rel="icon" href="{{ url_for('static', filename='image/ail-icon.png')}}">
-	<!-- Core CSS -->
-	<link rel="stylesheet" type="text/css" href="{{ url_for('static', filename='css/ail-project.css') }}" />
-	<link href="{{ url_for('static', filename='css/bootstrap4.min.css') }}" rel="stylesheet">
-	<link href="{{ url_for('static', filename='css/font-awesome.min.css') }}" rel="stylesheet">
-
-	<!-- JS -->
-	<script src="{{ url_for('static', filename='js/jquery.js')}}"></script>
-	<script src="{{ url_for('static', filename='js/popper.min.js')}}"></script>
-  <script src="{{ url_for('static', filename='js/bootstrap4.min.js')}}"></script>
-
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Request chat monitoring · AIL</title>
+  <link rel="icon" href="{{ url_for('static', filename='image/ail-icon.png') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/bootstrap4.min.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/font-awesome.min.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/ail-project.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/chat_viewer.css') }}">
+  <script src="{{ url_for('static', filename='js/jquery.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/popper.min.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/bootstrap4.min.js') }}"></script>
+  <style>
+    .monitor-request-header { border-block-end: 1px solid var(--chat-line); background: #fff; }
+    .monitor-request-wrap { width: min(100%, 66rem); margin-inline: auto; padding: 1rem clamp(.75rem, 3vw, 1.5rem); }
+    .monitor-request-intro { display: flex; align-items: center; gap: clamp(.65rem, 2vw, 1.35rem); margin-block-start: .65rem; }
+    .monitor-request-intro img { flex: none; width: clamp(4.5rem, 12vw, 9rem); height: auto; }
+    .monitor-request-intro h1 { margin: 0 0 .25rem; font-size: clamp(1.3rem, 3vw, 1.65rem); font-weight: 720; }
+    .monitor-request-intro p, .monitor-request-hint { margin: 0; color: var(--chat-muted); }
+    .monitor-request-panel {
+      padding: clamp(.85rem, 3vw, 1.4rem);
+      border: 1px solid var(--chat-line);
+      border-radius: .5rem;
+      background: #fff;
+    }
+    .monitor-request-panel legend, .monitor-request-confirmation h2 {
+      margin: 0 0 .45rem;
+      font-size: 1rem;
+      font-weight: 700;
+    }
+    .monitor-request-panel fieldset + fieldset { margin-block-start: 1.35rem; }
+    .monitor-request-protocols {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: .45rem;
+    }
+    .monitor-request-choice { position: relative; }
+    .monitor-request-choice label {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: .55rem;
+      min-height: 3.2rem;
+      height: 100%;
+      margin: 0;
+      padding: .35rem;
+      border: 1px solid var(--chat-line);
+      border-radius: .4rem;
+      color: var(--chat-link);
+      font-weight: 650;
+      cursor: pointer;
+    }
+    .monitor-request-choice label i { font-size: 1.15rem; }
+    .monitor-request-choice label:hover { background: var(--chat-canvas); }
+    .monitor-request-choice input:checked + label { border-color: #527a9c; background: var(--chat-soft); }
+    .monitor-request-choice input:checked + label::after {
+      content: '';
+      position: absolute;
+      inset-block-start: .4rem;
+      inset-inline-end: .5rem;
+      width: .32rem;
+      height: .58rem;
+      border: solid currentColor;
+      border-width: 0 2px 2px 0;
+      transform: rotate(45deg);
+    }
+    .monitor-request-choice input:focus-visible + label,
+    .monitor-request-panel textarea:focus-visible { outline: 2px solid #4678a3; outline-offset: 2px; }
+    .monitor-request-fields {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: .85rem;
+      margin-block-start: .75rem;
+    }
+    .monitor-request-fields label { margin-block-end: .25rem; font-weight: 650; }
+    .monitor-request-fields .form-control { border-color: var(--chat-line); font-size: inherit; }
+    .monitor-request-comments { grid-column: 1 / -1; }
+    .monitor-request-comments textarea { resize: vertical; }
+    .monitor-request-actions {
+      display: flex;
+      justify-content: flex-end;
+      margin-block-start: 1.1rem;
+      padding-block-start: .95rem;
+      border-block-start: 1px solid var(--chat-line);
+    }
+    .monitor-request-actions .chat-button {
+      min-height: 2.45rem;
+      padding-inline: .85rem;
+      border-color: var(--chat-link);
+      background: var(--chat-link);
+      color: #fff;
+      font-size: .875rem;
+    }
+    .monitor-request-actions .chat-button:hover { border-color: #193751; background: #193751; }
+    .monitor-request-confirmation { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: .75rem; }
+    .monitor-request-confirmation > i {
+      display: grid;
+      place-items: center;
+      width: 2.45rem;
+      height: 2.45rem;
+      border-radius: 50%;
+      background: #e3f3eb;
+      color: #225d41;
+    }
+    .monitor-request-id { margin-block: .75rem; overflow-wrap: anywhere; }
+    .monitor-request-id code { color: var(--chat-link); }
+    @media (max-width: 480px) {
+      .monitor-request-choice label { flex-direction: column; gap: .25rem; min-height: 3.55rem; }
+      .monitor-request-fields { grid-template-columns: minmax(0, 1fr); }
+      .monitor-request-actions .chat-button { width: 100%; }
+    }
+  </style>
 </head>
+<body class="chat-viewer-page">
+  {% include 'nav_bar.html' %}
+  <main class="chat-viewer" id="core_content">
+    <header class="monitor-request-header">
+      <div class="monitor-request-wrap">
+        <nav aria-label="Chat navigation">
+          <a class="chat-button" href="{{ url_for('chats_explorer.chats_explorer_protocols') }}"><i class="fas fa-arrow-left" aria-hidden="true"></i>All protocols</a>
+        </nav>
+        <div class="monitor-request-intro">
+          <img src="{{ url_for('static', filename='image/tm.png') }}" width="144" height="144" alt="">
+          <div>
+            <h1>Request chat monitoring</h1>
+            <p>An admin checks whether the chat can be joined for monitoring, taking into account invite access and how many people are in the chat.</p>
+          </div>
+        </div>
+      </div>
+    </header>
 
-<body>
-
-	{% include 'nav_bar.html' %}
-
-	<div class="container-fluid">
-		<div class="row">
-
-
-			<div class="col-12" id="core_content">
-
-                <div class="card my-3">
-                    <div class="card-header">
-                        <h4 class="card-title">
-                            <img src="{{ url_for('static', filename='image/tm.png') }}" style="max-width: 200px">
-                            <b>Request Chat Monitoring – <i>Will Be Manually Added by an Admin (Local Instance)</i></b>
-                        </h4>
-                    </div>
-                    <div class="card-body">
-
-                        {% if uuid %}
-                            <h1>Chat Monitoring Request {{ uuid }} Created</h1>
-                        {% endif %}
-
-                        <form action="{{ url_for('chats_explorer.chat_monitoring_request') }}" method='post'>
-
-                            <label  class="mt-3" for="level_selector"><b>Chat Type</b></label>
-                            <select class="custom-select" id="level_selector" name="type">
-                                <option value="telegram" selected>Telegram</option>
-                                <option value="discord">Discord</option>
-                                <option value="other">Other</option>
-                            </select>
-
-                            <div class="form-group">
-                                <label for="username"><b>Chat Username</b></label>
-                                <input type="text" class="form-control" id="username" name="username" placeholder="Chat Username (Optional)">
-                            </div>
-
-                            <div class="form-group">
-                                <label for="invite"><b>Chat Invite</b></label>
-                                <input type="text" class="form-control" id="invite" name="invite" placeholder="Chat Invite (Optional)">
-                            </div>
-
-                            <div class="form-group">
-                                <label for="description"><b>Comments</b></label>
-                                <textarea class="form-control" id="description" name="description" rows="5" placeholder="Additional Comments (Optional)"></textarea>
-                            </div>
-
-
-                            <div class="form-group">
-								<button class="btn btn-info" type="submit" value=Upload><i class="fas fa-plus"></i> Request Monitoring</button>
-							</div>
-
-
-                        </form>
-
-                    </div>
+    <div class="monitor-request-wrap">
+      {% if request_id %}
+        <section class="monitor-request-panel monitor-request-confirmation" aria-labelledby="monitor-request-confirmation-title">
+          <i class="fas fa-check" aria-hidden="true"></i>
+          <div>
+            <h2 id="monitor-request-confirmation-title">Request submitted</h2>
+            <p class="monitor-request-hint">Waiting for an admin to check whether monitoring is possible.</p>
+            <p class="monitor-request-id">Request ID <code>{{ request_id }}</code></p>
+            <a class="chat-button" href="{{ url_for('chats_explorer.chat_monitoring_request') }}"><i class="fas fa-plus" aria-hidden="true"></i>Request another chat</a>
+          </div>
+        </section>
+      {% else %}
+        {% set selected_protocol = form.get('type', '' if error else 'telegram') %}
+        <form class="monitor-request-panel" action="{{ url_for('chats_explorer.chat_monitoring_request') }}" method="post">
+          {% if error %}
+            <p class="alert alert-danger" role="alert">{{ error }}</p>
+          {% endif %}
+          <fieldset>
+            <legend>Chat protocol</legend>
+            <div class="monitor-request-protocols">
+              {% for protocol, meta in protocols.items() %}
+                <div class="monitor-request-choice">
+                  <input class="sr-only" type="radio" name="type" id="monitor-request-{{ protocol }}" value="{{ protocol }}"{% if protocol == selected_protocol %} checked{% endif %} required>
+                  <label for="monitor-request-{{ protocol }}">{{ chat_protocol_icon(meta, fallback='far fa-comments') }}<span>{{ protocol|capitalize }}</span></label>
                 </div>
+              {% endfor %}
+            </div>
+          </fieldset>
 
+          <fieldset aria-describedby="monitor-request-details-hint">
+            <legend>Chat details</legend>
+            <p class="monitor-request-hint" id="monitor-request-details-hint">Fill in at least one of the fields below.</p>
+            <div class="monitor-request-fields">
+              <div>
+                <label for="username">Chat username</label>
+                <input class="form-control" type="text" id="username" name="username" value="{{ form.get('username', '') }}" autocapitalize="none" spellcheck="false">
+              </div>
+              <div>
+                <label for="invite">Invite link or code</label>
+                <input class="form-control" type="text" id="invite" name="invite" value="{{ form.get('invite', '') }}" autocapitalize="none" spellcheck="false">
+              </div>
+              <div class="monitor-request-comments">
+                <label for="description">Comments</label>
+                <textarea class="form-control" id="description" name="description" rows="5">
+{{ form.get('description', '') }}</textarea>
+              </div>
+            </div>
+          </fieldset>
 
-			</div>
-
-		</div>
-	</div>
-
+          <div class="monitor-request-actions">
+            <button class="chat-button" type="submit"><i class="fas fa-plus" aria-hidden="true"></i>Request monitoring</button>
+          </div>
+        </form>
+      {% endif %}
+    </div>
+  </main>
+  <script>
+    $('#page-Chats-Explorer').addClass('active').attr('aria-current', 'location');
+  </script>
 </body>
-
-<script>
-$(document).ready(function(){
-	$("#page-Chats-Explorer").addClass("active");
-
-});
-
-</script>
+</html>

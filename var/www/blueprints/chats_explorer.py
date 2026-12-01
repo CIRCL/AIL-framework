@@ -10,7 +10,7 @@ import sys
 import json
 from datetime import datetime
 
-from flask import Flask, render_template, jsonify, request, Blueprint, redirect, url_for, Response, abort
+from flask import Flask, render_template, jsonify, request, Blueprint, redirect, url_for, Response, abort, flash
 from flask_login import login_required, current_user
 
 # Import Role_Manager
@@ -374,20 +374,22 @@ def objects_thread_messages_download():
 @login_required
 @login_user_no_api
 def chat_monitoring_request():
+    protocols = {protocol: chats_viewer.get_chat_protocol_meta(protocol) for protocol in ('telegram', 'discord', 'other')}
+    error = None
     if request.method == 'POST':
-        user_id = current_user.get_user_id()
         chat_type = request.form.get('type')
         username = request.form.get('username')
         invite = request.form.get('invite')
         description = request.form.get('description')
-        if chat_type not in ['discord', 'telegram', 'other']:
-            return create_json_response({"status": "error", "reason": "Invalid Chat Type"}, 400)
-        if not username and not invite and not description:
-            return create_json_response({"status": "error", "reason": "Please provide a username/username/invite/comment"}, 400)
-        cm_uuid = chats_viewer.create_chat_monitoring_requests(user_id, chat_type, invite, username, description)
-        return render_template('request_chat_monitoring.html', uuid=cm_uuid)
-    else:
-        return render_template('request_chat_monitoring.html')
+        if chat_type not in protocols:
+            error = 'Choose a chat protocol.'
+        elif not any((value or '').strip() for value in (username, invite, description)):
+            error = 'Enter a chat username, an invite link or code, or a comment.'
+        else:
+            cm_uuid = chats_viewer.create_chat_monitoring_requests(current_user.get_user_id(), chat_type, invite, username, description)
+            flash(cm_uuid, 'chat-monitoring-request-created')
+            return redirect(url_for('chats_explorer.chat_monitoring_request'), code=303)
+    return render_template('request_chat_monitoring.html', protocols=protocols, form=request.form, error=error), 400 if error else 200
 
 
 @chats_explorer.route("/chats/explorer/chat/monitoring/request/admin", methods=['GET'])
