@@ -441,7 +441,7 @@ def objects_message():
     target = request.args.get('target') or None
     if target == "Don't Translate":
         target = None
-    message, status = chats_viewer.api_get_message(message_id, translation_target=target)
+    message, status = chats_viewer.api_get_message(message_id, translation_target=target, include_subchannels=False)
     if status != 200:
         return create_json_response(message, status)
 
@@ -515,7 +515,7 @@ def objects_message_translate():
 def objects_message_translate_json():
     message_id = request.form.get('id')
     target = ail_users.AILUser(current_user.get_user_id()).get_preferred_language()
-    message, r_code = chats_viewer.api_get_message(message_id, translation_target=target)
+    message, r_code = chats_viewer.api_get_message(message_id, translation_target=target, include_subchannels=False)
     if r_code != 200:
         return create_json_response(message, r_code)
 

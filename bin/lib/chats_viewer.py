@@ -486,16 +486,20 @@ def get_obj_chat_from_global_id(chat_gid):
 def get_chat_thread_parent(thread):
     """Return the chat or subchannel containing the thread."""
     parent_id = thread.get_parent()
-    if not parent_id:
+    parts = parent_id.split(':', 2) if parent_id else []
+    if len(parts) != 3 or not parts[2]:
         return None
 
-    if parent_id.startswith('message:'):
-        message = Messages.Message(parent_id.split(':', 2)[2])
-        parent_id = message.get_subchannel() or message.get_chat()
+    if parts[0] == 'message':
+        message_id = parts[2]
+        message = Messages.Message(message_id)
+        parent_id = message.get_subchannel()
+        if not parent_id and message_id.count('/') >= 2:
+            parent_id = message.get_chat()
+        parts = parent_id.split(':', 2) if parent_id else []
 
-    parent = get_obj_chat_from_global_id(parent_id) if parent_id else None
-    if parent and parent.type in {'chat', 'chat-subchannel'}:
-        return parent
+    if len(parts) == 3 and parts[0] in {'chat', 'chat-subchannel'} and all(parts):
+        return get_obj_chat(*parts)
     return None
 
 def get_obj_chat_meta(obj_chat, new_options=set()):
@@ -1361,7 +1365,7 @@ def api_get_thread(thread_id, thread_instance_uuid, translation_target=None, mes
     meta['messages'] = get_chat_object_messages_meta(meta['messages'])
     return meta, 200
 
-def api_get_message(message_id, translation_target=None):
+def api_get_message(message_id, translation_target=None, *, include_subchannels=True):
     message = Messages.Message(message_id)
     if not message.exists():
         return {"status": "error", "reason": "Unknown uuid"}, 404
@@ -1385,13 +1389,13 @@ def api_get_message(message_id, translation_target=None):
     meta['qrcodes'] = qrcodes
 
     chat_instance = message.get_chat_instance()
-    meta['chat'] = get_chat_meta_from_global_id(f'chat:{chat_instance}:{meta["chat"]}')
-    if meta['chat']['subchannels']:
-        meta['chat']['subchannels'] = get_subchannels_meta_from_global_id(meta['chat']['subchannels'])
-
-
-    if meta['chat']['username']:
-        meta['chat']['username'] = get_username_meta_from_global_id(meta['chat']['username'])
+    chat = get_chat_meta_from_global_id(f'chat:{chat_instance}:{meta["chat"]}')
+    subchannels = chat.pop('subchannels')
+    if include_subchannels:
+        chat['subchannels'] = get_subchannels_meta_from_global_id(subchannels) if subchannels else subchannels
+    if chat['username']:
+        chat['username'] = get_username_meta_from_global_id(chat['username'])
+    meta['chat'] = chat
     meta['protocol'] = get_chat_protocol_meta(meta['protocol'])
 
     return meta, 200
