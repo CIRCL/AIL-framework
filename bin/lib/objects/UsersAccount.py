@@ -14,6 +14,7 @@ sys.path.append(os.environ['AIL_BIN'])
 from lib import ail_core
 from lib.ConfigLoader import ConfigLoader
 from lib.ail_misp import create_misp_account, finalize_misp_object
+from lib.correlations_engine import get_obj_inter_correlation_counts
 from lib.objects.abstract_subtype_object import AbstractSubtypeObject, AbstractSubtypeObjects, get_all_id
 from lib.objects.abstract_object import IS_MEILISEARCH_ENABLED
 from lib.timeline_engine import Timeline
@@ -22,6 +23,7 @@ from lib.objects import Usernames
 
 config_loader = ConfigLoader()
 baseurl = config_loader.get_config_str("Notifications", "ail_domain")
+r_object = config_loader.get_db_conn("Kvrocks_Objects")
 config_loader = None
 
 
@@ -311,6 +313,29 @@ class UserAccount(AbstractSubtypeObject):
     def delete(self):
         self._delete()
 
+
+def get_account_directory_fields(accounts, fields):
+    hash_fields = sorted(fields - {'username'})
+    if hash_fields:
+        with r_object.pipeline(transaction=False) as pipeline:
+            for account in accounts:
+                pipeline.hmget(f'meta:{account.get_global_id()}', hash_fields)
+            rows = [dict(zip(hash_fields, values)) for values in pipeline.execute()]
+    else:
+        rows = [{} for _ in accounts]
+    if 'info' in fields:
+        for account, row in zip(accounts, rows):
+            if not account.subtype:
+                row['info'] = account.get_info()
+    if 'username' in fields:
+        usernames = Timeline.get_last_obj_ids([account._get_timeline_username() for account in accounts])
+        for row, username in zip(rows, usernames):
+            row['username'] = username.split(':', 2)[-1] if username else None
+    return rows
+
+def get_accounts_chat_message_counts(accounts, chat):
+    objects = ((account.type, account.get_subtype(r_str=True), account.id) for account in accounts)
+    return get_obj_inter_correlation_counts(chat.type, chat.get_subtype(r_str=True), chat.id, objects, 'message')
 
 def get_all_subtypes():
     return ail_core.get_object_all_subtypes('user-account')

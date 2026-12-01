@@ -313,12 +313,12 @@ def chats_explorer_chat_participants():
     chat_type = request.args.get('type')
     chat_id = request.args.get('id')
     chat_subtype = request.args.get('subtype')
-    meta = chats_viewer.api_get_chat_participants(chat_type, chat_subtype,chat_id)
-    if meta[1] != 200:
-        return create_json_response(meta[0], meta[1])
-    else:
-        meta = meta[0]
-        return render_template('chat_participants.html', meta=meta, bootstrap_label=bootstrap_label)
+    meta, status = chats_viewer.api_get_chat_participants(chat_type, chat_subtype, chat_id, page=request.args.get('page'), nb=request.args.get('nb'),
+                                                        search=request.args.get('q', ''), sort=request.args.get('sort', ''))
+    if status != 200:
+        return create_json_response(meta, status)
+    protocol = chats_viewer.get_chat_protocol_meta(meta.get('protocol'))
+    return render_template('chat_participants.html', meta=meta, protocol=protocol)
 
 
 @chats_explorer.route("/chats/explorer/chat/download", methods=['GET'])

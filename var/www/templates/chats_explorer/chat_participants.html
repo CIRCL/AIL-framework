@@ -1,119 +1,222 @@
 <!DOCTYPE html>
-<html>
-
+<html lang="en">
+{% from 'chats_explorer/viewer_parts.html' import chat_author_avatar, chat_profile_avatar, chat_profile_title, chat_profile_username, chat_protocol_label, seen_date %}
+{% from 'chats_explorer/viewer_navigation.html' import page_navigation, query_fields %}
+{% from 'forums_explorer/forum_macros.html' import author_name %}
+{% set endpoint, kind = {
+  'chat': ('chats_explorer.chats_explorer_chat', 'Chat'),
+  'chat-subchannel': ('chats_explorer.objects_subchannel_messages', 'Subchannel'),
+  'chat-thread': ('chats_explorer.objects_thread_messages', 'Thread')
+}[meta['type']] %}
+{% set participants = meta['participants'] %}
+{% set pagination = meta['pagination'] %}
+{% set directory_endpoint = 'chats_explorer.chats_explorer_chat_participants' %}
+{% set chat_params = {'type': meta['type'], 'id': meta['id'], 'subtype': meta['subtype']} %}
+{% set page_params = dict(chat_params, q=meta['participant_search'] or none, sort=meta['participant_sort'], nb=pagination['nb']) %}
+{% set name = meta.get('name') or meta['id'] %}
+{% set parent = meta.get('parent_chat') %}
+{% set profile = parent or meta %}
+{% set profile_name = profile.get('name') or profile['id'] %}
+{% set profile_username = chat_profile_username(profile) %}
 <head>
-  <title>Chats Protocols - AIL</title>
-	<link rel="icon" href="{{ url_for('static', filename='image/ail-icon.png') }}">
-
-  <!-- Core CSS -->
-	<link href="{{ url_for('static', filename='css/bootstrap4.min.css') }}" rel="stylesheet">
-	<link href="{{ url_for('static', filename='css/font-awesome.min.css') }}" rel="stylesheet">
-	<link href="{{ url_for('static', filename='css/dataTables.bootstrap.min.css') }}" rel="stylesheet">
-
-  <!-- JS -->
-	<script src="{{ url_for('static', filename='js/jquery.js')}}"></script>
-	<script src="{{ url_for('static', filename='js/popper.min.js')}}"></script>
-	<script src="{{ url_for('static', filename='js/bootstrap4.min.js')}}"></script>
-	<script src="{{ url_for('static', filename='js/jquery.dataTables.min.js')}}"></script>
-	<script src="{{ url_for('static', filename='js/dataTables.bootstrap.min.js')}}"></script>
-    <script src="{{ url_for('static', filename='js/d3.min.js')}}"></script>
-    <script src="{{ url_for('static', filename='js/d3/heatmap_week_hour.js')}}"></script>
-
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Participants · {{ name }} · AIL</title>
+  <link rel="icon" href="{{ url_for('static', filename='image/ail-icon.png') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/bootstrap4.min.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/font-awesome.min.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/ail-project.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/chat_viewer.css') }}">
+  <script src="{{ url_for('static', filename='js/jquery.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/popper.min.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/bootstrap4.min.js') }}"></script>
+  <style>
+    .participants-header { padding-inline: clamp(.7rem, 2vw, 1.4rem); background: #fff; }
+    .participants-header .chat-profile,
+    .participants-list > .chat-channel-directory { width: min(100%, 78rem); }
+    .participants-header .chat-profile {
+      margin-inline: auto;
+      padding-inline: 0;
+      grid-template-columns: auto minmax(0, 1fr);
+    }
+    .participants-header .chat-title { margin-block-end: .2rem; }
+    .participants-header .chat-channel-count { margin-inline-start: 0; }
+    .participants-header .chat-account { overflow-wrap: anywhere; }
+    .participants-header .chat-account code { color: inherit; }
+    .participant-results {
+      margin: 0;
+      padding: 0;
+      border: 1px solid var(--chat-line);
+      border-radius: .55rem;
+      list-style: none;
+    }
+    .participant-results > li + li { border-block-start: 1px solid var(--chat-line); }
+    .participants-list .chat-pagination { padding-inline: 0; border-top: 0; background: transparent; }
+    .participants-list .chat-channel-options select { max-width: 100%; }
+    .participant-row {
+      --participant-avatar-size: 3rem;
+      --participant-avatar-gap: .7rem;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 21rem auto;
+      grid-template-areas: "profile activity correlations";
+      align-items: start;
+      gap: .55rem 1rem;
+      padding: .65rem .85rem;
+      overflow-wrap: anywhere;
+    }
+    .participant-profile { grid-area: profile; }
+    .participant-account { display: flex; align-items: flex-start; gap: var(--participant-avatar-gap); }
+    .participant-account:hover { text-decoration: none; }
+    .participant-account:hover .chat-channel-name { text-decoration: underline; }
+    .participant-account .chat-channel-avatar {
+      flex: none;
+      width: var(--participant-avatar-size);
+      height: var(--participant-avatar-size);
+      font-size: 1rem;
+      font-weight: 700;
+    }
+    .participant-account .chat-channel-identity { padding-block-start: .2rem; }
+    .participant-id { display: block; color: var(--chat-muted); font-size: .75rem; }
+    .participant-id code { color: inherit; font-size: inherit; }
+    .participant-info {
+      margin: .28rem 0 0 calc(var(--participant-avatar-size) + var(--participant-avatar-gap));
+      white-space: pre-wrap;
+    }
+    .participant-activity {
+      display: grid;
+      grid-area: activity;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: .4rem;
+      margin: .12rem 0 0;
+      font-size: .79rem;
+      font-variant-numeric: tabular-nums;
+    }
+    .participant-activity dt { color: var(--chat-muted); font-weight: 400; }
+    .participant-activity dd { margin: .1rem 0 0; font-weight: 650; }
+    .participant-correlations { grid-area: correlations; margin-block-start: .1rem; }
+    @media (max-width: 760px) {
+      .participant-row {
+        grid-template-columns: minmax(0, 1fr) auto;
+        grid-template-areas: "profile correlations" "activity activity";
+      }
+      .participant-activity { margin-inline-start: calc(var(--participant-avatar-size) + var(--participant-avatar-gap)); }
+    }
+    @media (max-width: 540px) {
+      .participant-row { --participant-avatar-size: 2.65rem; --participant-avatar-gap: .5rem; gap: .45rem; padding: .55rem; }
+      .participant-activity { margin-inline-start: 0; }
+      .participant-correlations { min-width: 2rem; }
+      .participant-correlations span { display: none; }
+    }
+  </style>
 </head>
-<body>
-
-	{% include 'nav_bar.html' %}
-
-	<div class="container-fluid">
-		<div class="row">
-
-
-			<div class="col-12" id="core_content">
-
-                <h5>{{ meta['type'] }} {{ meta['subtype'] }} {{ meta['id'] }}</h5>
-
-                <h4>Participants:</h4>
-                <table id="tableparticipantss" class="table">
-                    <thead class="bg-dark text-white">
-                    <tr>
-                        <th>Icon</th>
-                        <th>Username</th>
-                        <th>ID</th>
-                        <th>info</th>
-                        <th>First Seen</th>
-                        <th>Last Seen</th>
-                        <th><i class="fas fa-comment-dots"></i></th>
-                        <th></th>
-                    </tr>
-                    </thead>
-                    <tbody style="font-size: 15px;">
-                    {% for user_meta in meta["participants"] %}
-                        <tr>
-                            <td>
-                                <a href="{{ url_for('chats_explorer.objects_user_account')}}?subtype={{ user_meta['subtype'] }}&id={{ user_meta['id'] }}">
-                                    <img src="{% if user_meta['icon'] %}{{ url_for('objects_image.image', filename=user_meta['icon'])}}{% else %}{{ url_for('static', filename='image/ail-icon.png') }}{% endif %}"
-                 class="rounded-circle mr-1" alt="{{ user_meta['id'] }}" width="40" height="40" loading="lazy">
-                                <a>
-                            </td>
-                            <td>
-                                {% if user_meta['username'] %}
-                                    <b>{{ user_meta['username']['id'] }}</b>
-                                {% endif %}
-                            </td>
-                            <td><a href="{{ url_for('chats_explorer.objects_user_account') }}?subtype={{ user_meta['subtype'] }}&id={{ user_meta['id'] }}">{{ user_meta['id'] }}</a></td>
-                            <td>
-                                {% if user_meta['info'] %}
-                                    {{ user_meta['info'] }}
-                                {% endif %}
-                            </td>
-                            <td>
-                                {% if user_meta['first_seen'] %}
-                                    {{ user_meta['first_seen'][0:4] }}-{{ user_meta['first_seen'][4:6] }}-{{ user_meta['first_seen'][6:8] }}
-                                {% endif %}
-                            </td>
-                            <td>
-                                {% if user_meta['last_seen'] %}
-                                    {{ user_meta['last_seen'][0:4] }}-{{ user_meta['last_seen'][4:6] }}-{{ user_meta['last_seen'][6:8] }}
-                                {% endif %}
-                            </td>
-                            <td>{{ user_meta['nb_messages'] }}</td>
-                            <td>
-                                <div class="d-flex flex-row-reverse bd-highlight">
-{#                                    <div>#}
-{#                                        <a class="btn" target="_blank" href="{{ url_for('import_export.add_object_id_to_export')}}?type={{obj_type}}{%if obj_subtype%}&subtype={{obj_subtype}}{%endif%}&id={{obj_id}}&lvl={{obj_lvl}}">#}
-{#                                            <img id="misp-logo" src="{{ url_for('static', filename='image/misp-logo.png')}}" height="25">#}
-{#                                        </a>#}
-{#                                    </div>#}
-                                    <div>
-                                        <a class="btn btn-outline-light" href="{{ url_for('correlation.show_correlation')}}?type={{ user_meta['type'] }}&subtype={{ user_meta['subtype'] }}&id={{ user_meta['id'] }}" target="_blank" style="font-size: 15px">
-                                            <i class="fas fa-project-diagram text-secondary"></i>
-                                        </a>
-                                    </div>
-                                </div>
-                            </td>
-                        </tr>
-                    {% endfor %}
-                    </tbody>
-                </table>
-
-            </div>
-
+<body class="chat-viewer-page">
+  {% include 'nav_bar.html' %}
+  <main class="chat-viewer" id="core_content">
+    <header class="participants-header">
+      <div class="chat-profile">
+        <nav class="chat-back" aria-label="Chat navigation">
+          <a class="chat-button" href="{{ url_for(endpoint, subtype=meta['subtype'], id=meta['id']) }}"><i class="fas fa-arrow-left" aria-hidden="true"></i>Back to {{ kind|lower }}</a>
+        </nav>
+        {{ chat_profile_avatar(profile.get('icon'), profile_name, 72) }}
+        <div class="chat-identity">
+          <div class="chat-title">
+            <h1 id="participants-title">Participants</h1>
+            <span class="chat-channel-count">{{ meta['nb_participants'] }}</span>
+          </div>
+          <div class="chat-source-path">{{ chat_profile_title(profile_name, name if parent else none) }}</div>
+          <div class="chat-account">
+            {% if profile_username %}<strong>{{ profile_username }}</strong>{% endif %}
+            {{ chat_protocol_label(protocol) }}
+            <span>{{ kind }} ID <code>{{ meta['id'] }}</code></span>
+            <span>Instance <code>{{ meta['subtype'] }}</code></span>
+          </div>
         </div>
-    </div>
+      </div>
+    </header>
 
-<script>
-    $(document).ready(function(){
-        $("#page-Chats-Explorer").addClass("active");
+    <section class="chat-channels chat-channel-list participants-list" aria-labelledby="participants-title">
+      <div class="chat-channel-directory">
+        {% if meta['nb_participants'] %}
+          <form class="chat-channel-toolbar" method="get" action="{{ url_for(directory_endpoint) }}">
+            {{ query_fields(chat_params) }}
+            <label class="chat-channel-search">
+              <span class="sr-only">Search participants</span>
+              <i class="fas fa-search" aria-hidden="true"></i>
+              <input type="search" class="form-control form-control-sm" name="q" value="{{ meta['participant_search'] }}" placeholder="Search by username, ID or profile info">
+            </label>
+            <div class="chat-channel-options">
+              <label>
+                Sort by
+                <select class="form-control form-control-sm" name="sort">
+                  {% for value, label in [
+                    ('last_seen:desc', 'Last seen (newest)'), ('last_seen:asc', 'Last seen (oldest)'),
+                    ('first_seen:desc', 'First seen (newest)'), ('first_seen:asc', 'First seen (oldest)'),
+                    ('messages:desc', 'Most messages'), ('messages:asc', 'Fewest messages'),
+                    ('name:asc', 'Name (A–Z)'), ('name:desc', 'Name (Z–A)'),
+                    ('id:asc', 'ID (A–Z)'), ('id:desc', 'ID (Z–A)'),
+                    ('info:asc', 'Profile info (A–Z)'), ('info:desc', 'Profile info (Z–A)')
+                  ] %}
+                    <option value="{{ value }}"{% if page_params['sort'] == value %} selected{% endif %}>{{ label }}</option>
+                  {% endfor %}
+                </select>
+              </label>
+              <label>
+                Per page
+                <select class="form-control form-control-sm" name="nb">
+                  {% for size in pagination['page_sizes'] %}
+                    <option value="{{ size }}"{% if pagination['nb'] == size %} selected{% endif %}>{{ size }}</option>
+                  {% endfor %}
+                </select>
+              </label>
+              <button type="submit" class="chat-button">Apply</button>
+            </div>
+          </form>
+        {% endif %}
+        {% if participants %}
+          <ul class="participant-results" role="list">
+            {% for participant in participants %}
+              {% set username = author_name(participant) %}
+              {% set account_id = participant['id'] %}
+              {% set count = participant['nb_messages'] %}
+              {% set row_id = 'participant-' ~ loop.index %}
+              <li>
+                <article class="participant-row" aria-labelledby="{{ row_id }}">
+                  <div class="participant-profile">
+                    <a class="participant-account" href="{{ url_for('chats_explorer.objects_user_account', subtype=participant['subtype'], id=account_id) }}">
+                      <span class="chat-channel-avatar" aria-hidden="true">{{ chat_author_avatar(participant) }}</span>
+                      <span class="chat-channel-identity">
+                        <strong class="chat-channel-name" id="{{ row_id }}">{{ username }}</strong>
+                        {% if account_id != username %}<span class="participant-id">ID <code>{{ account_id }}</code></span>{% endif %}
+                      </span>
+                    </a>
+                    {% if participant.get('info') %}<p class="participant-info">{{ participant['info'] }}</p>{% endif %}
+                  </div>
+                  <dl class="participant-activity">
+                    <div><dt>First seen</dt><dd>{{ seen_date(participant.get('first_seen')) }}</dd></div>
+                    <div><dt>Last seen</dt><dd>{{ seen_date(participant.get('last_seen')) }}</dd></div>
+                    <div><dt>Messages</dt><dd>{{ count }}</dd></div>
+                  </dl>
+                  <a class="chat-button participant-correlations" href="{{ url_for('correlation.show_correlation', type=participant['type'], subtype=participant['subtype'], id=account_id) }}"
+                     target="_blank" rel="noopener" aria-label="Correlations for {{ username }}" title="Correlations"><i class="fas fa-project-diagram" aria-hidden="true"></i><span>Correlations</span></a>
+                </article>
+              </li>
+            {% endfor %}
+          </ul>
+          {{ page_navigation(directory_endpoint, page_params, pagination, 'footer', item_name='participant') }}
+        {% else %}
+          <p class="chat-empty">{{ 'No matching participants.' if meta['nb_participants'] else 'No participants found.' }}</p>
+        {% endif %}
+      </div>
+    </section>
+  </main>
+  <script>
+    'use strict';
 
-        $('#tableparticipantss').DataTable({
-                "aLengthMenu": [[5, 10, 15, -1], [5, 10, 15, "All"]],
-                "iDisplayLength": 10,
-                "order": [[ 5, "desc" ]]
-        });
-  });
-
-</script>
-
+    document.addEventListener('DOMContentLoaded', () => {
+      const nav = document.getElementById('page-Chats-Explorer');
+      nav?.classList.add('active');
+      nav?.setAttribute('aria-current', 'location');
+    });
+  </script>
 </body>
-
 </html>

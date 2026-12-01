@@ -41,6 +41,8 @@ r_cache = config_loader.get_redis_conn("Redis_Cache")
 
 r_obj = config_loader.get_db_conn("Kvrocks_DB")  # TEMP new DB ????
 
+CHAT_PARTICIPANT_PAGE_SIZES = (5, 10, 15, 25, 50)
+
 # # # # # # # #
 #             #
 #   COMMON    #
@@ -1320,22 +1322,86 @@ def api_get_languages_stats(obj_type, chat_instance_uuid, chat_id):
     return langs
 
 
-def api_get_chat_participants(chat_type, chat_subtype, chat_id):
+def api_get_chat_participants(chat_type, chat_subtype, chat_id, page=None, nb=None, search='', sort=''):
     if chat_type not in ['chat', 'chat-subchannel', 'chat-thread']:
         return {"status": "error", "reason": "Unknown chat type"}, 400
     chat_obj = get_obj_chat(chat_type, chat_subtype, chat_id)
     if not chat_obj.exists():
         return {"status": "error", "reason": "Unknown chat"}, 404
+
+    meta = get_obj_chat_meta(chat_obj, new_options={'participants'})
+    if 'protocol' not in meta:
+        meta['protocol'] = chat_obj.get_protocol()
+    if chat_type == 'chat-subchannel' and meta.get('chat'):
+        parent_parts = meta['chat'].split(':', 2)
+        if len(parent_parts) == 3 and all(parent_parts):
+            parent = get_obj_chat(*parent_parts)
+            if parent and parent.exists():
+                meta['parent_chat'] = parent.get_meta({'icon', 'username'})
+
+    page, nb = validate_pagination(page, nb, default_nb=10, max_nb=CHAT_PARTICIPANT_PAGE_SIZES[-1])
+    if nb not in CHAT_PARTICIPANT_PAGE_SIZES:
+        nb = 10
+    sort_field, _, direction = sort.partition(':')
+    if sort_field not in {'first_seen', 'last_seen', 'messages', 'name', 'id', 'info'} or direction not in {'asc', 'desc'}:
+        sort_field, direction = 'last_seen', 'desc'
+    search = search.strip()
+    search_terms = search.casefold().split()
+
+    # Keep ties stable across pages, regardless of the order of the stored set.
+    accounts = sorted(
+        (UsersAccount.UserAccount(participant['id'], participant['subtype']) for participant in meta['participants']),
+        key=lambda account: (account.id.casefold(), account.id, account.subtype),
+    )
+    fields = {sort_field} & {'first_seen', 'last_seen', 'info'}
+    if search_terms:
+        fields.update({'username', 'info'})
+    elif sort_field == 'name':
+        fields.add('username')
+    rows = []
+    for account, values in zip(accounts, UsersAccount.get_account_directory_fields(accounts, fields)):
+        values['id'] = account.id
+        values['name'] = 'Unknown author' if account.id == 'UNKNOWN' else values.get('username') or account.id
+        if search_terms:
+            searchable = ' '.join((values['name'], account.id, values.get('info') or '')).casefold()
+            if not all(term in searchable for term in search_terms):
+                continue
+        rows.append((account, values))
+
+    if sort_field == 'messages':
+        counts = UsersAccount.get_accounts_chat_message_counts([account for account, _ in rows], chat_obj)
+        for (_, values), count in zip(rows, counts):
+            values['messages'] = count
+        rows.sort(key=lambda row: row[1]['messages'], reverse=direction == 'desc')
     else:
-        meta = get_obj_chat_meta(chat_obj, new_options={'participants'})
-        chat_participants = []
-        for participant in meta['participants']:
-            user_account = UsersAccount.UserAccount(participant['id'], participant['subtype'])
-            user_account_meta = user_account.get_meta({'icon', 'info', 'username'})
-            user_account_meta['nb_messages'] = user_account.get_nb_messages_by_chat_obj(chat_obj)
-            chat_participants.append(user_account_meta)
-        meta['participants'] = chat_participants
-        return meta, 200
+        rows.sort(key=lambda row: (row[1].get(sort_field) or '').casefold(), reverse=direction == 'desc')
+
+    paginated = paginate_iterator(rows, nb_obj=nb, page=page)
+    page_rows = paginated['list_elem']
+    if sort_field == 'messages':
+        counts = [values['messages'] for _, values in page_rows]
+    else:
+        counts = UsersAccount.get_accounts_chat_message_counts([account for account, _ in page_rows], chat_obj)
+    participants = []
+    for (account, _), count in zip(page_rows, counts):
+        account_meta = account.get_meta({'icon', 'info', 'username'})
+        account_meta['nb_messages'] = count
+        participants.append(account_meta)
+
+    meta['participants'] = participants
+    meta['nb_participants'] = len(accounts)
+    meta['participant_search'] = search
+    meta['participant_sort'] = f'{sort_field}:{direction}'
+    meta['pagination'] = {
+        'nb': nb,
+        'page_sizes': CHAT_PARTICIPANT_PAGE_SIZES,
+        'page': paginated['page'] or 1,
+        'nb_pages': paginated['nb_pages'],
+        'nb_first': paginated['nb_first_elem'] if participants else 0,
+        'nb_last': paginated['nb_last_elem'],
+        'total': paginated['nb_all_elem'],
+    }
+    return meta, 200
 
 def api_get_subchannel(chat_id, chat_instance_uuid, translation_target=None, message=None, nb=-1, page=-1):
     subchannel = ChatSubChannels.ChatSubChannel(chat_id, chat_instance_uuid)

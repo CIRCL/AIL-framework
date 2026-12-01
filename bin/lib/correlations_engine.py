@@ -4,6 +4,8 @@
 import os
 import sys
 
+from redis.exceptions import ResponseError
+
 sys.path.append(os.environ['AIL_BIN'])
 ##################################
 # Import Project packages
@@ -162,6 +164,45 @@ def is_obj_correlated(obj_type, subtype, obj_id, obj2_type, subtype2, obj2_id):
 
 def get_obj_inter_correlation(obj_type1, subtype1, obj_id1, obj_type2, subtype2, obj_id2, correl_type):
     return r_metadata.sinter(f'correlation:obj:{obj_type1}:{subtype1}:{correl_type}:{obj_id1}', f'correlation:obj:{obj_type2}:{subtype2}:{correl_type}:{obj_id2}')
+
+def get_obj_inter_correlation_counts(obj_type, subtype, obj_id, objects, correl_type):
+    key = f'correlation:obj:{obj_type}:{subtype}:{correl_type}:{obj_id}'
+    other_keys = [f'correlation:obj:{other_type}:{other_subtype}:{correl_type}:{other_id}' for other_type, other_subtype, other_id in objects]
+    try:
+        counts = []
+        for start in range(0, len(other_keys), 100):
+            batch = other_keys[start:start + 100]
+            with r_metadata.pipeline(transaction=False) as pipeline:
+                for other_key in batch:
+                    pipeline.sscan(other_key, count=512)
+                histories = pipeline.execute()
+            # Test short histories by membership to avoid repeatedly scanning the shared set.
+            with r_metadata.pipeline(transaction=False) as pipeline:
+                for other_key, (cursor, members) in zip(batch, histories):
+                    if cursor:
+                        pipeline.sintercard(2, [other_key, key])
+                    elif members:
+                        pipeline.smismember(key, members)
+                results = iter(pipeline.execute())
+            for cursor, members in histories:
+                if cursor:
+                    counts.append(next(results))
+                elif members:
+                    counts.append(sum(next(results)))
+                else:
+                    counts.append(0)
+        return counts
+    except ResponseError as error:
+        if 'unknown command' not in str(error).lower():
+            raise
+        # Older servers may only support SINTER.
+        counts = []
+        for start in range(0, len(other_keys), 50):
+            with r_metadata.pipeline(transaction=False) as pipeline:
+                for other_key in other_keys[start:start + 50]:
+                    pipeline.sinter(other_key, key)
+                counts.extend(len(matches) for matches in pipeline.execute())
+        return counts
 
 def add_obj_correlation(obj1_type, subtype1, obj1_id, obj2_type, subtype2, obj2_id):
     if subtype1 is None:

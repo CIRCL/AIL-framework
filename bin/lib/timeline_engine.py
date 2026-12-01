@@ -97,15 +97,27 @@ class Timeline:
                 first = first[4:]
             return self._get_block_obj_global_id(first)
 
+    @staticmethod
+    def _last_block_id(block):
+        return block[4:] if block.startswith('end:') else block[6:]
+
     def get_last_obj_id(self):
         last = r_meta.zrevrange(f'line:{self.id}:{self.name}', 0, 0)
         if last:  # end:block
-            last = last[0]
-            if last.startswith('end:'):
-                last = last[4:]
-            else:
-                last = last[6:]
-            return self._get_block_obj_global_id(last)
+            return self._get_block_obj_global_id(self._last_block_id(last[0]))
+
+    @staticmethod
+    def get_last_obj_ids(timelines):
+        with r_meta.pipeline(transaction=False) as pipeline:
+            for timeline in timelines:
+                pipeline.zrevrange(f'line:{timeline.id}:{timeline.name}', 0, 0)
+            last_entries = pipeline.execute()
+        with r_meta.pipeline(transaction=False) as pipeline:
+            for timeline, entries in zip(timelines, last_entries):
+                if entries:
+                    pipeline.hget(f'block:{timeline.id}:{timeline.name}', timeline._last_block_id(entries[0]))
+            object_ids = iter(pipeline.execute())
+        return [next(object_ids) if entries else None for entries in last_entries]
 
     def get_objs_ids(self):
         objs = set()

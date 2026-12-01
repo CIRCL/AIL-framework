@@ -12,13 +12,13 @@
   {% endif %}
 {% endmacro %}
 
-{% macro page_navigation(endpoint, params, pagination, position) %}
+{% macro page_navigation(endpoint, params, pagination, position, item_name='message') %}
   {% set current = pagination.get('page', 1) or 1 %}
   {% set last = pagination.get('nb_pages', 1) or 1 %}
-  <nav class="chat-pagination" aria-label="{{ 'Message pages' if position == 'footer' else 'Quick message navigation' }}">
+  <nav class="chat-pagination" aria-label="{{ (item_name|capitalize ~ ' pages') if position == 'footer' else 'Quick message navigation' }}">
     <div class="chat-page-summary">
       <strong>Page {{ current }} of {{ last }}</strong>
-      <span>{{ pagination.get('nb_first', 1) }}–{{ pagination.get('nb_last', 0) }} of {{ pagination.get('total', 0) }} messages</span>
+      <span>{{ pagination.get('nb_first', 1) }}–{{ pagination.get('nb_last', 0) }} of {{ pagination.get('total', 0) }} {{ item_name }}s</span>
     </div>
     {% if last > 1 %}
       <div class="chat-page-links">
