@@ -1,698 +1,411 @@
 <!DOCTYPE html>
-{% from 'tags/chip.html' import tag_collection %}
 <html lang="en">
+{% from 'tags/chip.html' import tag_collection %}
+{% from 'chats_explorer/viewer_parts.html' import chat_protocol_label, seen_date %}
+{% set network = chat_instance.get('network') or '' %}
+{% set protocol_name = protocol.get('id') or '' %}
+{% set has_languages = language_distribution or available_languages %}
 <head>
-    <title>{{ chat_instance['network'] or chat_instance['protocol'] }} - Chats - AIL</title>
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <link rel="icon" href="{{ url_for('static', filename='image/ail-icon.png') }}">
-    <link href="{{ url_for('static', filename='css/bootstrap4.min.css') }}" rel="stylesheet">
-    <link href="{{ url_for('static', filename='css/font-awesome.min.css') }}" rel="stylesheet">
-    <link href="{{ url_for('static', filename='css/dataTables.bootstrap.min.css') }}" rel="stylesheet">
-    <link href="{{ url_for('static', filename='css/ail-project.css') }}" rel="stylesheet">
-
-    <script src="{{ url_for('static', filename='js/jquery.js') }}"></script>
-    <script src="{{ url_for('static', filename='js/popper.min.js') }}"></script>
-    <script src="{{ url_for('static', filename='js/bootstrap4.min.js') }}"></script>
-    <script src="{{ url_for('static', filename='js/jquery.dataTables.min.js') }}"></script>
-    <script src="{{ url_for('static', filename='js/dataTables.bootstrap.min.js') }}"></script>
-    <script src="{{ url_for('static', filename='js/echarts.min.js') }}"></script>
-    <style>
-        .instance-page .networks-content {
-            max-width: none;
-            padding: 16px;
-        }
-
-        .instance-page .networks-back {
-            min-height: 36px;
-            padding: 6px 12px;
-            font-size: .85rem;
-        }
-
-        .instance-navigation {
-            display: flex;
-            align-items: center;
-            flex-wrap: wrap;
-            gap: 12px 20px;
-            margin-bottom: 16px;
-        }
-
-        .instance-navigation .networks-back {
-            margin-bottom: 0;
-        }
-
-        .instance-networks-link {
-            color: #526579;
-            font-size: .875rem;
-        }
-
-        .instance-overview {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            flex-wrap: wrap;
-            gap: 16px;
-            margin-bottom: 20px;
-        }
-
-        .instance-identity {
-            min-width: 0;
-            flex: 1 1 300px;
-        }
-
-        .instance-protocol {
-            font-weight: 600;
-        }
-
-        .instance-network {
-            font-weight: 500;
-        }
-
-        .instance-name-divider {
-            color: #a0adba;
-            font-weight: 400;
-        }
-
-        .instance-identity h1 {
-            display: flex;
-            align-items: baseline;
-            flex-wrap: wrap;
-            gap: 10px;
-            margin: 0;
-            font-size: 1.4rem;
-            letter-spacing: -.025em;
-            overflow-wrap: anywhere;
-        }
-
-        .instance-stats {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 12px;
-            margin: 0;
-            padding: 0;
-        }
-
-        .instance-stats > div {
-            display: flex;
-            align-items: center;
-            gap: 7px;
-        }
-
-        .instance-stats > div + div {
-            padding-left: 12px;
-            border-left: 1px solid #d5dee7;
-        }
-
-        .instance-stats dt {
-            color: #637487;
-            font-size: .8rem;
-            font-weight: 500;
-        }
-
-        .instance-stats dd {
-            order: -1;
-            margin: 0;
-            min-width: 30px;
-            padding: 4px 9px;
-            border: 1px solid #d8eaed;
-            border-radius: 6px;
-            background: #e8f3f5;
-            color: #176b79;
-            font-size: .9rem;
-            font-weight: 700;
-            font-variant-numeric: tabular-nums;
-            text-align: center;
-        }
-
-        .instance-details {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 12px 28px;
-            margin: 12px 0 0;
-            font-size: .8rem;
-            color: #637487;
-        }
-
-        .instance-details > div {
-            min-width: 0;
-        }
-
-        .instance-details dt {
-            display: inline;
-            margin-right: 8px;
-            font-weight: 600;
-        }
-
-        .instance-details dd {
-            display: inline;
-            margin: 0;
-            overflow-wrap: anywhere;
-        }
-
-        .instance-id {
-            font-family: monospace;
-        }
-
-        .instance-panel {
-            margin-bottom: 24px;
-            border: 1px solid #e2e8ef;
-            border-radius: 12px;
-            background: #fff;
-            box-shadow: 0 3px 12px rgba(28, 47, 70, .035);
-        }
-
-        .instance-panel-heading {
-            padding: 16px 16px 12px;
-        }
-
-        .instance-panel-heading h2 {
-            margin: 0 0 6px;
-            font-size: 1.3rem;
-            font-weight: 600;
-        }
-
-        .instance-panel-heading .networks-count {
-            margin-left: 8px;
-            vertical-align: middle;
-        }
-
-        .instance-panel-heading p {
-            margin: 0;
-            color: #637487;
-            font-size: .85rem;
-        }
-
-        .instance-metadata > summary {
-            padding: 12px 16px;
-            color: #526579;
-            font-size: .85rem;
-            font-weight: 600;
-            cursor: pointer;
-        }
-
-        .instance-metadata > summary:hover {
-            color: #176b79;
-        }
-
-        .instance-metadata > summary:focus-visible {
-            outline: 2px solid #248595;
-            outline-offset: -2px;
-        }
-
-        .instance-metadata .instance-details {
-            padding: 0 16px 16px;
-        }
-
-        .instance-language-content {
-            margin: 0;
-            padding: 0 9px 24px;
-        }
-
-        .instance-language-chart {
-            width: 100%;
-            height: 280px;
-        }
-
-        .instance-language-empty {
-            padding: 24px 0;
-            color: #637487;
-            font-size: .875rem;
-        }
-
-        .instance-language-filter {
-            min-width: 0;
-        }
-
-        .instance-language-filter legend {
-            margin-bottom: 12px;
-            font-size: .85rem;
-            font-weight: 600;
-        }
-
-        .instance-language-options {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
-            gap: 8px;
-            max-height: 204px;
-            padding: 3px;
-            overflow-y: auto;
-        }
-
-        .instance-language-option {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            margin: 0;
-            padding: 10px 12px;
-            border: 1px solid #e2e8ef;
-            border-radius: 8px;
-            font-size: .85rem;
-            cursor: pointer;
-        }
-
-        .instance-language-option:hover,
-        .instance-language-option:focus-within {
-            border-color: #a6ccd3;
-            background: #edf4f6;
-        }
-
-        .instance-language-option input {
-            flex-shrink: 0;
-            accent-color: #248595;
-        }
-
-        .instance-language-option small {
-            color: #637487;
-        }
-
-        .instance-filter-footer {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            flex-wrap: wrap;
-            gap: 12px;
-            margin-top: 16px;
-            color: #637487;
-        }
-
-        .instance-table-content {
-            padding: 0 16px 16px;
-            overflow-x: auto;
-        }
-
-        .instance-chat-table {
-            width: 100% !important;
-            color: #212529;
-            font-size: .875rem;
-        }
-
-        .instance-chat-table thead th {
-            border-top: 0;
-            border-bottom: 1px solid #e2e8ef;
-            background: #33475b;
-            color: #fff;
-            font-size: .875rem;
-            white-space: nowrap;
-        }
-
-        .instance-chat-table thead th:first-child {
-            width: 35%;
-        }
-
-        .instance-chat-table td {
-            padding: 12px;
-            border-color: #edf1f5;
-            vertical-align: middle;
-            color: #212529;
-        }
-
-        .instance-chat-table tbody tr:nth-child(even) {
-            background: #f4f7fa;
-        }
-
-        .instance-chat-table tbody tr:hover {
-            background: #eaf3f7;
-        }
-
-        .instance-chat-identity {
-            display: flex;
-            align-items: flex-start;
-            gap: 12px;
-            min-width: 220px;
-        }
-
-        .instance-chat-icon-link {
-            display: block;
-            flex-shrink: 0;
-            border-radius: 8px;
-        }
-
-        .instance-chat-icon-link:hover {
-            box-shadow: 0 0 0 2px #248595;
-        }
-
-        .instance-chat-icon {
-            display: block;
-            border-radius: 8px;
-            object-fit: cover;
-        }
-
-        .instance-chat-icon-default {
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            width: 40px;
-            height: 40px;
-            color: #526579;
-            font-size: 1.3rem;
-        }
-
-        .instance-chat-info {
-            min-width: 0;
-            overflow-wrap: anywhere;
-        }
-
-        .instance-chat-name {
-            color: #0056b3;
-            font-size: .95rem;
-            font-weight: 700;
-        }
-
-        .instance-chat-id {
-            display: block;
-            margin-top: 4px;
-            color: #495057;
-            font-family: monospace;
-            font-size: .8rem;
-        }
-
-        .instance-chat-tags {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 4px;
-            margin-top: 8px;
-        }
-
-        .instance-chat-tags .badge {
-            white-space: normal;
-            text-align: left;
-            overflow-wrap: anywhere;
-        }
-
-        .instance-date {
-            white-space: nowrap;
-        }
-
-        .instance-number {
-            text-align: right;
-            font-weight: 600;
-            font-variant-numeric: tabular-nums;
-        }
-
-        .instance-page .dataTables_wrapper {
-            color: #344355;
-            font-size: .875rem;
-        }
-
-        .instance-page .dataTables_wrapper .form-control {
-            border-color: #dde4ed;
-            border-radius: 6px;
-        }
-
-        .instance-page .page-item.active .page-link {
-            border-color: #176b79;
-            background: #176b79;
-        }
-
-        .instance-page a:focus-visible {
-            outline: 2px solid #248595;
-            outline-offset: 3px;
-        }
-
-        @media (max-width: 575.98px) {
-            .instance-identity h1 {
-                font-size: 1.3rem;
-            }
-
-            .instance-stats {
-                width: 100%;
-                padding: 0;
-            }
-
-            .instance-panel-heading {
-                padding: 16px 16px 12px;
-            }
-
-            .instance-language-content {
-                padding-right: 1px;
-                padding-left: 1px;
-            }
-
-            .instance-table-content {
-                padding-right: 16px;
-                padding-left: 16px;
-            }
-        }
-    </style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ network or protocol_name or 'Chats' }} · Chats · AIL</title>
+  <link rel="icon" href="{{ url_for('static', filename='image/ail-icon.png') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/bootstrap4.min.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/font-awesome.min.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/ail-project.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/dataTables.bootstrap.min.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/chat_viewer.css') }}">
+  <script src="{{ url_for('static', filename='js/jquery.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/popper.min.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/bootstrap4.min.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/jquery.dataTables.min.js') }}" defer></script>
+  <script src="{{ url_for('static', filename='js/dataTables.bootstrap.min.js') }}" defer></script>
+  <script src="{{ url_for('static', filename='js/chat_list.js') }}" defer></script>
+  {% if language_distribution %}<script src="{{ url_for('static', filename='js/echarts.min.js') }}" defer></script>{% endif %}
+  <style>
+    .instance-overview {
+        padding: .8rem clamp(.7rem, 3vw, 1.45rem) .9rem;
+        background: #fff;
+    }
+    .instance-navigation, .instance-heading, .instance-metadata {
+        width: min(100%, 70rem);
+        margin-inline: auto;
+    }
+    .instance-navigation, .instance-heading, .instance-stats, .instance-stats > div {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: .45rem .7rem;
+    }
+    .instance-heading { justify-content: space-between; margin-block-start: .7rem; }
+    .instance-heading h1 {
+        margin: 0;
+        min-width: 0;
+        color: #22354a;
+        font-size: clamp(1.25rem, 2vw, 1.7rem);
+        font-weight: 720;
+        overflow-wrap: anywhere;
+    }
+    .instance-heading h1 > .fa-chevron-right { margin-inline: .35em .55em; color: var(--chat-muted); font-size: .55em; vertical-align: .15em; }
+    .instance-stats { gap: .4rem 1rem; margin: 0; color: var(--chat-muted); }
+    .instance-stats > div { gap: .25rem; }
+    .instance-stats dt { font-weight: 400; }
+    .instance-stats dd { order: -1; margin: 0; color: var(--chat-link); font-weight: 700; }
+    .instance-chats .chat-channel-summary { margin: 0 0 .45rem; font-weight: 700; }
+    .instance-chats .chat-channel-toolbar { position: relative; }
+    .instance-chat-username { display: block; margin-block-end: .12rem; color: var(--chat-link); font-size: .87rem; font-weight: 650; }
+    .instance-chat-tags { display: flex; flex-wrap: wrap; gap: .25rem; margin-block-start: .28rem; }
+    .instance-chat-subchannels {
+        display: inline-flex;
+        align-items: center;
+        gap: .3rem;
+        padding: .12rem .45rem;
+        border: 1px solid #d5e4f1;
+        border-radius: .65rem;
+        background: var(--chat-soft);
+        color: var(--chat-link);
+        font-size: .8rem;
+        font-weight: 700;
+    }
+
+    .instance-languages summary { list-style: none; }
+    .instance-languages summary::-webkit-details-marker { display: none; }
+    .instance-languages[open] summary { background: var(--chat-soft); }
+    .instance-languages[open] .chat-chevron { transform: rotate(180deg); }
+    .instance-language-count {
+        min-width: 1.15rem;
+        padding: .06rem .25rem;
+        border-radius: .65rem;
+        background: #dce9f5;
+        text-align: center;
+    }
+    .instance-language-menu {
+        position: absolute;
+        z-index: 6;
+        inset-inline-end: 0;
+        top: calc(100% + .35rem);
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+        gap: .9rem;
+        width: min(100%, 41rem);
+        max-height: min(68dvh, 35rem);
+        padding: .8rem;
+        overflow: auto;
+        border: 1px solid var(--chat-line);
+        border-radius: .48rem;
+        background: #fff;
+        box-shadow: 0 .5rem 1.5rem #22354a24;
+    }
+    .instance-language-menu :is(legend, h3) { margin: 0 0 .45rem; font-size: .85rem; font-weight: 700; }
+    .instance-language-options {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr));
+        gap: .22rem .45rem;
+        max-height: 13rem;
+        overflow: auto;
+    }
+    .instance-language-options label {
+        display: flex;
+        align-items: baseline;
+        gap: .35rem;
+        padding: .25rem .3rem;
+        border-radius: .25rem;
+        color: var(--chat-link);
+        font-size: .8rem;
+        white-space: normal;
+        overflow-wrap: anywhere;
+        cursor: pointer;
+    }
+    .instance-language-options label:hover, .instance-language-options label:focus-within { background: var(--chat-soft); }
+    .instance-language-options input { flex: none; }
+    .instance-language-options small { color: var(--chat-muted); }
+    .instance-clear-languages { margin-block-start: .5rem; }
+    .instance-language-chart { height: 15rem; min-width: 0; }
+    .instance-metadata {
+        padding: .65rem clamp(.7rem, 3vw, 1.45rem);
+        color: var(--chat-muted);
+    }
+    .instance-metadata summary { cursor: pointer; font-weight: 650; }
+    .instance-metadata dl { margin: .4rem 0 0; }
+    .instance-metadata dd { overflow-wrap: anywhere; }
+  </style>
 </head>
-<body>
-    {% include 'nav_bar.html' %}
-    <div class="container-fluid">
-        <div class="row">
-            <div class="col-12 networks-page instance-page" id="core_content">
-                <div class="networks-content">
-                    <nav class="instance-navigation" aria-label="Chat navigation">
-                        <a class="networks-back" href="{{ url_for('chats_explorer.chats_explorer_protocols') }}">
-                            <i class="fas fa-arrow-left mr-2" aria-hidden="true"></i> All protocols
-                        </a>
-                        <a class="instance-networks-link" href="{{ url_for('chats_explorer.chats_explorer_networks', protocol=chat_instance['protocol']) }}">{{ chat_instance['protocol'] }} networks</a>
-                    </nav>
+<body class="chat-viewer-page">
+  {% include 'nav_bar.html' %}
+  <main class="chat-viewer instance-page" id="core_content">
+    <header class="instance-overview">
+      <nav class="instance-navigation" aria-label="Chat navigation">
+        <a class="chat-button" href="{{ url_for('chats_explorer.chats_explorer_protocols') }}"><i class="fas fa-arrow-left" aria-hidden="true"></i>All protocols</a>
+        {% if protocol_name %}
+          <a class="chat-button" href="{{ url_for('chats_explorer.chats_explorer_networks', protocol=protocol_name) }}">{{ protocol_name|capitalize }} networks</a>
+        {% endif %}
+      </nav>
+      <div class="instance-heading">
+        <h1>
+          {{ chat_protocol_label(protocol) }}
+          {% if network and network|trim|lower != protocol_name|trim|lower %}
+            {% if protocol_name %}<i class="fas fa-chevron-right" aria-hidden="true"></i>{% endif %}{{ network }}
+          {% elif not protocol_name %}Chats{% endif %}
+        </h1>
+        <dl class="instance-stats">
+          <div><dt>Chats</dt><dd>{{ '{:,}'.format(chat_instance['chats']|length)|replace(',', ' ') }}</dd></div>
+          <div><dt>Messages</dt><dd>{{ '{:,}'.format(chat_instance['chats']|sum(attribute='nb_messages'))|replace(',', ' ') }}</dd></div>
+          <div><dt>Languages</dt><dd>{{ '{:,}'.format(available_languages|length)|replace(',', ' ') }}</dd></div>
+        </dl>
+      </div>
+    </header>
 
-                    <header class="instance-overview">
-                        <div class="instance-identity">
-                            {% set protocol = chat_instance['protocol'] or '' %}
-                            {% set network = chat_instance['network'] or '' %}
-                            <h1>
-                                <span class="instance-protocol">{{ protocol }}</span>
-                                {% if network and network|trim|lower != protocol|trim|lower %}
-                                    <span class="instance-name-divider" aria-hidden="true">/</span>
-                                    <span class="instance-network">{{ network }}</span>
-                                {% endif %}
-                            </h1>
-                        </div>
-                        <dl class="instance-stats">
-                            <div><dt>chats</dt><dd>{{ '{:,}'.format(chat_instance['chats']|length)|replace(',', ' ') }}</dd></div>
-                            <div><dt>messages</dt><dd>{{ '{:,}'.format(chat_instance['chats']|sum(attribute='nb_messages'))|replace(',', ' ') }}</dd></div>
-                            <div><dt>languages</dt><dd>{{ '{:,}'.format(available_languages|length)|replace(',', ' ') }}</dd></div>
-                        </dl>
-                    </header>
-                    {% if language_distribution or available_languages %}
-                        <section class="instance-panel" aria-labelledby="instance-languages-title">
-                            <div class="instance-panel-heading">
-                                <h2 id="instance-languages-title">Languages</h2>
-                            </div>
-                            <div class="row instance-language-content">
-                                <div class="col-12 col-lg-5">
-                                    {% if language_distribution %}
-                                        <div id="instance-language-pie" class="instance-language-chart" role="img" aria-label="Chat language distribution"></div>
-                                    {% else %}
-                                        <p class="instance-language-empty">No language data.</p>
-                                    {% endif %}
-                                </div>
-                                <div class="col-12 col-lg-7">
-                                    {% if available_languages %}
-                                        <fieldset id="languageFilter" class="instance-language-filter">
-                                            <legend>Filter chats by language</legend>
-                                            <div class="instance-language-options">
-                                                {% for language in available_languages %}
-                                                    <label class="instance-language-option" for="instance-language-{{ loop.index }}">
-                                                        <input type="checkbox" id="instance-language-{{ loop.index }}" value="{{ language['code'] }}">
-                                                        <span>{{ language['label'] }} <small>{{ language['code'] }}</small></span>
-                                                    </label>
-                                                {% endfor %}
-                                            </div>
-                                        </fieldset>
-                                        <div class="instance-filter-footer">
-                                            <button class="btn btn-outline-secondary btn-sm" id="clearLanguageFilters" type="button">Clear filters</button>
-                                        </div>
-                                    {% else %}
-                                        <p class="instance-language-empty">No languages to filter.</p>
-                                    {% endif %}
-                                </div>
-                            </div>
-                        </section>
-                    {% endif %}
-
-                    <section class="instance-panel instance-chats" aria-labelledby="instance-chats-title">
-                        <div class="instance-panel-heading">
-                            <h2 id="instance-chats-title">Chats <span class="networks-count">{{ chat_instance['chats']|length }}</span></h2>
-                            <p id="languageFilterSummary" class="sr-only" role="status"></p>
-                        </div>
-                        <div class="instance-table-content">
-                            <table id="tablechats" class="table instance-chat-table">
-                                <thead>
-                                    <tr>
-                                        <th scope="col">Chat</th>
-                                        <th scope="col">Username</th>
-                                        <th scope="col">Created</th>
-                                        <th scope="col">First seen</th>
-                                        <th scope="col">Last seen</th>
-                                        <th scope="col">Subchannels</th>
-                                        <th scope="col">Messages</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    {% for chat in chat_instance['chats'] %}
-                                        <tr data-chat-id="{{ chat['id'] }}">
-                                            <td>
-                                                <div class="instance-chat-identity">
-                                                    <a class="instance-chat-icon-link" href="{{ url_for('chats_explorer.chats_explorer_chat', subtype=chat_instance['uuid'], id=chat['id']) }}" aria-label="Open {{ chat['name'] or chat['username'] or chat['id'] }}">
-                                                        {% if chat['icon'] %}
-                                                            <img src="{{ url_for('objects_image.image', filename=chat['icon']) }}" class="instance-chat-icon" alt="" width="40" height="40" loading="lazy">
-                                                        {% else %}
-                                                            <span class="instance-chat-icon-default" aria-hidden="true"><i class="far fa-comments"></i></span>
-                                                        {% endif %}
-                                                    </a>
-                                                    <div class="instance-chat-info">
-                                                        <a class="instance-chat-name" href="{{ url_for('chats_explorer.chats_explorer_chat', subtype=chat_instance['uuid'], id=chat['id']) }}">{{ chat['name'] or chat['username'] or chat['id'] }}</a>
-                                                        <small class="instance-chat-id">ID: {{ chat['id'] }}</small>
-                                                        {% if chat['tags'] %}
-                                                            <div class="instance-chat-tags">
-                                                                {{ tag_collection(chat['tags']) }}
-                                                            </div>
-                                                        {% endif %}
-                                                    </div>
-                                                </div>
-                                            </td>
-                                            <td>{{ chat['username'] or '—' }}</td>
-                                            <td class="instance-date">{{ chat['created_at'] or '—' }}</td>
-                                            <td class="instance-date">{{ chat['first_seen'][0:4] ~ '-' ~ chat['first_seen'][4:6] ~ '-' ~ chat['first_seen'][6:8] if chat['first_seen'] else '—' }}</td>
-                                            <td class="instance-date">{{ chat['last_seen'][0:4] ~ '-' ~ chat['last_seen'][4:6] ~ '-' ~ chat['last_seen'][6:8] if chat['last_seen'] else '—' }}</td>
-                                            <td class="instance-number">{{ chat['nb_subchannels'] }}</td>
-                                            <td class="instance-number">{{ chat['nb_messages'] }}</td>
-                                        </tr>
-                                    {% endfor %}
-                                </tbody>
-                            </table>
-                        </div>
-                    </section>
-
-                    <details class="instance-metadata">
-                        <summary>Instance details</summary>
-                        <dl class="instance-details">
-                            {% if chat_instance['address'] %}
-                                <div><dt>Address</dt><dd>{{ chat_instance['address'] }}</dd></div>
-                            {% endif %}
-                            <div><dt>Instance ID</dt><dd class="instance-id">{{ chat_instance['uuid'] }}</dd></div>
-                        </dl>
-                    </details>
+    <section class="chat-channels chat-channel-list instance-chats" aria-labelledby="instance-chats-title">
+      <div class="chat-channel-directory">
+        <h2 id="instance-chats-title" class="chat-channel-summary">Chats</h2>
+        <div class="chat-channel-toolbar" data-chat-channel-controls hidden>
+          <label class="chat-channel-search">
+            <span class="sr-only">Find a chat</span>
+            <i class="fas fa-search" aria-hidden="true"></i>
+            <input type="search" class="form-control form-control-sm" placeholder="Search by name, username or ID" data-chat-channel-search>
+          </label>
+          <div class="chat-channel-options">
+            <label>
+              Sort by
+              <select class="form-control form-control-sm" data-chat-channel-sort>
+                <option value="4:desc" selected>Last seen (newest)</option>
+                <option value="4:asc">Last seen (oldest)</option>
+                <option value="0:asc">Name (A–Z)</option>
+                <option value="0:desc">Name (Z–A)</option>
+                <option value="1:asc">Username (A–Z)</option>
+                <option value="1:desc">Username (Z–A)</option>
+                <option value="6:desc">Most messages</option>
+                <option value="6:asc">Fewest messages</option>
+                <option value="5:desc">Most subchannels</option>
+                <option value="5:asc">Fewest subchannels</option>
+                <option value="3:desc">First seen (newest)</option>
+                <option value="3:asc">First seen (oldest)</option>
+                <option value="2:desc">Created (newest)</option>
+                <option value="2:asc">Created (oldest)</option>
+              </select>
+            </label>
+            <label>
+              Per page
+              <select class="form-control form-control-sm" data-chat-channel-page-size>
+                <option value="5">5</option>
+                <option value="10" selected>10</option>
+                <option value="15">15</option>
+                <option value="-1">All</option>
+              </select>
+            </label>
+            {% if has_languages %}
+              <details class="instance-languages" data-instance-languages>
+                <summary class="chat-button"><i class="fas fa-globe" aria-hidden="true"></i>Languages <span class="instance-language-count" data-instance-language-count hidden></span><i class="fas fa-chevron-down chat-chevron" aria-hidden="true"></i></summary>
+                <div class="instance-language-menu">
+                  {% if available_languages %}
+                    <fieldset>
+                      <legend>Filter chats by language</legend>
+                      <div class="instance-language-options">
+                        {% for language in available_languages %}
+                          <label>
+                            <input type="checkbox" value="{{ language['code'] }}" data-instance-language>
+                            <span>{{ language['label'] }} <small>{{ language['code'] }}</small></span>
+                          </label>
+                        {% endfor %}
+                      </div>
+                      <button class="chat-button instance-clear-languages" type="button" data-instance-clear-languages disabled>Clear filters</button>
+                    </fieldset>
+                  {% endif %}
+                  {% if language_distribution %}
+                    <div class="instance-language-distribution">
+                      <h3>Language distribution</h3>
+                      <div class="instance-language-chart" data-instance-language-chart role="img" aria-label="Chat language distribution"></div>
+                    </div>
+                    <script type="application/json" id="instance-language-data">{{ language_distribution|tojson }}</script>
+                  {% endif %}
                 </div>
-            </div>
+              </details>
+            {% endif %}
+          </div>
         </div>
-    </div>
 
-<script>
-    $(document).ready(function() {
-        $("#page-Chats-Explorer").addClass("active");
+        <table id="tablechats" class="chat-channel-table" data-chat-channels="chats" aria-label="Chats">
+          <thead hidden><tr><th>Chat</th><th>Username</th><th>Created</th><th>First seen</th><th>Last seen</th><th>Subchannels</th><th>Messages</th></tr></thead>
+          <tbody>
+            {% for chat in chat_instance['chats'] %}
+              {% set username = chat.get('username') %}
+              {% set handle = '@' ~ username.lstrip('@') if username else none %}
+              {% set name = chat.get('name') or username or chat['id'] %}
+              {% set name_is_handle = handle and name in (username, handle) %}
+              {% set row_id = 'instance-chat-' ~ loop.index %}
+              {% set count = chat.get('nb_messages', 0) %}
+              {% set subchannels = chat.get('nb_subchannels', 0) %}
+              <tr data-chat-languages='{{ chat.get("languages", [])|tojson }}'>
+                <td data-order="{{ name }}">
+                  <a class="chat-channel-row" href="{{ url_for('chats_explorer.chats_explorer_chat', subtype=chat_instance['uuid'], id=chat['id']) }}"
+                     aria-labelledby="{{ row_id }}-name" aria-describedby="{{ row_id }}-details {{ row_id }}-activity">
+                    <span class="chat-channel-avatar" aria-hidden="true">
+                      {% if chat.get('icon') %}
+                        <img src="{{ url_for('objects_image.image', filename=chat['icon']) }}" width="44" height="44" loading="lazy" alt="">
+                      {% else %}
+                        <i class="far fa-comments"></i>
+                      {% endif %}
+                    </span>
+                    <span class="chat-channel-identity">
+                      <strong class="chat-channel-name" id="{{ row_id }}-name">{{ handle if name_is_handle else name }}</strong>
+                      <span class="chat-channel-details" id="{{ row_id }}-details">
+                        {% if handle and not name_is_handle %}
+                          <span class="instance-chat-username">{{ handle }}</span>
+                        {% endif %}
+                        <span class="chat-channel-meta">
+                          {% if chat['id'] != name %}<code>{{ chat['id'] }}</code>{% endif %}
+                          <span class="chat-channel-created" title="{{ chat.get('created_at') or '' }}">Created {{ chat.get('created_at')|chat_date }}</span>
+                          <span class="chat-channel-first-seen">First seen {{ seen_date(chat.get('first_seen')) }}</span>
+                        </span>
+                        {% if chat.get('tags') %}<span class="instance-chat-tags">{{ tag_collection(chat['tags']) }}</span>{% endif %}
+                      </span>
+                    </span>
+                    <span class="chat-channel-activity" id="{{ row_id }}-activity">
+                      <span>Last seen {{ seen_date(chat.get('last_seen')) }}</span>
+                      {% if subchannels %}
+                        <span class="instance-chat-subchannels"><i class="fas fa-hashtag" aria-hidden="true"></i>{{ subchannels }} {{ 'subchannel' if subchannels == 1 else 'subchannels' }}</span>
+                      {% endif %}
+                      {% if count or not subchannels %}
+                        <span class="chat-channel-message-count"><i class="far fa-comment" aria-hidden="true"></i>{{ count }} {{ 'message' if count == 1 else 'messages' }}</span>
+                      {% endif %}
+                    </span>
+                    <i class="fas fa-chevron-right chat-channel-chevron" aria-hidden="true"></i>
+                  </a>
+                </td>
+                <td hidden>{{ username or '' }}</td>
+                <td hidden>{{ chat.get('created_at') or '' }}</td>
+                <td hidden>{{ chat.get('first_seen') or '' }}</td>
+                <td hidden>{{ chat.get('last_seen') or '' }}</td>
+                <td hidden>{{ subchannels }}</td>
+                <td hidden>{{ count }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+        {% if not chat_instance['chats'] %}<noscript><p class="chat-empty">No chats with messages are available for this instance.</p></noscript>{% endif %}
+      </div>
+    </section>
 
-        const chatLanguagesById = {};
-        {% for chat in chat_instance["chats"] %}
-            chatLanguagesById[{{ chat['id']|tojson }}] = {{ chat.get('languages', [])|tojson }};
-        {% endfor %}
+    <details class="instance-metadata">
+      <summary>Instance details</summary>
+      <dl>
+        {% if chat_instance['address'] %}<div><dt>Address</dt><dd>{{ chat_instance['address'] }}</dd></div>{% endif %}
+        <div><dt>Instance ID</dt><dd><code>{{ chat_instance['uuid'] }}</code></dd></div>
+      </dl>
+    </details>
+  </main>
+  <script>
+    'use strict';
 
-        let selectedLanguages = [];
-        $.fn.dataTable.ext.search.push(function(settings, data, dataIndex) {
-            if (settings.nTable.id !== 'tablechats') {
-                return true;
-            }
-            if (!selectedLanguages.length) {
-                return true;
-            }
-            const rowNode = settings.aoData[dataIndex] ? settings.aoData[dataIndex].nTr : null;
-            const chatId = rowNode ? rowNode.getAttribute('data-chat-id') : null;
-            const languages = chatLanguagesById[chatId] || [];
-            return selectedLanguages.some((language) => languages.includes(language));
-        });
+    document.addEventListener('DOMContentLoaded', () => {
+        const element = document.getElementById('tablechats');
+        const dropdown = document.querySelector('[data-instance-languages]');
+        const inputs = dropdown ? [...dropdown.querySelectorAll('[data-instance-language]')] : [];
+        let selectedLanguages = new Set(inputs.filter(input => input.checked).map(input => input.value));
 
-        const table = $('#tablechats').DataTable({
-            "aLengthMenu": [[5, 10, 15, -1], [5, 10, 15, "All"]],
-            "iDisplayLength": 10,
-            "order": [[4, "desc"]],
-            "language": {
-                "search": "Find a chat:",
-                "searchPlaceholder": "Name, username or ID",
-                "emptyTable": "No chats with messages are available for this instance.",
-                "zeroRecords": "No chats match your search or language filters."
-            }
-        });
-
-        function updateLanguageFilterState() {
-            const selectedOptions = Array.from(document.querySelectorAll('#languageFilter input:checked'));
-            selectedLanguages = selectedOptions.map(option => option.value);
-            const summaryElt = document.getElementById('languageFilterSummary');
-
-            if (summaryElt) {
-                const nbRows = table.rows({ filter: 'applied' }).count();
-                if (!selectedLanguages.length) {
-                    summaryElt.textContent = `Showing ${nbRows} chats.`;
-                } else {
-                    summaryElt.textContent = `Showing ${nbRows} chats matching the selected languages.`;
+        if (inputs.length) {
+            const rowLanguages = new WeakMap([...element.tBodies[0].rows].map(row => [row, JSON.parse(row.dataset.chatLanguages)]));
+            $.fn.dataTable.ext.search.push((settings, data, index) => {
+                if (settings.nTable !== element || !selectedLanguages.size) {
+                    return true;
                 }
-            }
-        }
-
-        const languageFilter = document.getElementById('languageFilter');
-        if (languageFilter) {
-            languageFilter.addEventListener('change', function() {
-                updateLanguageFilterState();
-                table.draw();
+                const languages = rowLanguages.get(settings.aoData[index].nTr) || [];
+                return languages.some(language => selectedLanguages.has(language));
             });
         }
 
-        const clearFiltersButton = document.getElementById('clearLanguageFilters');
-        if (clearFiltersButton) {
-            clearFiltersButton.addEventListener('click', function() {
-                if (!languageFilter) {
-                    return;
-                }
-                Array.from(languageFilter.querySelectorAll('input')).forEach((opt) => {
-                    opt.checked = false;
+        const table = window.setupChatList(element, {
+            emptyTable: 'No chats with messages are available for this instance.',
+            zeroRecords: 'No chats match your search or language filters.',
+        });
+        document.getElementById('page-Chats-Explorer')?.classList.add('active');
+
+        if (!dropdown) {
+            return;
+        }
+        const summary = dropdown.querySelector('summary');
+        document.addEventListener('click', event => {
+            if (dropdown.open && !dropdown.contains(event.target)) {
+                dropdown.open = false;
+            }
+        });
+        dropdown.addEventListener('keydown', event => {
+            if (event.key === 'Escape' && dropdown.open) {
+                dropdown.open = false;
+                summary.focus();
+            }
+        });
+
+        if (inputs.length) {
+            const count = dropdown.querySelector('[data-instance-language-count]');
+            const clear = dropdown.querySelector('[data-instance-clear-languages]');
+
+            function updateFilters() {
+                selectedLanguages = new Set(inputs.filter(input => input.checked).map(input => input.value));
+                count.hidden = !selectedLanguages.size;
+                count.textContent = selectedLanguages.size;
+                clear.disabled = !selectedLanguages.size;
+                table.draw();
+            }
+
+            dropdown.addEventListener('change', updateFilters);
+            clear.addEventListener('click', () => {
+                inputs.forEach(input => {
+                    input.checked = false;
                 });
-                updateLanguageFilterState();
-                table.draw();
+                updateFilters();
             });
+            updateFilters();
         }
-        table.on('draw', updateLanguageFilterState);
-        updateLanguageFilterState();
 
-        const rawLanguageDistribution = {{ language_distribution|tojson }};
-        const chartContainer = document.getElementById('instance-language-pie');
-        if (chartContainer && rawLanguageDistribution.length) {
-            const totalCount = rawLanguageDistribution.reduce((acc, entry) => acc + entry.value, 0);
-            const chartData = [];
-            let otherCount = 0;
-            rawLanguageDistribution.forEach((entry) => {
-                const ratio = totalCount ? (entry.value / totalCount) : 0;
-                if (rawLanguageDistribution.length > 12 && ratio < 0.02) {
-                    otherCount += entry.value;
-                } else {
-                    chartData.push({name: `${entry.label} (${entry.code})`, value: entry.value});
-                }
-            });
-            if (otherCount > 0) {
-                chartData.push({name: 'Other languages', value: otherCount});
+        const chartElement = dropdown.querySelector('[data-instance-language-chart]');
+        if (!chartElement) {
+            return;
+        }
+
+        const languages = JSON.parse(document.getElementById('instance-language-data').textContent);
+        const total = languages.reduce((sum, language) => sum + language.value, 0);
+        const chartData = [];
+        let otherCount = 0;
+        for (const language of languages) {
+            if (languages.length > 12 && total && language.value / total < 0.02) {
+                otherCount += language.value;
+            } else {
+                chartData.push({name: language.label + ' (' + language.code + ')', value: language.value});
             }
+        }
+        if (otherCount) {
+            chartData.push({name: 'Other languages', value: otherCount});
+        }
 
-            const chartOptions = {
+        let chart;
+        dropdown.addEventListener('toggle', () => {
+            if (!dropdown.open || chart) {
+                return;
+            }
+            chart = echarts.init(chartElement);
+            chart.setOption({
                 color: ['#248595', '#5475a5', '#88b7bf', '#8d83b5', '#d0a16a', '#759c83'],
-                aria: { enabled: true },
-                tooltip: { trigger: 'item', formatter: '{b}: {c} ({d}%)' },
-                legend: { bottom: 0, left: 'center', type: 'scroll', textStyle: { color: '#637487' } },
+                aria: {enabled: true},
+                tooltip: {trigger: 'item', renderMode: 'richText', formatter: '{b}: {c} ({d}%)'},
+                legend: {bottom: 0, left: 'center', type: 'scroll'},
                 series: [{
-                    name: 'Chat containers',
                     type: 'pie',
                     radius: ['40%', '68%'],
                     center: ['50%', '43%'],
-                    avoidLabelOverlap: true,
-                    itemStyle: {
-                        borderRadius: 8,
-                        borderColor: '#fff',
-                        borderWidth: 1
-                    },
-                    label: { show: false },
-                    emphasis: { label: { show: true, formatter: '{b}\n{d}%' } },
-                    data: chartData
-                }]
-            };
-
-            const languagePieChart = echarts.init(chartContainer);
-            languagePieChart.setOption(chartOptions);
-            window.addEventListener('resize', function() {
-                languagePieChart.resize();
+                    itemStyle: {borderRadius: 8, borderColor: '#fff', borderWidth: 1},
+                    label: {show: false},
+                    emphasis: {label: {show: true, formatter: '{b}\n{d}%'}},
+                    data: chartData,
+                }],
             });
-        }
+            new ResizeObserver(() => {
+                if (chartElement.clientWidth) {
+                    chart.resize();
+                }
+            }).observe(chartElement);
+        });
     });
-
-</script>
-
+  </script>
 </body>
 </html>

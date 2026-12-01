@@ -394,32 +394,7 @@
 
     const channelTable = viewer.querySelector('[data-chat-channels]');
     if (channelTable) {
-        const label = channelTable.dataset.chatChannels;
-        const table = $(channelTable).DataTable({
-            autoWidth: false,
-            dom: 't<"chat-channel-pagination"ip>',
-            pageLength: 10,
-            order: [[4, 'desc']],
-            columnDefs: [{targets: [1, 2, 3, 4, 5], visible: false}],
-            language: {
-                info: '_START_–_END_ of _TOTAL_ ' + label,
-                infoEmpty: '0 ' + label,
-                infoFiltered: '(filtered from _MAX_)',
-                zeroRecords: 'No matching ' + label + '.',
-            },
-        });
-        const controls = channelTable.closest('.chat-channel-directory').querySelector('[data-chat-channel-controls]');
-        controls.querySelector('[data-chat-channel-search]').addEventListener('input', event => {
-            table.search(event.target.value).draw();
-        });
-        controls.querySelector('[data-chat-channel-sort]').addEventListener('change', event => {
-            const [column, direction] = event.target.value.split(':');
-            table.order([[Number(column), direction]]).draw();
-        });
-        controls.querySelector('[data-chat-channel-page-size]').addEventListener('change', event => {
-            table.page.len(Number(event.target.value)).draw();
-        });
-        controls.hidden = false;
+        window.setupChatList(channelTable);
     }
     document.getElementById('page-Chats-Explorer')?.classList.add('active');
 })();

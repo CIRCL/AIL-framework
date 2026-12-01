@@ -126,7 +126,7 @@ def chats_explorer_instance():
             })
 
         return render_template('chat_instance.html', chat_instance=chat_instance,
-                               bootstrap_label=bootstrap_label,
+                               protocol=chats_viewer.get_chat_protocol_meta(chat_instance.get('protocol')),
                                language_distribution=language_distribution,
                                available_languages=available_languages)
 
