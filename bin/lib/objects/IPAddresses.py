@@ -162,7 +162,7 @@ class IPs(AbstractDaterangeObjects):
 
     def get_link(self, flask_context=False):
         if flask_context:
-            url = url_for('objects_ssh.objects_ssh_keys')
+            url = url_for('objects_ip.objects_ips')
         else:
             url = f'{baseurl}/objects/ips'
         return url

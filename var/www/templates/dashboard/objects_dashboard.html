@@ -1,210 +1,807 @@
-<!DOCTYPE html>
-<html>
-
+{% from 'forums_explorer/forum_macros.html' import forum_icon %}
+{% macro object_icon(icon) %}
+    {% if icon.svg == 'forum' %}
+        {{ forum_icon() }}
+    {% elif icon.style == 'svg' %}
+        {{ icon.icon | safe }}
+    {% else %}
+        <i class="{{ icon.fa }} fa-{{ icon.icon }}" aria-hidden="true"></i>
+    {% endif %}
+{% endmacro %}
+{% macro object_description(object, label=none) %}
+    <button type="button" class="objects-directory-info" data-directory-info aria-label="About {{ label or object.name }}" aria-controls="object-description-{{ object.type }}" aria-expanded="false" hidden>
+        <i class="fas fa-info-circle" aria-hidden="true"></i>
+    </button>
+    <span class="objects-directory-tooltip" id="object-description-{{ object.type }}" role="tooltip">{{ object.description }}</span>
+{% endmacro %}
+<!doctype html>
+<html lang="en">
 <head>
-  <title>AIL Framework</title>
-	<link rel="icon" href="{{ url_for('static', filename='image/ail-icon.png') }}">
-
-  <!-- Core CSS -->
-	<link href="{{ url_for('static', filename='css/bootstrap4.min.css') }}" rel="stylesheet">
-	<link href="{{ url_for('static', filename='css/font-awesome.min.css') }}" rel="stylesheet">
-
-  <!-- JS -->
-	<script src="{{ url_for('static', filename='js/jquery.js')}}"></script>
-    <script src="{{ url_for('static', filename='js/helper.js')}}"></script>
-    <script src="{{ url_for('static', filename='js/popper.min.js')}}"></script>
-	<script src="{{ url_for('static', filename='js/bootstrap4.min.js')}}"></script>
-
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Browse objects · AIL</title>
+    <link rel="icon" href="{{ url_for('static', filename='image/ail-icon.png') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/bootstrap4.min.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/font-awesome.min.css') }}">
     <style>
-        .popover {
-      max-width: none;
-      width: 500px;
-    }
-        .icon-button {
-      position: relative;
-      display: inline-block;
-      border: 1px solid transparent;
-      background: transparent;
-      {#padding: 0;#}
-      margin: 0;
-      cursor: pointer;
-      outline: inherit;
-	    transition: color .15s ease-in-out,background-color .15s ease-in-out,border-color .15s ease-in-out,box-shadow .15s ease-in-out;
-      border-radius: 0.6rem;
-      padding: 0.3rem 0.25rem 0.2rem;
-      color: #1f2937;
-      text-decoration: none;
-      box-shadow: none;
-    }
-    .icon-button:hover {
-      background: #f8fafc;
-      border-color: #dbe4ef;
-      box-shadow: none;
-      text-decoration: none;
-      color: #1f2937;
-    }
-    .icon-button:focus,
-    .icon-button:focus-visible {
-      outline: 3px solid #2563eb;
-      outline-offset: 2px;
-      box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.2);
-    }
-    .icon-button .h4 {
-      font-size: 0.95rem;
-      margin-top: 0.35rem;
-      margin-bottom: 0;
-      font-weight: 600;
-      line-height: 1.25;
-    }
+        .objects-directory-page {
+            background: #f1f5fb;
+            color: #17253d;
+        }
 
+        .objects-directory {
+            --directory-accent: #184fb9;
+            --directory-line: #dbe4f0;
+            --directory-muted: #51637d;
+            width: min(calc(100% - 3rem), 1410px);
+            margin-inline: auto;
+            padding-block: 1.65rem 2rem;
+        }
 
-    .icon-wrapper {
-      position: relative;
-      display: inline-block;
-    }
+        .objects-directory [hidden] {
+            display: none !important;
+        }
 
-    .notification-badge {
-      position: absolute;
-      top: -10px;
-      right: -10px;
-      font-size: 14px;
-      background: forestgreen;
-    }
-  </style>
+        .objects-directory h1,
+        .objects-directory h2,
+        .objects-directory h3,
+        .objects-directory p {
+            margin: 0;
+        }
 
+        .objects-directory a:focus-visible,
+        .objects-directory button:focus-visible {
+            outline: 3px solid #4b75d1;
+            outline-offset: 3px;
+        }
+
+        .objects-directory-header {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            gap: .75rem;
+            margin-bottom: 1rem;
+        }
+
+        .objects-directory-header h1 {
+            font-size: clamp(1.7rem, 3vw, 2.2rem);
+            font-weight: 720;
+            letter-spacing: -.035em;
+            line-height: 1.15;
+        }
+
+        .objects-directory-export {
+            display: inline-flex;
+            align-items: center;
+            gap: .45rem;
+            padding: .43rem .65rem;
+            border: 1px solid #cad7ea;
+            border-radius: 6px;
+            background: white;
+            color: #17253d;
+            font-size: .875rem;
+            font-weight: 690;
+        }
+
+        .objects-directory-export img {
+            width: 6rem;
+            height: auto;
+        }
+
+        .objects-directory-export:hover {
+            border-color: #a7bdde;
+            background: #eaf1ff;
+            color: var(--directory-accent);
+            text-decoration: none;
+        }
+
+        .objects-directory-controls {
+            margin-bottom: 1.1rem;
+            padding: .8rem;
+            border: 1px solid #c5d5ec;
+            border-radius: 8px;
+            background: #edf4ff;
+        }
+
+        .objects-directory-search {
+            display: flex;
+            align-items: center;
+            gap: .6rem;
+            min-height: 48px;
+            padding: .3rem .72rem;
+            border: 1px solid #c5d4e9;
+            border-radius: 6px;
+            background: white;
+            color: var(--directory-accent);
+        }
+
+        .objects-directory-search:focus-within {
+            border-color: #6d99dc;
+            box-shadow: 0 0 0 3px #c7dcfa;
+        }
+
+        .objects-directory-search input {
+            flex: 1;
+            min-width: 0;
+            border: 0;
+            background: transparent;
+            color: #17253d;
+            outline: 0;
+        }
+
+        .objects-directory-search input::-webkit-search-cancel-button {
+            display: none;
+        }
+
+        .objects-directory-search-clear {
+            display: grid;
+            flex: 0 0 32px;
+            height: 32px;
+            place-items: center;
+            padding: 0;
+            border: 0;
+            border-radius: 4px;
+            background: transparent;
+            color: #b42332;
+        }
+
+        .objects-directory-search-clear:hover {
+            background: #fff0f1;
+            color: #92212e;
+        }
+
+        .objects-directory-search kbd {
+            padding: .03rem .27rem;
+            border: 1px solid var(--directory-line);
+            border-radius: 4px;
+            background: white;
+            color: var(--directory-muted);
+        }
+
+        .objects-directory-filters {
+            display: flex;
+            flex-wrap: wrap;
+            gap: .35rem;
+            margin-top: .68rem;
+        }
+
+        .objects-directory-filters button {
+            min-height: 36px;
+            padding: .35rem .65rem;
+            border: 1px solid #d2deed;
+            border-radius: 6px;
+            background: white;
+            color: #405675;
+            font-size: .875rem;
+            font-weight: 650;
+        }
+
+        .objects-directory-filters button:hover {
+            border-color: #a7bdde;
+            color: var(--directory-accent);
+        }
+
+        .objects-directory-filters [aria-pressed="true"] {
+            border-color: #a8c3ef;
+            background: #e5eeff;
+            color: #12459d;
+        }
+
+        .objects-directory-results {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr);
+            gap: .9rem;
+            align-items: start;
+        }
+
+        .objects-directory-results.with-sources {
+            grid-template-columns: minmax(0, 2.45fr) minmax(252px, 1fr);
+        }
+
+        .objects-directory-heading {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: baseline;
+            gap: .3rem .7rem;
+            margin: .15rem 0 .58rem;
+        }
+
+        .objects-directory-heading h2,
+        .objects-directory-source-heading h2 {
+            font-size: 1.13rem;
+            font-weight: 680;
+            letter-spacing: -.02em;
+        }
+
+        .objects-directory-heading > span {
+            color: var(--directory-muted);
+            font-size: .875rem;
+        }
+
+        .objects-directory-cards {
+            columns: 2;
+            column-gap: .85rem;
+        }
+
+        .objects-directory-cards.single-category {
+            columns: 1;
+        }
+
+        .objects-directory-card,
+        .objects-directory-sources {
+            border: 1px solid var(--directory-line);
+            border-radius: 8px;
+            background: white;
+        }
+
+        .objects-directory-card {
+            display: inline-block;
+            width: 100%;
+            margin-bottom: .85rem;
+            break-inside: avoid;
+        }
+
+        .objects-directory-card-heading {
+            display: grid;
+            grid-template-columns: 36px minmax(0, 1fr) auto;
+            gap: .6rem;
+            align-items: start;
+            padding: .75rem .8rem;
+            border-bottom: 1px solid var(--directory-line);
+        }
+
+        .objects-directory-card-link {
+            grid-template-columns: 36px minmax(0, 1fr);
+            align-items: center;
+            border-bottom: 0;
+            border-radius: inherit;
+            color: inherit;
+        }
+
+        .objects-directory-single-type {
+            border-radius: inherit;
+        }
+
+        .objects-directory-card-heading h3 {
+            font-size: 1rem;
+            font-weight: 700;
+            letter-spacing: -.015em;
+        }
+
+        .objects-directory-card-heading p {
+            margin-top: .16rem;
+            color: var(--directory-muted);
+            font-size: .8125rem;
+        }
+
+        .objects-directory-count {
+            padding: .13rem .38rem;
+            border-radius: 5px;
+            background: #edf2f9;
+            color: #47607e;
+            font-size: .8125rem;
+            white-space: nowrap;
+        }
+
+        .objects-directory-icon {
+            display: grid;
+            width: 36px;
+            height: 36px;
+            place-items: center;
+            border-radius: 7px;
+            background: var(--directory-icon-bg, #e9f1fb);
+            color: var(--directory-icon-ink, #265992);
+        }
+
+        [data-directory-card="names"] {
+            --directory-icon-bg: #e7f4f0;
+            --directory-icon-ink: #176c61;
+        }
+
+        [data-directory-card="files"] {
+            --directory-icon-bg: #fdf0e6;
+            --directory-icon-ink: #8d431e;
+        }
+
+        [data-directory-card="network"],
+        .objects-directory-sources {
+            --directory-icon-bg: #eeeafd;
+            --directory-icon-ink: #5d449f;
+        }
+
+        [data-directory-card="security"] {
+            --directory-icon-bg: #faedf0;
+            --directory-icon-ink: #8d3652;
+        }
+
+        [data-directory-card="cryptocurrency"] {
+            --directory-icon-bg: #faf2dd;
+            --directory-icon-ink: #795727;
+        }
+
+        .objects-directory-list {
+            margin: 0;
+            padding: .16rem .56rem;
+            list-style: none;
+        }
+
+        .objects-directory-list li + li {
+            border-top: 1px solid #edf2f7;
+        }
+
+        [data-directory-entry] {
+            position: relative;
+            display: flex;
+            align-items: center;
+        }
+
+        [data-directory-entry] > a {
+            flex: 1;
+            min-width: 0;
+        }
+
+        .objects-directory-info {
+            display: none;
+            flex: 0 0 44px;
+            height: 44px;
+            place-items: center;
+            padding: 0;
+            border: 0;
+            border-radius: 5px;
+            background: transparent;
+            color: var(--directory-muted);
+        }
+
+        .objects-directory-info[aria-expanded="true"] {
+            background: #eaf1ff;
+            color: var(--directory-accent);
+        }
+
+        .objects-directory-tooltip {
+            display: none;
+            position: absolute;
+            z-index: 3;
+            top: 100%;
+            inset-inline-start: 0;
+            width: max-content;
+            max-width: min(100%, 20rem);
+            padding: .45rem .6rem;
+            border-radius: 5px;
+            background: #17253d;
+            color: white;
+            font-size: .8125rem;
+            line-height: 1.4;
+            box-shadow: 0 2px 6px #17253d40;
+        }
+
+        [data-directory-tooltip-above] > .objects-directory-tooltip {
+            top: auto;
+            bottom: 100%;
+        }
+
+        [data-directory-hover] > .objects-directory-tooltip {
+            position: fixed;
+            inset: var(--directory-tooltip-y, 0) auto auto var(--directory-tooltip-x, 0);
+            max-width: min(var(--directory-tooltip-width), 20rem);
+            pointer-events: none;
+        }
+
+        [data-directory-hover]:not([data-directory-tooltip-dismissed]) > .objects-directory-tooltip,
+        [data-directory-entry]:not([data-directory-tooltip-dismissed]) > a:focus-visible ~ .objects-directory-tooltip,
+        .objects-directory-info[aria-expanded="true"] + .objects-directory-tooltip {
+            display: block;
+        }
+
+        @media (any-pointer: coarse) {
+            .objects-directory-info {
+                display: grid;
+            }
+        }
+
+        .objects-directory-link,
+        .objects-directory-source-link {
+            display: flex;
+            gap: .48rem;
+            align-items: center;
+            width: 100%;
+            min-height: 36px;
+            padding: .38rem;
+            border-radius: 5px;
+            color: #17253d;
+            font-size: .9rem;
+            font-weight: 650;
+        }
+
+        .objects-directory-link > i {
+            width: 1.1rem;
+            flex: 0 0 1.1rem;
+            color: var(--directory-accent);
+            text-align: center;
+        }
+
+        .objects-directory-card-link:hover,
+        .objects-directory-link:hover,
+        .objects-directory-source-link:hover {
+            background: #f0f5ff;
+            color: var(--directory-accent);
+            text-decoration: none;
+        }
+
+        .objects-directory-source-heading {
+            padding: .8rem;
+            border-bottom: 1px solid var(--directory-line);
+        }
+
+        .objects-directory-source-link .objects-directory-icon {
+            width: 31px;
+            height: 31px;
+            flex: 0 0 31px;
+        }
+
+        .objects-directory-source-link span span {
+            display: block;
+            color: var(--directory-muted);
+            font-size: .875rem;
+            font-weight: 400;
+        }
+
+        .objects-directory-empty {
+            padding: .9rem;
+            border: 1px solid var(--directory-line);
+            border-radius: 8px;
+            background: white;
+            color: var(--directory-muted);
+        }
+
+        @media (max-width: 860px) {
+            .objects-directory {
+                width: calc(100% - 2rem);
+            }
+
+            .objects-directory-results.with-sources {
+                grid-template-columns: minmax(0, 1fr);
+            }
+        }
+
+        @media (max-width: 570px) {
+            .objects-directory {
+                width: calc(100% - 1.25rem);
+                padding-top: 1.1rem;
+            }
+
+            .objects-directory-cards {
+                columns: 1;
+            }
+        }
+    </style>
+    <script src="{{ url_for('static', filename='js/jquery.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/popper.min.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/bootstrap4.min.js') }}"></script>
 </head>
-<body>
+<body class="objects-directory-page">
+    {% include 'nav_bar.html' %}
+    <main class="objects-directory" id="objects-directory">
+        <header class="objects-directory-header">
+            <h1>Browse objects</h1>
+            {% if current_user.is_in_role('user_no_api') %}
+                <a class="objects-directory-export" href="{{ url_for('import_export.objects_misp_export') }}" aria-label="MISP export">
+                    <img src="{{ url_for('static', filename='image/misp-logo.png') }}" width="266" height="78" alt="">
+                    Export
+                </a>
+            {% endif %}
+        </header>
 
-	{% include 'nav_bar.html' %}
-
-	<div class="container-fluid">
-		<div class="row">
-
-			{% include 'sidebars/sidebar_objects.html' %}
-
-			<div class="col-12 col-lg-10" id="core_content">
-
-                <div class="row">
-                    <div class="col-12 col-xl-6">
-                        <div class="text-center mt-4">
-                            <a class="btn btn-dark border-secondary" href="{{url_for('chats_explorer.chats_explorer_protocols')}}">
-                                <div class="card-body">
-                                    <h2 class="card-title">
-                                        <i class="far fa-comments fa-2x "></i>
-                                        <b>Chats Explorer</b>
-                                    </h2>
-                                    <i class="fab fa-discord fa-2x"></i>
-                                    <i class="fab fa-telegram fa-2x"></i>
-                                    <i class="fas fa-comment-dots fa-2x"></i>
-                                </div>
-                            </a>
-                        </div>
-                        <div class="text-center mt-3">
-                            <a class="btn btn-dark border-secondary" href="{{url_for('forums_explorer.forum_explorer_forums')}}">
-                                <div class="card-body">
-                                    <h2 class="card-title">
-                                        <svg xmlns="http://www.w3.org/2000/svg" width="2em" height="2em" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-                                            <path d="M0 0h24v24H0z" fill="none" />
-                                            <path fill="currentColor" d="M17 12V3a1 1 0 0 0-1-1H3a1 1 0 0 0-1 1v14l4-4h10a1 1 0 0 0 1-1m4-6h-2v9H6v2a1 1 0 0 0 1 1h11l4 4V7a1 1 0 0 0-1-1" />
-                                        </svg>
-                                        <b>Forums Explorer</b>
-                                    </h2>
-                                    <svg xmlns="http://www.w3.org/2000/svg" width="2em" height="2em" viewBox="0 0 24 24" aria-label="Subforum">
-                                        <path d="M0 0h24v24H0z" fill="none" />
-                                        <path fill="currentColor" d="M15 4v7H5.17L4 12.17V4zm1-2H3a1 1 0 0 0-1 1v14l4-4h10a1 1 0 0 0 1-1V3a1 1 0 0 0-1-1m5 4h-2v9H6v2a1 1 0 0 0 1 1h11l4 4V7a1 1 0 0 0-1-1" />
-                                    </svg>
-                                    <svg xmlns="http://www.w3.org/2000/svg" width="2em" height="2em" viewBox="0 0 24 24" aria-label="Forum thread">
-                                        <path d="M0 0h24v24H0z" fill="none" />
-                                        <path fill="currentColor" d="M2 16.59L5.59 13H15a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2zM2 18H1V6a3 3 0 0 1 3-3h11a3 3 0 0 1 3 3v5a3 3 0 0 1-3 3H6zm19 2.59V10a2 2 0 0 0-2-2V7a3 3 0 0 1 3 3v12h-1l-4-4H8c-1.24 0-2.3-.75-2.76-1.82l.8-.8C6.21 16.3 7 17 8 17h9.41z" />
-                                    </svg>
-                                    <svg xmlns="http://www.w3.org/2000/svg" width="2em" height="2em" viewBox="0 0 24 24" aria-label="Post">
-                                        <path d="M0 0h24v24H0z" fill="none" />
-                                        <path fill="currentColor" d="M20 2H4a2 2 0 0 0-2 2v18l4-4h14a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2M6 9h12v2H6m8 3H6v-2h8m4-4H6V6h12" />
-                                    </svg>
-                                </div>
-                            </a>
-                        </div>
-                    </div>
-
-                    <div class="col-12 col-xl-6">
-
-                        <h3 class="text-center mt-1 mb-4" id="current_date"></h3>
-
-                        <div class="row">
-
-                            {% for obj_type in nb_objects %}
-                                <div class="col-sm-6 col-md-4 col-lg-3 text-center mb-4">
-                                    {% with type=obj_type, name=nb_objects[obj_type]['name'], icon=nb_objects[obj_type]['icon'], nb=nb_objects[obj_type]['nb'], url=nb_objects[obj_type]['link'] %}
-                                        {% include 'objects/block_obj_button.html' %}
-                                    {% endwith %}
-                                </div>
-                            {% endfor %}
-
-                        </div>
-
-                    </div>
-                </div>
-
+        <div class="objects-directory-controls" data-directory-controls hidden>
+            <form class="objects-directory-search" role="search" aria-label="Find an object type">
+                <label for="object-type-search" class="sr-only">Find an object type</label>
+                <i class="fas fa-search" aria-hidden="true"></i>
+                <input id="object-type-search" type="search" name="q" placeholder="Find an object type" autocomplete="off" aria-controls="objects-directory-results" aria-keyshortcuts="/">
+                <button type="button" class="objects-directory-search-clear" data-directory-clear-search aria-label="Clear search" title="Clear search" hidden>
+                    <i class="fas fa-times" aria-hidden="true"></i>
+                </button>
+                <kbd data-directory-search-shortcut aria-hidden="true">/</kbd>
+            </form>
+            <div class="objects-directory-filters" role="group" aria-label="Filter object categories">
+                <button type="button" data-directory-filter="" aria-pressed="true" aria-controls="objects-directory-results">All types</button>
+                {% for category in categories %}
+                    <button type="button" data-directory-filter="{{ category.id }}" aria-pressed="false" aria-controls="objects-directory-results">{{ category.title }}</button>
+                {% endfor %}
             </div>
-		</div>
+        </div>
 
-	</div>
+        <p class="sr-only" data-directory-status role="status"></p>
+        <p class="objects-directory-empty" data-directory-empty hidden>No object types match your search.</p>
+        <div class="objects-directory-results with-sources" id="objects-directory-results">
+            <section class="objects-directory-types" aria-labelledby="browse-by-type" data-directory-types>
+                <div class="objects-directory-heading">
+                    <h2 id="browse-by-type">Browse by type</h2>
+                    <span data-directory-type-count>{{ categories | sum(attribute='objects', start=[]) | length }} object types</span>
+                </div>
+                <div class="objects-directory-cards" data-directory-cards>
+                    {% for category in categories %}
+                        <section class="objects-directory-card" data-directory-card="{{ category.id }}" aria-labelledby="object-group-{{ category.id }}">
+                            {% if category.objects | length == 1 %}
+                                {% set object = category.objects[0] %}
+                                <div class="objects-directory-single-type" data-directory-entry="{{ object.type }}" data-directory-group="{{ category.id }}" data-directory-terms="{{ object.name }} {{ object.type }} {{ category.title }} {{ object.aliases }}">
+                                    <a class="objects-directory-card-heading objects-directory-card-link" href="{{ object.link }}" aria-describedby="object-description-{{ object.type }}">
+                                        <span class="objects-directory-icon"><i class="fas fa-{{ category.icon }}" aria-hidden="true"></i></span>
+                                        <h3 id="object-group-{{ category.id }}">{{ category.title }}</h3>
+                                    </a>
+                                    {{ object_description(object, category.title) }}
+                                </div>
+                            {% else %}
+                                <div class="objects-directory-card-heading">
+                                    <span class="objects-directory-icon"><i class="fas fa-{{ category.icon }}" aria-hidden="true"></i></span>
+                                    <div>
+                                        <h3 id="object-group-{{ category.id }}">{{ category.title }}</h3>
+                                        <p>{{ category.description }}</p>
+                                    </div>
+                                    <span class="objects-directory-count" data-directory-card-count>{{ category.objects | length }} types</span>
+                                </div>
+                                <ul class="objects-directory-list">
+                                    {% for object in category.objects %}
+                                        <li data-directory-entry="{{ object.type }}" data-directory-group="{{ category.id }}" data-directory-terms="{{ object.name }} {{ object.type }} {{ category.title }} {{ object.aliases }}">
+                                            <a href="{{ object.link }}" class="objects-directory-link" aria-describedby="object-description-{{ object.type }}">
+                                                {{ object_icon(object.icon) }}
+                                                <span>{{ object.name }}</span>
+                                            </a>
+                                            {{ object_description(object) }}
+                                        </li>
+                                    {% endfor %}
+                                </ul>
+                            {% endif %}
+                        </section>
+                    {% endfor %}
+                </div>
+            </section>
 
-<script>
-    $(document).ready(function(){
-        $("#page-Decoded").addClass("active");
-        updateDate();
-    });
+            <section class="objects-directory-sources" aria-labelledby="other-sections" data-directory-sources>
+                <div class="objects-directory-source-heading">
+                    <h2 id="other-sections">Browse in other sections</h2>
+                </div>
+                <ul class="objects-directory-list">
+                    {% for source in sources %}
+                        <li data-directory-entry="{{ source.type }}" data-directory-group="{{ source.group or '' }}" data-directory-terms="{{ source.name }} {{ source.type }} {{ source.category }} {{ source.aliases }} {{ source.destination }}"{% if source.shortcut %} data-directory-shortcut{% else %} hidden{% endif %}>
+                            <a href="{{ source.link }}" class="objects-directory-source-link" aria-describedby="object-description-{{ source.type }}">
+                                <span class="objects-directory-icon" aria-hidden="true">{{ object_icon(source.icon) }}</span>
+                                <span><strong>{{ source.name }}</strong><span>{{ source.destination }}</span></span>
+                            </a>
+                            {{ object_description(source) }}
+                        </li>
+                    {% endfor %}
+                </ul>
+            </section>
+        </div>
+    </main>
+    <script>
+        (() => {
+            const directory = document.getElementById("objects-directory");
+            const search = document.getElementById("object-type-search");
+            const clearSearch = directory.querySelector("[data-directory-clear-search]");
+            const searchShortcut = directory.querySelector("[data-directory-search-shortcut]");
+            const results = document.getElementById("objects-directory-results");
+            const types = directory.querySelector("[data-directory-types]");
+            const sources = directory.querySelector("[data-directory-sources]");
+            const cards = [...directory.querySelectorAll("[data-directory-card]")];
+            const filters = [...directory.querySelectorAll("[data-directory-filter]")];
+            const entries = [...directory.querySelectorAll("[data-directory-entry]")];
+            const status = directory.querySelector("[data-directory-status]");
+            const typeCount = directory.querySelector("[data-directory-type-count]");
+            const empty = directory.querySelector("[data-directory-empty]");
+            let group = "";
+            let openInfoButton = null;
+            let hoveredEntry = null;
+            let hoverTimer;
 
-    var btn_selector = {
-    {% for obj_type in nb_objects %}
-        '{{ obj_type }}': $("#obj_btn_{{ obj_type }}"),
-    {% endfor %}
-    }
-</script>
+            function normalize(text) {
+                return text.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+            }
 
-<script>
+            function updateDirectory() {
+                closeObjectInfo();
+                closeHoverTooltip();
+                const query = normalize(search.value);
+                const terms = query ? query.split(" ") : [];
+                const overview = !group && !query;
+                clearSearch.hidden = search.value === "";
+                searchShortcut.hidden = !clearSearch.hidden;
 
-function updateDate() {
-    let d = new Date();
-    let day = d.getUTCDate();
-    if (day < 10) {
-        day = "0" + day;
-    }
-    let month = d.getUTCMonth() + 1
-    if (month < 10) {
-        month = "0" + month;
-    }
-    let current_date = d.getUTCFullYear() + ' - ' + month + ' - ' + day;
-    $('#current_date').text(current_date)
-}
+                for (const entry of entries) {
+                    const matchesGroup = !group || entry.dataset.directoryGroup === group;
+                    const matchesTerms = terms.every(term => normalize(entry.dataset.directoryTerms).includes(term));
+                    const shownInOverview = types.contains(entry) || entry.hasAttribute("data-directory-shortcut");
+                    entry.hidden = !matchesGroup || !matchesTerms || (overview && !shownInOverview);
+                }
 
-function updateNbObjects(data) {
-    for (const obj_type in data) {
-        btn_selector[obj_type].text(data[obj_type]);
-    }
-}
+                for (const filter of filters) {
+                    filter.setAttribute("aria-pressed", String(filter.dataset.directoryFilter === group));
+                }
 
-// WebSocket
-var socket = new WebSocket("wss://" + window.location.host + "/ws/dashboard");
-socket.wsocket = function(event) {
-    console.log("WebSocket connection opened:", event);
-};
-socket.onmessage = function(event) {
-    $("[data-toggle='popover']").popover('destroy');
-    let data = JSON.parse(event.data);
-    updateNbObjects(data['objs']);
-    updateDate();
-};
-socket.onerror = function(error) {
-    console.error('WebSocket error:', error);
-};
-socket.onclose = function(event) {
-    console.log('WebSocket connection closed:', event);
-};
+                let visibleTypes = 0;
+                let visibleCards = 0;
+                for (const card of cards) {
+                    const count = card.querySelectorAll("[data-directory-entry]:not([hidden])").length;
+                    const countLabel = card.querySelector("[data-directory-card-count]");
+                    card.hidden = count === 0;
+                    if (countLabel) {
+                        countLabel.textContent = count + (count === 1 ? " type" : " types");
+                    }
+                    visibleTypes += count;
+                    visibleCards += Number(count > 0);
+                }
 
+                const visibleSources = sources.querySelectorAll("[data-directory-entry]:not([hidden])").length;
+                const total = visibleTypes + visibleSources;
+                types.hidden = visibleTypes === 0;
+                sources.hidden = visibleSources === 0;
+                results.classList.toggle("with-sources", visibleTypes > 0 && visibleSources > 0);
+                directory.querySelector("[data-directory-cards]").classList.toggle("single-category", visibleCards < 2);
+                empty.hidden = total > 0;
+                typeCount.textContent = visibleTypes + (visibleTypes === 1 ? " object type" : " object types");
+                status.textContent = total + (total === 1 ? " matching object type" : " matching object types");
+            }
 
-</script>
+            function saveFilters() {
+                const url = new URL(window.location.href);
+                if (search.value) url.searchParams.set("q", search.value);
+                else url.searchParams.delete("q");
+                if (group) url.searchParams.set("group", group);
+                else url.searchParams.delete("group");
+                window.history.replaceState(null, "", url);
+            }
 
+            function restoreFilters() {
+                const params = new URLSearchParams(window.location.search);
+                search.value = params.get("q") || "";
+                const selected = params.get("group");
+                group = filters.some(filter => filter.dataset.directoryFilter === selected) ? selected : "";
+                updateDirectory();
+            }
+
+            function closeObjectInfo() {
+                if (openInfoButton) {
+                    openInfoButton.setAttribute("aria-expanded", "false");
+                    openInfoButton = null;
+                }
+            }
+
+            function positionObjectTooltip(entry) {
+                const tooltipHeight = entry.querySelector(".objects-directory-tooltip").offsetHeight;
+                const { top, bottom } = entry.getBoundingClientRect();
+                entry.toggleAttribute("data-directory-tooltip-above", bottom + tooltipHeight > window.innerHeight && top >= tooltipHeight);
+            }
+
+            function closeHoverTooltip() {
+                window.clearTimeout(hoverTimer);
+                if (hoveredEntry) {
+                    hoveredEntry.removeAttribute("data-directory-hover");
+                    hoveredEntry = null;
+                }
+            }
+
+            function showHoverTooltip(entry, pointer) {
+                const tooltip = entry.querySelector(".objects-directory-tooltip");
+                const viewportRight = document.documentElement.clientWidth - 8;
+                const { left, right } = entry.getBoundingClientRect();
+                const leftEdge = Math.max(8, left);
+                const rightEdge = Math.min(viewportRight, right);
+                tooltip.style.setProperty("--directory-tooltip-width", `${rightEdge - leftEdge}px`);
+                entry.setAttribute("data-directory-hover", "");
+
+                const pointerRight = pointer.clientX + 12;
+                const pointerLeft = pointer.clientX - 12;
+                const rightSpace = viewportRight - pointerRight;
+                const leftSpace = pointerLeft - 8;
+                const preferredWidth = tooltip.getBoundingClientRect().width;
+                const minimumWidth = Math.min(preferredWidth, 160);
+                const placeRight = rightSpace >= minimumWidth || rightSpace >= leftSpace;
+                const columnSpace = placeRight ? rightEdge - pointerRight : pointerLeft - leftEdge;
+                const availableSpace = placeRight ? rightSpace : leftSpace;
+                const widthLimit = columnSpace >= minimumWidth ? columnSpace : availableSpace;
+                tooltip.style.setProperty("--directory-tooltip-width", `${Math.min(preferredWidth, widthLimit)}px`);
+
+                const { width, height } = tooltip.getBoundingClientRect();
+                const x = placeRight ? pointerRight : pointerLeft - width;
+                const y = Math.max(8, Math.min(pointer.clientY - height / 2, window.innerHeight - height - 8));
+                tooltip.style.setProperty("--directory-tooltip-x", `${x}px`);
+                tooltip.style.setProperty("--directory-tooltip-y", `${y}px`);
+            }
+
+            for (const entry of entries) {
+                const infoButton = entry.querySelector("[data-directory-info]");
+                let pointer;
+                infoButton.hidden = false;
+                infoButton.addEventListener("click", () => {
+                    const opens = infoButton !== openInfoButton;
+                    closeObjectInfo();
+                    if (opens) {
+                        openInfoButton = infoButton;
+                        infoButton.setAttribute("aria-expanded", "true");
+                        positionObjectTooltip(entry);
+                    }
+                });
+                entry.addEventListener("pointerenter", event => {
+                    if (event.pointerType !== "mouse") {
+                        return;
+                    }
+                    closeHoverTooltip();
+                    hoveredEntry = entry;
+                    pointer = event;
+                    entry.removeAttribute("data-directory-tooltip-dismissed");
+                    hoverTimer = window.setTimeout(() => showHoverTooltip(entry, pointer), 700);
+                });
+                entry.addEventListener("pointermove", event => {
+                    if (event.pointerType !== "mouse" || hoveredEntry !== entry) {
+                        return;
+                    }
+                    pointer = event;
+                    if (entry.hasAttribute("data-directory-hover")) {
+                        const { left, right, top, bottom } = entry.querySelector(".objects-directory-tooltip").getBoundingClientRect();
+                        if (event.clientX >= left && event.clientX <= right && event.clientY >= top && event.clientY <= bottom) {
+                            closeHoverTooltip();
+                        }
+                    }
+                });
+                entry.addEventListener("pointerleave", event => {
+                    if (event.pointerType === "mouse" && hoveredEntry === entry) {
+                        closeHoverTooltip();
+                    }
+                });
+                entry.addEventListener("focusin", () => {
+                    closeHoverTooltip();
+                    entry.removeAttribute("data-directory-tooltip-dismissed");
+                    positionObjectTooltip(entry);
+                });
+            }
+
+            for (const filter of filters) {
+                filter.addEventListener("click", () => {
+                    group = filter.dataset.directoryFilter;
+                    saveFilters();
+                    updateDirectory();
+                });
+            }
+
+            search.addEventListener("input", () => {
+                saveFilters();
+                updateDirectory();
+            });
+            clearSearch.addEventListener("click", () => {
+                search.value = "";
+                search.focus();
+                search.dispatchEvent(new Event("input", { bubbles: true }));
+            });
+            search.form.addEventListener("submit", event => {
+                event.preventDefault();
+            });
+            document.addEventListener("click", event => {
+                if (openInfoButton && !openInfoButton.parentElement.contains(event.target)) {
+                    closeObjectInfo();
+                }
+            });
+            document.addEventListener("keydown", event => {
+                if (event.key === "Escape" && !event.defaultPrevented) {
+                    closeObjectInfo();
+                    closeHoverTooltip();
+                    for (const entry of entries) {
+                        if (entry.matches(":focus-within")) {
+                            entry.setAttribute("data-directory-tooltip-dismissed", "");
+                        }
+                    }
+                }
+                if (event.key === "/" && !event.defaultPrevented && !event.altKey && !event.ctrlKey && !event.metaKey
+                    && !event.target.matches("input, textarea, select, [contenteditable]")) {
+                    event.preventDefault();
+                    search.focus();
+                }
+            });
+            window.addEventListener("scroll", closeHoverTooltip, { passive: true });
+            window.addEventListener("resize", closeHoverTooltip);
+            window.addEventListener("popstate", restoreFilters);
+            restoreFilters();
+            directory.querySelector("[data-directory-controls]").hidden = false;
+        })();
+    </script>
 </body>
 </html>
