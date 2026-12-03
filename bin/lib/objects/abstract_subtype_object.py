@@ -10,6 +10,8 @@ import os
 import re
 import sys
 from abc import ABC, abstractmethod
+from datetime import date, timedelta
+from itertools import islice
 
 # from flask import url_for
 
@@ -21,7 +23,7 @@ from lib.objects.abstract_object import AbstractObject, IS_MEILISEARCH_ENABLED
 from lib.ail_core import get_object_all_subtypes, zscan_iter, get_object_all_subtypes
 from lib.ConfigLoader import ConfigLoader
 from lib.item_basic import is_crawled, get_item_domain
-from lib.data_retention_engine import update_obj_date, set_obj_date_first, set_obj_date_last, delete_obj_date
+from lib.data_retention_engine import delete_obj_date, get_obj_date_first, get_obj_date_last, set_obj_date_first, set_obj_date_last, update_obj_date
 from lib.telegram import USERNAME_CHARS
 
 from packages import Date
@@ -380,6 +382,89 @@ def get_all_id(obj_type, subtype):
 
 def get_all_id_iterator(obj_type, subtype):
     return zscan_iter(r_object, f'{obj_type}_all:{subtype}')
+
+def _daily_candidates(start, end, subtypes):
+    for offset in range((end - start).days + 1):
+        day = (start + timedelta(days=offset)).isoformat().replace('-', '')
+        for subtype in subtypes:
+            yield day, subtype
+
+
+def _historical_daily_candidates(obj_type, start, end, subtypes):
+    """Use the recorded observation bounds to limit broad date lookups."""
+    today = date.today()
+    for subtype in subtypes:
+        first_seen = get_obj_date_first(obj_type, subtype=subtype)
+        if not first_seen:
+            continue
+        first = Date.convert_date_str_to_datetime(first_seen.zfill(8))
+        last = max(today, first)
+        # Older deployments may only have kept the last seen date in Redis.
+        last_seen = get_obj_date_last(obj_type, subtype=subtype)
+        if last_seen:
+            last = max(last, Date.convert_date_str_to_datetime(last_seen.zfill(8)))
+        yield from _daily_candidates(max(start, first), min(end, last), [subtype])
+
+
+def _observed_day_counts(obj_type, start, end, subtypes):
+    """Read the counts for days with subtype observations."""
+    if (end - start).days < 60:
+        candidates = _daily_candidates(start, end, subtypes)
+    else:
+        candidates = _historical_daily_candidates(obj_type, start, end, subtypes)
+    while batch := list(islice(candidates, 256)):
+        with r_object.pipeline(transaction=False) as pipe:
+            for day, subtype in batch:
+                pipe.hlen(f'{obj_type}:{subtype}:{day}')
+            counts = pipe.execute()
+        for (day, subtype), count in zip(batch, counts):
+            if count:
+                yield day, subtype, count
+
+
+def get_subtype_activity(obj_type, start, end, subtypes):
+    """Keep long custom selections readable by summing counts across date intervals."""
+    days = (end - start).days + 1
+    interval = (days + 59) // 60
+    buckets = [
+        {'from': (start + timedelta(days=offset)).isoformat(),
+         'to': (start + timedelta(days=min(offset + interval, days) - 1)).isoformat(),
+         'counts': dict.fromkeys(subtypes, 0)}
+        for offset in range(0, days, interval)
+    ]
+    for day, subtype, count in _observed_day_counts(obj_type, start, end, subtypes):
+        index = (Date.convert_date_str_to_datetime(day) - start).days // interval
+        buckets[index]['counts'][subtype] += count
+    return {'interval': interval, 'buckets': buckets}
+
+
+def get_subtype_browse_rows(obj_type, start, end, subtypes):
+    """Return distinct subtype objects and their table fields for the selected dates."""
+    observations = _observed_day_counts(obj_type, start, end, subtypes)
+    matches = set()
+    while batch := list(islice(observations, 32)):
+        with r_object.pipeline(transaction=False) as pipe:
+            for day, subtype, _ in batch:
+                pipe.hkeys(f'{obj_type}:{subtype}:{day}')
+            daily_ids = pipe.execute()
+        for (_, subtype, _), object_ids in zip(batch, daily_ids):
+            matches.update((subtype, object_id) for object_id in object_ids)
+
+    object_ids = sorted(matches)
+    rows = []
+    for offset in range(0, len(object_ids), 256):
+        batch = object_ids[offset:offset + 256]
+        with r_object.pipeline(transaction=False) as pipe:
+            for subtype, object_id in batch:
+                pipe.hmget(f'meta:{obj_type}:{subtype}:{object_id}', ['first_seen', 'last_seen'])
+                pipe.zscore(f'{obj_type}_all:{subtype}', object_id)
+            metadata = iter(pipe.execute())
+        for subtype, object_id in batch:
+            first_seen, last_seen = next(metadata)
+            rows.append({'subtype': subtype, 'id': object_id, 'first_seen': first_seen, 'last_seen': last_seen,
+                         'sightings': int(next(metadata) or 0)})
+    return rows
+
 
 def get_subtypes_objs_by_date(obj_type, subtype, date):
     return r_object.hkeys(f'{obj_type}:{subtype}:{date}')

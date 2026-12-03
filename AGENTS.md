@@ -68,12 +68,16 @@ AIL is organized around an ingestion-to-analysis pipeline:
   2. Register the module and its queue subscriptions in `configs/modules.cfg`.
   3. Use `bin/modules/TemplateModule.py` and `bin/modules/abstract_module.py` as references.
 - When adding a new object type, follow the patterns in `bin/lib/objects/` and update related UI templates, search/correlation code, and tests as needed.
-- When adding web UI features, keep routes in `var/www/blueprints/`, templates in `var/www/templates/`, and static assets in `var/www/static/`.
+- When adding web UI features, keep routes in `var/www/blueprints/`, templates in `var/www/templates/`, and shared static assets in `var/www/static/`.
+- Keep CSS and JavaScript used by only one template inside that template. Create standalone CSS or JavaScript files only for assets shared by multiple templates.
 - When changing configuration behavior, update the relevant sample files in `configs/` and document any migration or update step in `update/` if existing deployments need it.
 - Do not commit secrets, API keys, private crawler credentials, generated logs, or local runtime database/cache content.
 - Keep imports straightforward; do not wrap imports in broad `try`/`catch` or `try`/`except` blocks.
 - Do not split function definitions, function calls, or argument descriptions across multiple lines when they remain readable on one line; avoid adding line breaks solely to enforce a line-length convention.
 - Properly and consistently indent all added or modified JavaScript; do not compress statements, callbacks, or control-flow blocks onto a single line.
 - Avoid creating helper functions solely to construct Redis keys. Write Redis key formats directly at their call sites so the accessed data structure remains visible and readable.
+- Before adding any new Kvrocks key or key pattern, obtain explicit user approval unless the user directly instructed you to add it.
+- Never set an expiration or TTL on any Kvrocks key, including through `EXPIRE`, `PEXPIRE`, or write options. Expired keys can remain stored until accessed. Use `Redis_Cache` for temporary keys that need a TTL.
+- Database keyspace scans are forbidden. Do not use `SCAN`, `scan_iter`, or `KEYS`, even with a prefix filter. Use direct key lookups or a maintained index.
 - Do not create a pull request
 - Store repository handoff documents under `doc/handoff/`, not in the OS temporary directory.
