@@ -51,7 +51,7 @@
                     {% for obj_id in dict_objects %}
                         <tr>
                             <td>
-                                <a target="_blank" href="{{ url_for('correlation.show_correlation') }}?type=file-name&id={{ obj_id }}">
+                                <a target="_blank" href="{{ url_for('correlation.show_correlation', type='file-name', id=obj_id) }}">
                                     <span>{{ dict_objects[obj_id]['id'][:search_result[obj_id]['hl-start']] }}</span><span class="hg-text">{{dict_objects[obj_id]['id'][search_result[obj_id]['hl-start']:search_result[obj_id]['hl-end']]}}</span>{{ dict_objects[obj_id]['id'][search_result[obj_id]['hl-end']:] }}
                                 </a>
                             </td>
@@ -75,7 +75,7 @@
 
                 {% if dict_page %}
                     {% with page=dict_page['page'], nb_page_max=dict_page['nb_pages'],  nb_first_elem=dict_page['nb_first_elem'], nb_last_elem=dict_page['nb_last_elem'], nb_all_elem=dict_page['nb_all_elem'] %}
-                        {% set target_url=url_for('objects_file_name.objects_files_names_search') + "?search=" + to_search + "&case_sensitive=" + case_sensitive|string %}
+                        {% set target_url=url_for('objects_file_name.objects_files_names_search', search=to_search, case_sensitive=case_sensitive|int, exact=exact|int) %}
                         {% include 'pagination.html' %}
                     {% endwith %}
                 {% endif %}

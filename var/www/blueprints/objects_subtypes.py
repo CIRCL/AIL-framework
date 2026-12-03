@@ -57,7 +57,7 @@ SUBTYPE_BROWSE_LABELS = {
 }
 SUBTYPE_COLORS = tuple(subtype['color'] for subtype in CRYPTOCURRENCY_TYPES.values())
 DEFAULT_SORT = 'last_seen:desc'
-SORT_ORDERS = {f'{field}:{direction}' for field in ('last_seen', 'first_seen', 'sightings') for direction in ('asc', 'desc')}
+SORT_ORDERS = {f'{field}:{direction}' for field in ('name', 'last_seen', 'first_seen', 'sightings') for direction in ('asc', 'desc')}
 
 
 def _browse_subtypes(obj_type):

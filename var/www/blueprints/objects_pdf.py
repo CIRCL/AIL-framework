@@ -26,6 +26,8 @@ from lib import Tag
 from lib import ail_users
 from packages import Date
 
+from blueprints.objects_browse import browse_objects
+
 # ============ BLUEPRINT ============
 objects_pdf = Blueprint('objects_pdf', __name__, template_folder=os.path.join(os.environ['AIL_FLASK'], 'templates/objects/pdf'))
 
@@ -131,20 +133,7 @@ def pdf_extract_markdown():
 @login_required
 @login_read_only
 def objects_pdfs():
-    date_from = request.args.get('date_from')
-    date_to = request.args.get('date_to')
-    show_objects = request.args.get('show_objects')
-    date = Date.sanitise_date_range(date_from, date_to)
-    date_from = date['date_from']
-    date_to = date['date_to']
-
-    if show_objects:
-        dict_objects = PDFs.PDFs().api_get_meta_by_daterange(date_from, date_to)
-    else:
-        dict_objects = {}
-
-    return render_template("PDFDaterange.html", date_from=date_from, date_to=date_to,
-                           dict_objects=dict_objects, show_objects=show_objects)
+    return browse_objects('pdf')
 
 
 @objects_pdf.route("/objects/pdfs/post", methods=['POST'])

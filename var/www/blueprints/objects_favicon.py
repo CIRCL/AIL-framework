@@ -21,6 +21,8 @@ sys.path.append(os.environ['AIL_BIN'])
 from lib.objects import Favicons
 from packages import Date
 
+from blueprints.objects_browse import browse_objects
+
 # ============ BLUEPRINT ============
 objects_favicon = Blueprint('objects_favicon', __name__, template_folder=os.path.join(os.environ['AIL_FLASK'], 'templates/objects/favicon'))
 
@@ -53,22 +55,7 @@ def favicon(filename):
 @login_required
 @login_read_only
 def objects_favicons():
-    date_from = request.args.get('date_from')
-    date_to = request.args.get('date_to')
-    show_objects = request.args.get('show_objects')
-    date = Date.sanitise_date_range(date_from, date_to)
-    date_from = date['date_from']
-    date_to = date['date_to']
-
-    if show_objects:
-        dict_objects = Favicons.Favicons().api_get_meta_by_daterange(date_from, date_to)
-    else:
-        dict_objects = {}
-
-    print(dict_objects)
-
-    return render_template("FaviconDaterange.html", date_from=date_from, date_to=date_to,
-                           dict_objects=dict_objects, show_objects=show_objects)
+    return browse_objects('favicon')
 
 
 @objects_favicon.route("/objects/favicons/post", methods=['POST'])

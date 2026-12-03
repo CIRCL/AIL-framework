@@ -96,8 +96,9 @@
 
     if (!valid)  { alert('Please complete the required field(s).'); return; }
 
-    console.log(`SEARCH: mode=${mode}, user='${user}', domain='${domain}'`);
-    window.location.href = "{{ url_for('objects_mail.objects_mail_search') }}?mode=" + mode + "&username=" + user + "&domain=" + domain
+    const url = new URL({{ url_for('objects_mail.objects_mail_search') | tojson }}, window.location.origin);
+    url.search = new URLSearchParams({mode, username: user, domain});
+    window.location.href = url;
   });
 })(jQuery);
 </script>

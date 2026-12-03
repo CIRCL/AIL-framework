@@ -6,6 +6,7 @@
 '''
 
 import os
+import re
 import sys
 
 from flask import render_template, jsonify, request, Blueprint, redirect, url_for, Response, abort
@@ -23,6 +24,8 @@ from lib.objects import FilesNames
 from packages import Date
 from lib import search_engine
 
+from blueprints.objects_browse import browse_objects
+
 # ============ BLUEPRINT ============
 objects_file_name = Blueprint('objects_file_name', __name__, template_folder=os.path.join(os.environ['AIL_FLASK'], 'templates/objects/file-name'))
 
@@ -35,20 +38,7 @@ bootstrap_label = ['primary', 'success', 'danger', 'warning', 'info']
 @login_required
 @login_read_only
 def objects_files_names():
-    date_from = request.args.get('date_from')
-    date_to = request.args.get('date_to')
-    show_objects = request.args.get('show_objects')
-    date = Date.sanitise_date_range(date_from, date_to)
-    date_from = date['date_from']
-    date_to = date['date_to']
-
-    if show_objects:
-        dict_objects = FilesNames.FilesNames().api_get_meta_by_daterange(date_from, date_to)
-    else:
-        dict_objects = {}
-
-    return render_template("FileNameDaterange.html", date_from=date_from, date_to=date_to,
-                           dict_objects=dict_objects, show_objects=show_objects)
+    return browse_objects('file-name')
 
 @objects_file_name.route("/objects/file-name/post", methods=['POST'])
 @login_required
@@ -76,6 +66,7 @@ def objects_file_name_range_json():
 def objects_files_names_search():
     if request.method == 'POST':
         to_search = request.form.get('to_search')
+        exact = int('exact' in request.form)
         case_sensitive = bool(request.form.get('case_sensitive'))
         if case_sensitive:
             case_sensitive = 1
@@ -86,10 +77,11 @@ def objects_files_names_search():
             page = int(page)
         except (TypeError, ValueError):
             page = 1
-        return redirect(url_for('objects_file_name.objects_files_names_search', search=to_search, page=page, case_sensitive=case_sensitive))
+        return redirect(url_for('objects_file_name.objects_files_names_search', search=to_search, page=page, case_sensitive=case_sensitive, exact=exact))
     else:
         user_id = current_user.get_user_id()
         to_search = request.args.get('search')
+        exact = request.args.get('exact') == '1'
         page = request.args.get('page', 1)
         case_sensitive = request.args.get('case_sensitive', False)
         if case_sensitive and case_sensitive != '0':
@@ -103,7 +95,8 @@ def objects_files_names_search():
 
         filenames = FilesNames.FilesNames()
         search_engine.log(user_id, 'file-name', to_search)
-        search_result = filenames.search_by_id(to_search, page, case_sensitive=case_sensitive)
+        pattern = rf'\A{re.escape(to_search)}\Z' if exact and to_search else to_search
+        search_result = filenames.search_by_id(pattern, r_pos=True, case_sensitive=case_sensitive)
 
         if search_result:
             ids = sorted(search_result.keys())
@@ -114,7 +107,7 @@ def objects_files_names_search():
             dict_page = {}
 
         return render_template("file-name/search_file_name_result.html", dict_objects=dict_objects, search_result=search_result,
-                               dict_page=dict_page, case_sensitive=case_sensitive,
+                               dict_page=dict_page, case_sensitive=case_sensitive, exact=exact,
                                to_search=to_search)
 
 # ============= ROUTES ==============

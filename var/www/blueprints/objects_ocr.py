@@ -27,6 +27,8 @@ from lib.objects import Ocrs
 
 from packages import Date
 
+from blueprints.objects_browse import browse_objects
+
 # ============ BLUEPRINT ============
 objects_ocr = Blueprint('objects_ocr', __name__, template_folder=os.path.join(os.environ['AIL_FLASK'], 'templates/objects/ocr'))
 
@@ -55,20 +57,7 @@ def ocr_image(filename):
 @login_required
 @login_read_only
 def objects_ocrs():
-    date_from = request.args.get('date_from')
-    date_to = request.args.get('date_to')
-    show_objects = request.args.get('show_objects')
-    date = Date.sanitise_date_range(date_from, date_to)
-    date_from = date['date_from']
-    date_to = date['date_to']
-
-    if show_objects:
-        dict_objects = Ocrs.Ocrs().api_get_meta_by_daterange(date_from, date_to)
-    else:
-        dict_objects = {}
-
-    return render_template("OcrDaterange.html", date_from=date_from, date_to=date_to,
-                           dict_objects=dict_objects, show_objects=show_objects)
+    return browse_objects('ocr')
 
 
 @objects_ocr.route("/objects/ocrs/post", methods=['POST'])

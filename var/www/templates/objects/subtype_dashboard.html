@@ -1,6 +1,16 @@
 <!doctype html>
+{% set grouped = grouped | default(true) %}
+{% set item_title = labels.item | capitalize if grouped else labels.item[0] | upper ~ labels.item[1:] %}
+{% set count_label = labels.count | default('Total sightings') %}
+{% if obj_type == 'cookie-name' %}
+  {% set lookup_title = 'Exact name lookup' %}
+{% elif grouped or obj_type == 'cve' %}
+  {% set lookup_title = 'Exact ' ~ labels.item ~ ' lookup' %}
+{% elif urls.search %}
+  {% set lookup_title = 'Search all dates' %}
+{% endif %}
 {% macro result_pager(position) -%}
-<nav class="result-pager" aria-label="{{ labels.item | capitalize }} results pages ({{ position }})" data-result-pager="{{ position }}" hidden>
+<nav class="result-pager" aria-label="{{ item_title }} results pages ({{ position }})" data-result-pager="{{ position }}" hidden>
   <span class="pager-range" data-page-range{% if position == 'top' %} aria-live="polite"{% endif %}></span>
   <div class="pager-buttons">
     <button type="button" data-page-action="first" aria-label="First page" aria-controls="results-table">
@@ -59,6 +69,9 @@
     }
     .crypto-dashboard a:hover {
       text-decoration: underline;
+    }
+    .crypto-dashboard a.button.exact {
+      text-decoration: none;
     }
     .crypto-dashboard i {
       line-height: 1;
@@ -373,6 +386,9 @@
     }
     .crypto-dashboard th.count .column-sort {
       justify-content: flex-end;
+    }
+    .crypto-dashboard th:first-child .column-sort {
+      padding-left: 19px;
     }
     .crypto-dashboard .column-sort:hover {
       background: #eaf2ff;
@@ -1256,6 +1272,81 @@
       cursor: default;
       opacity: .65;
     }
+    .crypto-dashboard.ungrouped .activity-grid {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .crypto-dashboard.ungrouped .chart-segment {
+      width: min(60%, 76px);
+      border-radius: 4px 4px 0 0;
+    }
+    .crypto-dashboard.ungrouped th.address-column {
+      width: auto;
+    }
+    .crypto-dashboard.ungrouped th.date-column {
+      width: 14%;
+    }
+    .crypto-dashboard.ungrouped th.count {
+      width: 16%;
+    }
+    .crypto-dashboard.ungrouped th.actions-heading {
+      width: 120px;
+    }
+    .crypto-dashboard.ungrouped .result-thumbnail {
+      width: 22px;
+      height: 22px;
+      flex: none;
+      object-fit: contain;
+      margin-right: 8px;
+    }
+    .crypto-dashboard #record-title {
+      overflow-wrap: anywhere;
+      padding-right: 34px;
+    }
+    .crypto-dashboard #record-fields {
+      display: grid;
+      grid-template-columns: auto 1fr;
+      gap: 7px 14px;
+      margin-block: 16px;
+    }
+    .crypto-dashboard #record-fields dd {
+      margin: 0;
+    }
+    .crypto-dashboard .record-activity {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      margin-bottom: 16px;
+    }
+    .crypto-dashboard .record-activity h3 {
+      font-size: .875rem;
+      margin: 0;
+    }
+    .crypto-dashboard #record-period {
+      color: var(--muted);
+      font-size: .8125rem;
+    }
+    .crypto-dashboard #record-bars {
+      display: inline-flex;
+      align-items: end;
+      gap: 3px;
+      width: 68px;
+      height: 24px;
+      border-bottom: 1px solid var(--outline);
+    }
+    .crypto-dashboard #record-bars span {
+      width: 100%;
+      background: #527bc4;
+      border-radius: 2px 2px 0 0;
+    }
+    .crypto-dashboard #record-activity-status {
+      margin-bottom: 12px;
+    }
+    @media (max-width: 820px) {
+      .crypto-dashboard.ungrouped .addr { grid-row: 1; }
+      .crypto-dashboard.ungrouped .first, .crypto-dashboard.ungrouped td.count { grid-row: 2; }
+      .crypto-dashboard.ungrouped .last, .crypto-dashboard.ungrouped .actions { grid-row: 3; }
+      .crypto-dashboard.ungrouped td.count::after { content: " " attr(data-unit); }
+    }
   </style>
   <script src="{{ url_for('static', filename='js/jquery.js') }}"></script>
   <script src="{{ url_for('static', filename='js/popper.min.js') }}"></script>
@@ -1263,8 +1354,8 @@
 </head>
 <body class="crypto-dashboard-page">
 {% include 'nav_bar.html' %}
-<noscript><p class="alert alert-info m-3">Enable JavaScript to browse {{ labels.plural }} and look them up.</p></noscript>
-<main class="crypto-dashboard">
+<noscript><p class="alert alert-info m-3">Enable JavaScript to browse {{ labels.plural }}.</p></noscript>
+<main class="crypto-dashboard{% if not grouped %} ungrouped{% endif %}">
   <nav class="crypto-breadcrumb" aria-label="Breadcrumb">
     <a href="{{ url_for('dashboard.objects_dashboard') }}"><i class="fas fa-cube" aria-hidden="true"></i> Objects</a>
     <i class="fas fa-chevron-right divider" aria-hidden="true"></i>
@@ -1279,13 +1370,17 @@
         <p>{{ labels.description }}</p>
       </div>
     </div>
-    <button class="button button-white exact" id="lookup-open" type="button"><i class="fas fa-crosshairs" aria-hidden="true"></i> Exact {{ labels.item }} lookup</button>
+    {% if urls.advanced_search %}
+      <a class="button button-white exact" href="{{ urls.advanced_search }}"><i class="fas fa-search" aria-hidden="true"></i> Search</a>
+    {% elif lookup_title is defined %}
+      <button class="button button-white exact" id="lookup-open" type="button"><i class="fas fa-{{ 'crosshairs' if grouped else 'search' }}" aria-hidden="true"></i> {{ lookup_title }}</button>
+    {% endif %}
   </div>
 
   <section class="list panel" id="addresses" aria-label="Observed {{ labels.plural }}">
     <section class="activity" aria-labelledby="activity-title">
       <div class="activity-heading">
-        <h2 id="activity-title">{{ labels.item | capitalize }} activity</h2>
+        <h2 id="activity-title">{{ item_title }} activity</h2>
         <button class="button button-white date-trigger" id="date-trigger" type="button" aria-expanded="false" aria-haspopup="dialog" aria-controls="date-picker">
           <i class="far fa-calendar" aria-hidden="true"></i>
           <span id="activity-period"></span>
@@ -1327,7 +1422,7 @@
           <div id="plot-body">
             <div class="plot-body">
               <div id="axis-y" class="axis-y" aria-hidden="true"></div>
-              <div id="chart" class="chart" aria-label="{{ labels.item | capitalize }} activity. Use the arrow keys to move between segments."></div>
+              <div id="chart" class="chart" aria-label="{{ item_title }} activity. Use the arrow keys to move between {% if grouped %}segments{% else %}bars{% endif %}."></div>
             </div>
             <div class="axis-x" id="axis-x" aria-hidden="true"></div>
             <span class="chart-readout" id="chart-readout" aria-hidden="true" hidden>
@@ -1335,17 +1430,23 @@
             </span>
           </div>
         </div>
+        {% if grouped %}
         <div class="chart-legend">
           <h3>{{ labels.plural | capitalize }} by {{ labels.group }} <span id="legend-scope">Sum of daily counts</span></h3>
           <div class="subtype-filters" id="subtype-filters" role="group" aria-label="Show {{ labels.plural }} by {{ labels.group }}"></div>
           <p class="count-note" id="count-note">Each {{ labels.item }} counts once per day.</p>
         </div>
+        {% endif %}
       </div>
     </section>
     <div class="browse">
       <div>
-        <h2>{{ labels.item | capitalize }} results</h2>
-        <p>Choose a {{ labels.group }} or select a bar segment to see matching {{ labels.plural }}.</p>
+        <h2>{{ item_title }} results</h2>
+        {% if grouped %}
+          <p>Choose a {{ labels.group }} or select a bar segment to see matching {{ labels.plural }}.</p>
+        {% else %}
+          <p>Select a bar to see {{ labels.plural }} observed in that period.</p>
+        {% endif %}
       </div>
       <button class="button button-primary" type="button" id="show-addresses" aria-expanded="false" aria-controls="address-results"><i class="fas fa-list-ul" aria-hidden="true"></i> Show {{ labels.plural }}</button>
     </div>
@@ -1360,12 +1461,14 @@
           <label class="result-sort">
             <span>Sort by</span>
             <select id="result-sort" aria-label="Sort {{ labels.plural }}">
+              <option value="name:asc">Name, A–Z</option>
+              <option value="name:desc">Name, Z–A</option>
               <option value="first_seen:desc">First seen, newest</option>
               <option value="first_seen:asc">First seen, oldest</option>
               <option value="last_seen:desc">Last seen, newest</option>
               <option value="last_seen:asc">Last seen, oldest</option>
-              <option value="sightings:desc">Total sightings, highest</option>
-              <option value="sightings:asc">Total sightings, lowest</option>
+              <option value="sightings:desc">{{ count_label }}, highest</option>
+              <option value="sightings:asc">{{ count_label }}, lowest</option>
             </select>
           </label>
           {{ result_pager('top') }}
@@ -1379,16 +1482,18 @@
         <table aria-label="{{ labels.title }} results">
           <thead>
             <tr>
-              <th scope="col" class="currency-column">{{ labels.group | capitalize }}</th>
-              <th scope="col" class="address-column">{{ labels.item | capitalize }}</th>
+              {% if grouped %}<th scope="col" class="currency-column">{{ labels.group | capitalize }}</th>{% endif %}
+              <th scope="col" class="address-column" data-sort-field="name" aria-label="{{ item_title }}">
+                <button class="column-sort" type="button">{{ item_title }} <i class="fas" aria-hidden="true" hidden></i></button>
+              </th>
               <th scope="col" class="date-column" data-sort-field="first_seen" aria-label="First seen">
                 <button class="column-sort" type="button">First seen <i class="fas" aria-hidden="true" hidden></i></button>
               </th>
               <th scope="col" class="date-column" data-sort-field="last_seen" aria-label="Last seen">
                 <button class="column-sort" type="button">Last seen <i class="fas" aria-hidden="true" hidden></i></button>
               </th>
-              <th scope="col" class="count" data-sort-field="sightings" aria-label="Total sightings">
-                <button class="column-sort" type="button">Total sightings <i class="fas" aria-hidden="true" hidden></i></button>
+              <th scope="col" class="count" data-sort-field="sightings" aria-label="{{ count_label }}">
+                <button class="column-sort" type="button">{{ count_label }} <i class="fas" aria-hidden="true" hidden></i></button>
               </th>
               <th scope="col" class="actions-heading"><span class="visually-hidden">Actions</span></th>
             </tr>
@@ -1400,33 +1505,71 @@
     </div>
   </section>
 
+  {% if lookup_title is defined %}
   <dialog id="lookup" aria-labelledby="lookup-title">
     <form method="dialog" class="dialog-close">
-      <button type="submit" class="button icon-button" aria-label="Close exact lookup"><i class="fas fa-times" aria-hidden="true"></i></button>
+      <button type="submit" class="button icon-button" aria-label="Close lookup"><i class="fas fa-times" aria-hidden="true"></i></button>
     </form>
-    <h2 id="lookup-title">Exact {{ labels.item }} lookup</h2>
-    <p>Look up a full {{ labels.item }} across all recorded dates.</p>
-    <form class="lookup-form" id="lookup-form">
-      <label class="filter">
-        <span id="lookup-currency-label">{{ labels.group | capitalize }}</span>
-        <span class="field">
-          <select id="lookup-currency" name="subtype" aria-labelledby="lookup-currency-label" required>
-            <option value="">Choose a {{ labels.group }}</option>
-            {% for subtype, detail in subtypes.items() %}
-              <option value="{{ subtype }}">{{ detail.name }}</option>
-            {% endfor %}
-          </select>
-          <i class="fas fa-chevron-down field-chevron" aria-hidden="true"></i>
-        </span>
-      </label>
-      <label class="filter">
-        <span>Full {{ labels.item }}</span>
-        <span class="field"><input id="lookup-address" name="id" required autocomplete="off"></span>
-      </label>
-      <button class="button button-primary" type="submit">Find {{ labels.item }}</button>
-      <p id="lookup-result" aria-live="polite"></p>
-    </form>
+    <h2 id="lookup-title">{{ lookup_title }}</h2>
+    {% if urls.search %}
+      <form class="lookup-form" method="post" action="{{ urls.search }}">
+        <label class="filter">
+        <span>{{ item_title }}</span>
+        <span class="field"><input name="{{ 'object_id' if obj_type == 'cve' else 'to_search' }}" required autocomplete="off"></span>
+        </label>
+        {% if obj_type == 'file-name' %}
+          <label><input type="checkbox" name="exact"> Exact match</label>
+          <label><input type="checkbox" name="case_sensitive"> Case sensitive</label>
+        {% endif %}
+        <button class="button button-primary" type="submit">{{ 'Find' if obj_type == 'cve' else 'Search' }}</button>
+      </form>
+    {% else %}
+      {% if grouped %}
+        <p>Look up a full {{ labels.item }} across all recorded dates.</p>
+      {% else %}
+        <p>Enter the full name exactly as it was observed. This lookup is case-sensitive.</p>
+      {% endif %}
+      <form class="lookup-form" id="lookup-form">
+        {% if grouped %}
+          <label class="filter">
+            <span id="lookup-currency-label">{{ labels.group | capitalize }}</span>
+            <span class="field">
+              <select id="lookup-currency" name="subtype" aria-labelledby="lookup-currency-label" required>
+                <option value="">Choose a {{ labels.group }}</option>
+                {% for subtype, detail in subtypes.items() %}
+                  <option value="{{ subtype }}">{{ detail.name }}</option>
+                {% endfor %}
+              </select>
+              <i class="fas fa-chevron-down field-chevron" aria-hidden="true"></i>
+            </span>
+          </label>
+        {% endif %}
+        <label class="filter">
+          <span>Full {{ labels.item }}</span>
+          <span class="field"><input id="lookup-address" name="id" required autocomplete="off"></span>
+        </label>
+        <button class="button button-primary" type="submit">Find {{ labels.item }}</button>
+        <p id="lookup-result" aria-live="polite"></p>
+      </form>
+    {% endif %}
   </dialog>
+  {% endif %}
+
+  {% if not grouped %}
+  <dialog id="record-details" aria-labelledby="record-title">
+    <form method="dialog" class="dialog-close">
+      <button type="submit" class="button icon-button" aria-label="Close details"><i class="fas fa-times" aria-hidden="true"></i></button>
+    </form>
+    <h2 id="record-title"></h2>
+    <dl id="record-fields"></dl>
+    <p id="record-activity-status" role="status" hidden></p>
+    <div class="record-activity" id="record-activity" hidden>
+      <div><h3>Recent activity</h3><span id="record-period"></span></div>
+      <span id="record-bars" role="img"></span>
+    </div>
+    <a class="button button-white" id="record-link">Open {{ labels.item }}</a>
+  </dialog>
+  {% endif %}
 </main>
 <script type="application/json" id="subtype-dashboard-data">
 {{ {
@@ -1438,12 +1581,15 @@
   'activity': activity,
   'activity_url': urls.activity,
   'results_url': urls.results,
-  'lookup_url': urls.lookup
+  'lookup_url': urls.lookup | default(none),
+  'details_url': urls.details | default(none),
+  'grouped': grouped
 } | tojson }}
 </script>
 <script type="module">
 const config = JSON.parse(document.getElementById('subtype-dashboard-data').textContent);
 const labels = config.labels;
+const grouped = config.grouped;
 let subtypes = new Map(config.subtype_order.map((id) => [id, config.subtypes[id]]));
 const byId = (id) => document.getElementById(id);
 const today = config.state.today;
@@ -1452,6 +1598,7 @@ const fullDateFormat = new Intl.DateTimeFormat('en-GB', {day: 'numeric', month: 
 const calendarTitle = new Intl.DateTimeFormat('en-GB', {month: 'long', year: 'numeric', timeZone: 'UTC'});
 const numberFormat = new Intl.NumberFormat('en-GB');
 const axisNumber = new Intl.NumberFormat('en-GB', {notation: 'compact', maximumFractionDigits: 1});
+const nameCollator = new Intl.Collator('en-GB', {numeric: true, sensitivity: 'base'});
 
 const dateTrigger = byId('date-trigger');
 const datePicker = byId('date-picker');
@@ -1572,7 +1719,7 @@ async function fetchJSON(url, options) {
 }
 
 function updateChartSelection() {
-    for (const button of activityLegend.querySelectorAll('.subtype-button')) {
+    for (const button of activityLegend?.querySelectorAll('.subtype-button') || []) {
         button.setAttribute('aria-pressed', String(button.dataset.subtype === selectedSubtype));
     }
     for (const segment of activityChart.querySelectorAll('.chart-segment')) {
@@ -1586,7 +1733,7 @@ function updateChartSelection() {
 }
 
 function chartFilter(button) {
-    const subtype = button.dataset.subtype;
+    const subtype = grouped ? button.dataset.subtype : '';
     const start = button.dataset.start;
     const end = button.dataset.end;
     const sameRange = start ? start === selectedRange?.[0] && end === selectedRange?.[1] : !selectedRange;
@@ -1639,18 +1786,20 @@ function drawActivity({interval, buckets, subtypes: updatedSubtypes}) {
     activityChart.classList.remove('previewing-subtype');
     chartReadout.hidden = true;
     byId('activity-unit').textContent = interval === 1 ? `Distinct ${labels.plural} per day` : 'Sum of daily counts per interval';
-    byId('legend-scope').textContent = startDate === stopDate ? 'Distinct that day' : 'Sum of daily counts';
-    byId('count-note').hidden = startDate === stopDate;
-    const legend = document.createDocumentFragment();
-    for (const [id, detail] of subtypes) {
-        const button = legend.appendChild(subtypeButton(id, detail.color, 'subtype-button'));
-        const swatch = button.appendChild(document.createElement('span'));
-        swatch.className = 'swatch';
-        swatch.setAttribute('aria-hidden', 'true');
-        button.append(detail.name);
-        button.appendChild(document.createElement('b')).textContent = numberFormat.format(counts.get(id));
+    if (grouped) {
+        byId('legend-scope').textContent = startDate === stopDate ? 'Distinct that day' : 'Sum of daily counts';
+        byId('count-note').hidden = startDate === stopDate;
+        const legend = document.createDocumentFragment();
+        for (const [id, detail] of subtypes) {
+            const button = legend.appendChild(subtypeButton(id, detail.color, 'subtype-button'));
+            const swatch = button.appendChild(document.createElement('span'));
+            swatch.className = 'swatch';
+            swatch.setAttribute('aria-hidden', 'true');
+            button.append(detail.name);
+            button.appendChild(document.createElement('b')).textContent = numberFormat.format(counts.get(id));
+        }
+        activityLegend.replaceChildren(legend);
     }
-    activityLegend.replaceChildren(legend);
 
     const axisStep = Math.max(1, Math.ceil(largestStack / 3));
     const chartMax = axisStep * 3;
@@ -1682,7 +1831,7 @@ function drawActivity({interval, buckets, subtypes: updatedSubtypes}) {
             segment.dataset.start = bucket.from;
             segment.dataset.end = bucket.to;
             segment.style.height = `${count / chartMax * 100}%`;
-            segment.setAttribute('aria-label', `${detail.name} · ${dates} · ${quantity}${unit}`);
+            segment.setAttribute('aria-label', `${grouped ? detail.name + ' · ' : ''}${dates} · ${quantity}${unit}`);
         }
     }
     activityChart.replaceChildren(chart);
@@ -1732,24 +1881,32 @@ function updateResultsToggle() {
     byId('address-results').hidden = !resultsOpen;
 }
 
+function displaySeenDate(value) {
+    const isoDate = value?.replace(/^(\d{4})(\d{2})(\d{2})$/, '$1-$2-$3');
+    return isoDate && Number.isFinite(Date.parse(isoDate)) ? formatDate(isoDate, true) : '—';
+}
+
 function renderRows(entries) {
     const rows = document.createDocumentFragment();
-    for (const {data: entry, id} of entries) {
-        const {name, ticker, color} = subtypes.get(entry.subtype) || {name: entry.subtype, color: '#526881'};
+    for (const {data: entry, id, name: display} of entries) {
+        const name = subtypes.get(entry.subtype)?.name || entry.subtype;
         const row = rows.appendChild(document.createElement('tr'));
 
-        const subtypeCell = row.insertCell();
-        subtypeCell.className = 'row-currency';
-        const subtypeLabel = subtypeCell.appendChild(document.createElement('span'));
-        subtypeLabel.className = 'currency-label';
-        const subtypeName = subtypeLabel.appendChild(document.createElement('span'));
-        subtypeName.className = 'currency-name';
-        subtypeName.textContent = name;
-        if (ticker) {
-            const badge = subtypeLabel.appendChild(document.createElement('span'));
-            badge.className = 'ticker';
-            badge.style.setProperty('--subtype-color', color);
-            badge.textContent = ticker;
+        if (grouped) {
+            const {ticker, color} = subtypes.get(entry.subtype) || {};
+            const subtypeCell = row.insertCell();
+            subtypeCell.className = 'row-currency';
+            const subtypeLabel = subtypeCell.appendChild(document.createElement('span'));
+            subtypeLabel.className = 'currency-label';
+            const subtypeName = subtypeLabel.appendChild(document.createElement('span'));
+            subtypeName.className = 'currency-name';
+            subtypeName.textContent = name;
+            if (ticker) {
+                const badge = subtypeLabel.appendChild(document.createElement('span'));
+                badge.className = 'ticker';
+                badge.style.setProperty('--subtype-color', color);
+                badge.textContent = ticker;
+            }
         }
 
         const identifierCell = row.insertCell();
@@ -1757,16 +1914,25 @@ function renderRows(entries) {
         const identifier = identifierCell.appendChild(document.createElement('a'));
         identifier.className = 'address-link';
         identifier.href = entry.url;
-        identifier.title = id;
-        identifier.setAttribute('aria-label', id);
+        identifier.title = display;
+        identifier.setAttribute('aria-label', display);
+        if (entry.image) {
+            const image = identifier.appendChild(document.createElement('img'));
+            image.className = 'result-thumbnail';
+            image.src = entry.image;
+            image.alt = '';
+            image.loading = 'lazy';
+        }
         const code = identifier.appendChild(document.createElement('code'));
         code.className = 'address-text';
         const prefix = code.appendChild(document.createElement('span'));
         prefix.className = 'address-start';
-        prefix.textContent = id.slice(0, -8);
-        const suffix = code.appendChild(document.createElement('span'));
-        suffix.className = 'address-end';
-        suffix.textContent = id.slice(-8);
+        prefix.textContent = grouped ? id.slice(0, -8) : display;
+        if (grouped) {
+            const suffix = code.appendChild(document.createElement('span'));
+            suffix.className = 'address-end';
+            suffix.textContent = id.slice(-8);
+        }
 
         for (const [field, className, label] of [['first_seen', 'first', 'First seen'], ['last_seen', 'last', 'Last seen']]) {
             const cell = row.insertCell();
@@ -1785,13 +1951,25 @@ function renderRows(entries) {
         const sightings = row.insertCell();
         sightings.className = 'count';
         sightings.textContent = numberFormat.format(entry.sightings);
+        if (!grouped) {
+            sightings.dataset.unit = labels.count_unit;
+        }
         const actions = row.insertCell();
         actions.className = 'actions';
-        const view = actions.appendChild(document.createElement('a'));
-        view.className = 'button button-white view-address';
-        view.href = entry.url;
-        view.setAttribute('aria-label', `View ${name} ${labels.item} ${id}`);
-        view.innerHTML = `View ${labels.item} <i class="fas fa-chevron-right" aria-hidden="true"></i>`;
+        if (grouped) {
+            const view = actions.appendChild(document.createElement('a'));
+            view.className = 'button button-white view-address';
+            view.href = entry.url;
+            view.setAttribute('aria-label', `View ${name} ${labels.item} ${id}`);
+            view.innerHTML = `View ${labels.item} <i class="fas fa-chevron-right" aria-hidden="true"></i>`;
+        } else {
+            const view = actions.appendChild(document.createElement('button'));
+            view.type = 'button';
+            view.className = 'button button-white view-address';
+            view.textContent = 'View details';
+            view.setAttribute('aria-label', `View details for ${display}`);
+            view.addEventListener('click', () => showRecord(entry, id));
+        }
     }
     byId('rows').replaceChildren(rows);
 }
@@ -1841,7 +2019,10 @@ function updateMatchingEntries() {
     const [field, direction] = resultSort.value.split(':');
     const order = direction === 'asc' ? 1 : -1;
     matchingEntries = resultEntries.filter(({searchText}) => searchText.includes(query));
-    matchingEntries.sort((left, right) => order * (left[field] - right[field]));
+    matchingEntries.sort((left, right) => {
+        const difference = field === 'name' ? nameCollator.compare(left.name, right.name) : left[field] - right[field];
+        return order * difference;
+    });
     currentPage = 1;
 
     const matches = matchingEntries.length;
@@ -1917,12 +2098,14 @@ async function loadResults() {
         const entries = data[config.results_key];
         if (!entries.length) {
             resultHeading.textContent = `0 ${labels.plural}`;
-            status.textContent = `No ${labels.plural} found. Try another ${labels.group} or a wider date range.`;
+            status.textContent = `No ${labels.plural} found. Try ${grouped ? `another ${labels.group} or ` : ''}a wider date range.`;
             return;
         }
         resultEntries = entries.map((entry) => {
             const id = entry.id ?? entry.address;
-            return {data: entry, id, searchText: id.toLowerCase(), sightings: entry.sightings,
+            const name = entry.display ?? id;
+            const searchText = entry.display ? `${entry.display} ${id}` : id;
+            return {data: entry, id, name, searchText: searchText.toLowerCase(), sightings: entry.sightings,
                 last_seen: Number(entry.last_seen?.replaceAll('-', '')) || 0,
                 first_seen: Number(entry.first_seen?.replaceAll('-', '')) || 0};
         });
@@ -2249,30 +2432,30 @@ activityChart.addEventListener('focusout', () => {
 
 window.addEventListener('resize', showChartReadout);
 
-activityLegend.addEventListener('pointerover', (event) => {
+activityLegend?.addEventListener('pointerover', (event) => {
     if (event.pointerType !== 'touch') {
         pointerSubtype = event.target.closest('.subtype-button')?.dataset.subtype || '';
         previewSubtype();
     }
 });
 
-activityLegend.addEventListener('pointerleave', () => {
+activityLegend?.addEventListener('pointerleave', () => {
     pointerSubtype = '';
     previewSubtype();
 });
 
-activityLegend.addEventListener('focusin', (event) => {
+activityLegend?.addEventListener('focusin', (event) => {
     focusedSubtype = event.target.matches(':focus-visible') ? event.target.dataset.subtype : '';
     previewSubtype();
 });
 
-activityLegend.addEventListener('focusout', () => {
+activityLegend?.addEventListener('focusout', () => {
     focusedSubtype = '';
     previewSubtype();
 });
 
-for (const id of ['subtype-filters', 'chart']) {
-    byId(id).addEventListener('click', (event) => {
+for (const element of [activityLegend, activityChart]) {
+    element?.addEventListener('click', (event) => {
         const button = event.target.closest('button');
         if (button) {
             chartFilter(button);
@@ -2308,23 +2491,87 @@ byId('plot-toggle').addEventListener('click', (event) => {
 });
 
 
+const recordDialog = byId('record-details');
+let recordRequest = null;
+
+async function showRecord(entry, id) {
+    recordRequest?.abort();
+    const controller = new AbortController();
+    recordRequest = controller;
+
+    byId('record-title').textContent = entry.display ?? id;
+    byId('record-link').href = entry.url;
+    const fields = document.createDocumentFragment();
+    for (const [label, value] of [
+        ['First seen', displaySeenDate(entry.first_seen)],
+        ['Last seen', displaySeenDate(entry.last_seen)],
+        [labels.count, numberFormat.format(entry.sightings)]
+    ]) {
+        fields.appendChild(document.createElement('dt')).textContent = label;
+        fields.appendChild(document.createElement('dd')).textContent = value;
+    }
+    byId('record-fields').replaceChildren(fields);
+
+    const activity = byId('record-activity');
+    const status = byId('record-activity-status');
+    activity.hidden = true;
+    status.textContent = 'Loading recent activity…';
+    status.hidden = false;
+    recordDialog.showModal();
+
+    const url = new URL(config.details_url, window.location.origin);
+    url.searchParams.set('id', id);
+    try {
+        const {today: last, sightings} = await fetchJSON(url, {signal: controller.signal});
+        if (controller.signal.aborted) {
+            return;
+        }
+        const first = dateShift(last, 1 - sightings.length);
+        const bars = byId('record-bars');
+        const max = Math.max(1, ...sightings);
+        const marks = document.createDocumentFragment();
+        const daily = [];
+        for (const [index, count] of sightings.entries()) {
+            const day = formatDate(dateShift(first, index));
+            const label = `${day}, ${numberFormat.format(count)}`;
+            daily.push(label);
+            const mark = marks.appendChild(document.createElement('span'));
+            mark.title = label;
+            mark.style.height = count ? `${count / max * 100}%` : '1px';
+        }
+        bars.replaceChildren(marks);
+        bars.setAttribute('aria-label', daily.join('; '));
+        byId('record-period').textContent = dateLabel(first, last);
+        activity.hidden = false;
+        status.hidden = true;
+    } catch (error) {
+        if (!controller.signal.aborted) {
+            status.textContent = error.message;
+        }
+    }
+}
+
+recordDialog?.addEventListener('close', () => recordRequest?.abort());
+
 const lookupDialog = byId('lookup');
 const lookupForm = byId('lookup-form');
 const lookupResult = byId('lookup-result');
-const lookupSubmit = lookupForm.querySelector('button[type="submit"]');
+const lookupSubmit = lookupForm?.querySelector('button[type="submit"]');
 let lookupRequest = null;
 
-byId('lookup-open').addEventListener('click', () => {
-    lookupResult.textContent = '';
-    lookupSubmit.disabled = false;
+byId('lookup-open')?.addEventListener('click', () => {
+    if (lookupForm) {
+        lookupResult.textContent = '';
+        lookupSubmit.disabled = false;
+    }
     lookupDialog.showModal();
 });
 
-lookupDialog.addEventListener('close', () => {
+lookupDialog?.addEventListener('close', () => {
     lookupRequest?.abort();
 });
 
-lookupForm.addEventListener('submit', async (event) => {
+lookupForm?.addEventListener('submit', async (event) => {
     event.preventDefault();
     lookupRequest?.abort();
     const controller = new AbortController();

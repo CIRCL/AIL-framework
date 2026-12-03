@@ -39,7 +39,7 @@
 				    {% include 'gtracker/block_gtrackers_search.html' %}
                 {% endwith %}
 
-
+                {% if to_search %}
 				<table id="table_objects" class="table table-striped table-bordered">
                     <thead class="bg-dark text-white">
                     <tr>
@@ -72,6 +72,7 @@
                         {% set target_url=url_for('objects_gtracker.objects_gtracker_search') + "?search=" + to_search %}
                         {% include 'pagination.html' %}
                     {% endwith %}
+                {% endif %}
                 {% endif %}
 
             </div>

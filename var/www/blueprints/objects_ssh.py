@@ -24,6 +24,8 @@ from lib.objects import SSHKeys
 from packages import Date
 from lib import search_engine
 
+from blueprints.objects_browse import browse_objects
+
 # ============ BLUEPRINT ============
 objects_ssh = Blueprint('objects_ssh', __name__, template_folder=os.path.join(os.environ['AIL_FLASK'], 'templates/objects/ssh'))
 
@@ -39,20 +41,7 @@ def create_json_response(data, status_code):
 @login_required
 @login_read_only
 def objects_ssh_keys():
-    date_from = request.args.get('date_from')
-    date_to = request.args.get('date_to')
-    show_objects = request.args.get('show_objects')
-    date = Date.sanitise_date_range(date_from, date_to)
-    date_from = date['date_from']
-    date_to = date['date_to']
-
-    if show_objects:
-        dict_objects = SSHKeys.SSHKeys().api_get_meta_by_daterange(date_from, date_to)
-    else:
-        dict_objects = {}
-
-    return render_template("SSHKeyDaterange.html", date_from=date_from, date_to=date_to,
-                           dict_objects=dict_objects, show_objects=show_objects)
+    return browse_objects('ssh-key')
 
 @objects_ssh.route("/objects/ssh_key/post", methods=['POST'])
 @login_required

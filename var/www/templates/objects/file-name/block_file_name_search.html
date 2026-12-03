@@ -11,6 +11,7 @@
                 <input class="custom-control-input" type="checkbox" name="case_sensitive" id="case_sensitive" {% if case_sensitive %}value="True" checked{% else %}value="False"{% endif %}>
                 <label class="custom-control-label" for="case_sensitive">Case Sensitive</label>
             </div>
+            <label class="mt-1"><input type="checkbox" name="exact" {% if exact %}checked{% endif %}> Exact match</label>
         </form>
     </div>
 </div>

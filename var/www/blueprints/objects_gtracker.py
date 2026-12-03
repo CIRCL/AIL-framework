@@ -24,6 +24,8 @@ from lib.objects import GTrackers
 from packages import Date
 from lib import search_engine
 
+from blueprints.objects_browse import browse_objects
+
 # ============ BLUEPRINT ============
 objects_gtracker = Blueprint('objects_gtracker', __name__, template_folder=os.path.join(os.environ['AIL_FLASK'], 'templates/objects/gtracker'))
 
@@ -39,20 +41,7 @@ def create_json_response(data, status_code):
 @login_required
 @login_read_only
 def objects_gtrackers():
-    date_from = request.args.get('date_from')
-    date_to = request.args.get('date_to')
-    show_objects = request.args.get('show_objects')
-    date = Date.sanitise_date_range(date_from, date_to)
-    date_from = date['date_from']
-    date_to = date['date_to']
-
-    if show_objects:
-        dict_objects = GTrackers.GTrackers().api_get_meta_by_daterange(date_from, date_to)
-    else:
-        dict_objects = {}
-
-    return render_template("GtrackerDaterange.html", date_from=date_from, date_to=date_to,
-                           dict_objects=dict_objects, show_objects=show_objects)
+    return browse_objects('gtracker')
 
 @objects_gtracker.route("/objects/gtracker/post", methods=['POST'])
 @login_required
@@ -91,8 +80,11 @@ def objects_gtracker_search_post():
 @login_required
 @login_user
 def objects_gtracker_search():
-    user_id = current_user.get_user_id()
     to_search = request.args.get('search')
+    if not to_search:
+        return render_template('search_gtracker_result.html', dict_objects={}, dict_page={})
+
+    user_id = current_user.get_user_id()
     page = request.args.get('page', 1)
     try:
         page = int(page)

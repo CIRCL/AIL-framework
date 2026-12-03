@@ -24,6 +24,8 @@ from lib.objects import Titles
 from packages import Date
 from lib import search_engine
 
+from blueprints.objects_browse import browse_objects
+
 # ============ BLUEPRINT ============
 objects_title = Blueprint('objects_title', __name__, template_folder=os.path.join(os.environ['AIL_FLASK'], 'templates/objects/title'))
 
@@ -39,20 +41,7 @@ def create_json_response(data, status_code):
 @login_required
 @login_read_only
 def objects_titles():
-    date_from = request.args.get('date_from')
-    date_to = request.args.get('date_to')
-    show_objects = request.args.get('show_objects')
-    date = Date.sanitise_date_range(date_from, date_to)
-    date_from = date['date_from']
-    date_to = date['date_to']
-
-    if show_objects:
-        dict_objects = Titles.Titles().api_get_meta_by_daterange(date_from, date_to)
-    else:
-        dict_objects = {}
-
-    return render_template("TitleDaterange.html", date_from=date_from, date_to=date_to,
-                           dict_objects=dict_objects, show_objects=show_objects)
+    return browse_objects('title')
 
 @objects_title.route("/objects/title/post", methods=['POST'])
 @login_required
@@ -95,8 +84,11 @@ def objects_title_search_post():
 @login_required
 @login_user
 def objects_title_search():
-    user_id = current_user.get_user_id()
     to_search = request.args.get('search')
+    if not to_search:
+        return render_template('search_title_result.html', dict_objects={}, dict_page={})
+
+    user_id = current_user.get_user_id()
     type_to_search = request.args.get('search_type', 'id')
     case_sensitive = request.args.get('case_sensitive', False)
     if case_sensitive == 'False':
