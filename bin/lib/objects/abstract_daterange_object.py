@@ -275,6 +275,10 @@ class AbstractDaterangeObjects(ABC):
     def get_nb_by_date(self, date):
         return r_object.zcard(f'{self.type}:date:{date}')
 
+    def get_nb_sightings_by_date(self, date):
+        sightings = r_object.zrange(f'{self.type}:date:{date}', 0, -1, withscores=True)
+        return sum(int(count) for _, count in sightings)
+
     def get_by_daterange(self, date_from, date_to):
         obj_ids = set()
         for date in Date.substract_date(date_from, date_to):

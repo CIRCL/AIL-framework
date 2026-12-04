@@ -14,6 +14,11 @@
     </button>
     <span class="objects-directory-tooltip" id="object-description-{{ object.type }}" role="tooltip">{{ object.description }}</span>
 {% endmacro %}
+{% macro sightings_badge(count) %}
+    {% if count > 0 %}
+        <span class="objects-directory-count objects-directory-sightings" title="Today's sightings">{{ '{:,}'.format(count) }}<span class="sr-only"> {{ 'sighting' if count == 1 else 'sightings' }} today</span></span>
+    {% endif %}
+{% endmacro %}
 <!doctype html>
 <html lang="en">
 <head>
@@ -252,7 +257,6 @@
         }
 
         .objects-directory-card-link {
-            grid-template-columns: 36px minmax(0, 1fr);
             align-items: center;
             border-bottom: 0;
             border-radius: inherit;
@@ -282,6 +286,21 @@
             color: #47607e;
             font-size: .8125rem;
             white-space: nowrap;
+        }
+
+        .objects-directory-sightings-label,
+        .objects-directory-sightings {
+            margin-inline-start: auto;
+        }
+
+        .objects-directory-sightings {
+            flex-shrink: 0;
+            min-width: 2rem;
+            background: #e5eeff;
+            color: #12459d;
+            font-weight: 650;
+            font-variant-numeric: tabular-nums;
+            text-align: center;
         }
 
         .objects-directory-icon {
@@ -517,6 +536,7 @@
                 <div class="objects-directory-heading">
                     <h2 id="browse-by-type">Browse by type</h2>
                     <span data-directory-type-count>{{ categories | sum(attribute='objects', start=[]) | length }} object types</span>
+                    <span class="objects-directory-sightings-label">Today's sightings</span>
                 </div>
                 <div class="objects-directory-cards" data-directory-cards>
                     {% for category in categories %}
@@ -527,6 +547,7 @@
                                     <a class="objects-directory-card-heading objects-directory-card-link" href="{{ object.link }}" aria-describedby="object-description-{{ object.type }}">
                                         <span class="objects-directory-icon"><i class="fas fa-{{ category.icon }}" aria-hidden="true"></i></span>
                                         <h3 id="object-group-{{ category.id }}">{{ category.title }}</h3>
+                                        {{ sightings_badge(object.sightings_today) }}
                                     </a>
                                     {{ object_description(object, category.title) }}
                                 </div>
@@ -545,6 +566,7 @@
                                             <a href="{{ object.link }}" class="objects-directory-link" aria-describedby="object-description-{{ object.type }}">
                                                 {{ object_icon(object.icon) }}
                                                 <span>{{ object.name }}</span>
+                                                {{ sightings_badge(object.sightings_today) }}
                                             </a>
                                             {{ object_description(object) }}
                                         </li>

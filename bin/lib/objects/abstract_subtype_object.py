@@ -314,6 +314,12 @@ class AbstractSubtypeObjects(ABC):
             nb += self.get_nb_by_date_subtype(subtype, date)
         return nb
 
+    def get_nb_sightings_by_date(self, date):
+        with r_object.pipeline(transaction=False) as pipeline:
+            for subtype in self.get_subtypes():
+                pipeline.hvals(f'{self.type}:{subtype}:{date}')
+            return sum(int(count) for sightings in pipeline.execute() for count in sightings)
+
     def get_ids(self):  # TODO FORMAT
         ids = []
         for subtype in get_object_all_subtypes(self.type):

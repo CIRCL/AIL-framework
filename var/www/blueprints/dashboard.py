@@ -20,6 +20,7 @@ sys.path.append(os.environ['AIL_BIN'])
 ##################################
 from lib import ail_stats
 from lib.objects import ail_objects
+from packages import Date
 
 # ============ BLUEPRINT ============
 dashboard = Blueprint('dashboard', __name__, template_folder=os.path.join(os.environ['AIL_FLASK'], 'templates/dashboard'))
@@ -109,13 +110,14 @@ def index():
 @login_required
 @login_read_only
 def objects_dashboard():
+    today = Date.get_today_date_str()
     categories = []
     for group_id, title, icon, description, object_types in OBJECT_DIRECTORY_GROUPS:
         objects = []
         for object_type, name, aliases, object_description in object_types:
             collection = ail_objects.get_objs_class(object_type)()
             objects.append({'type': object_type, 'name': name, 'aliases': aliases, 'description': object_description, 'icon': collection.get_icon(),
-                            'link': collection.get_link(flask_context=True)})
+                            'link': collection.get_link(flask_context=True), 'sightings_today': collection.get_nb_sightings_by_date(today)})
         categories.append({'id': group_id, 'title': title, 'icon': icon, 'description': description, 'objects': objects})
 
     sources = []
