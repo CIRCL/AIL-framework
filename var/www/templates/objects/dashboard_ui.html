@@ -1,0 +1,75 @@
+{% macro page_heading(name, title, description, icon, lookup_title=none, advanced_search=none, lookup_icon='search') -%}
+<nav class="object-breadcrumb" aria-label="Breadcrumb">
+  <a href="{{ url_for('dashboard.objects_dashboard') }}"><i class="fas fa-cube" aria-hidden="true"></i> Objects</a>
+  <i class="fas fa-chevron-right divider" aria-hidden="true"></i>
+  <span aria-current="page">{{ name }}</span>
+</nav>
+
+<div class="page-heading">
+  <div class="heading-copy">
+    <div class="heading-icon" aria-hidden="true"><i class="{{ icon.fa }} fa-{{ icon.icon }}" aria-hidden="true"></i></div>
+    <div>
+      <h1>{{ title }}</h1>
+      <p>{{ description }}</p>
+    </div>
+  </div>
+  {% if advanced_search %}
+    <a class="button button-white exact" href="{{ advanced_search }}"><i class="fas fa-search" aria-hidden="true"></i> Search</a>
+  {% elif lookup_title %}
+    <button class="button button-white exact" id="lookup-open" type="button"><i class="fas fa-{{ lookup_icon }}" aria-hidden="true"></i> {{ lookup_title }}</button>
+  {% endif %}
+</div>
+{%- endmacro %}
+
+{% macro date_picker(default_days=7) -%}
+<button class="button button-white date-trigger" id="date-trigger" type="button" aria-expanded="false" aria-haspopup="dialog" aria-controls="date-picker">
+  <i class="far fa-calendar" aria-hidden="true"></i>
+  <span id="activity-period"></span>
+  <i class="fas fa-chevron-down trigger-chevron" aria-hidden="true"></i>
+</button>
+<div class="date-picker" id="date-picker" role="dialog" aria-labelledby="date-picker-title" hidden>
+  <aside class="picker-sidebar">
+    <h3 id="date-picker-title">Choose dates</h3>
+    <div class="picker-presets" role="group" aria-label="Quick date ranges">
+      <button type="button" class="preset" data-days="1" data-offset="0" aria-pressed="false">Today<i class="fas fa-check" aria-hidden="true"></i></button>
+      <button type="button" class="preset" data-days="1" data-offset="-1" aria-pressed="false">Yesterday<i class="fas fa-check" aria-hidden="true"></i></button>
+      <button type="button" class="preset" data-days="{{ default_days }}" data-offset="0" aria-pressed="true">Last {{ default_days }} days<i class="fas fa-check" aria-hidden="true"></i></button>
+      <button type="button" class="preset" data-days="30" data-offset="0" aria-pressed="false">Last 30 days<i class="fas fa-check" aria-hidden="true"></i></button>
+    </div>
+    <label class="month-jump"><span>Jump to month</span><input id="month-jump" type="month"></label>
+  </aside>
+  <div class="picker-content">
+    <div class="picker-mode" id="picker-mode" role="group" aria-label="Date selection mode">
+      <button type="button" data-mode="range" aria-pressed="true">Date range</button>
+      <button type="button" data-mode="single" aria-pressed="false">Single day</button>
+    </div>
+    <div class="month-navigation">
+      <button type="button" class="button icon-button" id="previous-month" aria-label="Previous month"><i class="fas fa-chevron-left" aria-hidden="true"></i></button>
+      <button type="button" class="button icon-button" id="next-month" aria-label="Next month"><i class="fas fa-chevron-right" aria-hidden="true"></i></button>
+    </div>
+    <div id="calendar-months" class="calendar-months"></div>
+    <div class="picker-footer"><span id="picker-instruction" aria-live="polite">Select a start and end date.</span><button type="button" class="picker-cancel" id="picker-close">Close</button></div>
+  </div>
+</div>
+{%- endmacro %}
+
+{% macro result_pager(item_title, position, table_id='results-table') -%}
+<nav class="result-pager" aria-label="{{ item_title }} results pages ({{ position }})" data-result-pager="{{ position }}" hidden>
+  <span class="pager-range" data-page-range{% if position == 'top' %} aria-live="polite"{% endif %}></span>
+  <div class="pager-buttons">
+    <button type="button" data-page-action="first" aria-label="First page" aria-controls="{{ table_id }}">
+      <i class="fas fa-angle-double-left" aria-hidden="true"></i>
+    </button>
+    <button type="button" data-page-action="previous" aria-label="Previous page" aria-controls="{{ table_id }}">
+      <i class="fas fa-chevron-left" aria-hidden="true"></i>
+    </button>
+    <span class="pager-numbers" data-page-buttons></span>
+    <button type="button" data-page-action="next" aria-label="Next page" aria-controls="{{ table_id }}">
+      <i class="fas fa-chevron-right" aria-hidden="true"></i>
+    </button>
+    <button type="button" data-page-action="last" aria-label="Last page" aria-controls="{{ table_id }}">
+      <i class="fas fa-angle-double-right" aria-hidden="true"></i>
+    </button>
+  </div>
+</nav>
+{%- endmacro %}

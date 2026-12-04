@@ -1,19 +1,15 @@
 #!/usr/bin/env python3
 # -*-coding:UTF-8 -*
 
-'''
-    Blueprint Flask: crawler splash endpoints: dashboard, onion crawler ...
-'''
+"""Decoded object dashboard and actions."""
 
 import os
 import sys
-import json
-
-from flask import Flask, render_template, jsonify, request, Blueprint, redirect, url_for, Response, abort, send_file
+from flask import render_template, jsonify, request, Blueprint, redirect, url_for, abort, send_file
 from flask_login import login_required
 
 # Import Role_Manager
-from Role_Manager import login_admin, login_read_only
+from Role_Manager import login_read_only
 
 sys.path.append(os.environ['AIL_BIN'])
 ##################################
@@ -48,37 +44,33 @@ def decodeds_dashboard():
         return redirect(
             url_for('objects_decoded.decodeds_dashboard', date_from=date_from, date_to=date_to, mimetype=mimetype,
                     algo=algo, show=show_decoded))
-    else:
-        date_from = request.args.get('date_from')
-        date_to = request.args.get('date_to')
-        mimetype = request.args.get('mimetype')
-        algo = request.args.get('algo')
-        show_decoded = request.args.get('show')
-        if show_decoded:
-            show_decoded = True
 
-    if mimetype == 'All types':
-        mimetype = None
-    if algo == 'All encoding':
-        algo = None
-
-    algo = Decodeds.sanitise_algo(algo)
-    mimetype = Decodeds.sanitise_mimetype(mimetype)
+    date_from = request.args.get('date_from')
+    date_to = request.args.get('date_to')
+    default_from, _, default_to = Date.get_previous_date_list(2)
+    if not date_from and not date_to:
+        date_from, date_to = default_from, default_to
     date_from, date_to = Date.sanitise_daterange(date_from, date_to)
+    algo = Decodeds.sanitise_algo(request.args.get('algo'))
+    mimetype = Decodeds.sanitise_mimetype(request.args.get('mimetype'))
+    show_decoded = request.args.get('show', '').lower() in {'1', 'true', 'on', 'yes'}
+
+    counts = Decodeds.get_dashboard_counts(date_from, date_to, algo=algo, mimetype=mimetype)
+    quick_types = sorted(counts['mimetypes'], key=lambda mime: (-counts['mimetypes'][mime], mime))[:4]
     metas = []
     if show_decoded:
         decodeds = Decodeds.get_decodeds_by_daterange(date_from, date_to, algo=algo, mimetype=mimetype)
-        metas = []
+        encodings = Decodeds.get_dashboard_encodings(decodeds, date_from, date_to, algo=algo, mimetype=mimetype)
         for decoded_id in decodeds:
             decoded = Decodeds.Decoded(decoded_id)
-            metas.append(decoded.get_meta(options={'sparkline', 'mimetype', 'icon', 'size', 'vt'}))
+            meta = decoded.get_meta(options={'mimetype', 'size'})
+            meta['encodings'] = encodings.get(decoded_id, [])
+            metas.append(meta)
 
-    # TODO GET PIE CHARTS
-
-    return render_template("decoded/decodeds_dashboard.html", metas=metas, vt_enabled=Decodeds.is_vt_enabled(),
-                           date_from=date_from, date_to=date_to, algo=algo, mimetype=mimetype,
-                           algos=Decodeds.get_algos(), show_decoded=show_decoded,
-                           mimetypes=Decodeds.get_all_mimetypes())
+    return render_template("decoded/decodeds_dashboard.html", metas=metas,
+                           date_from=date_from, date_to=date_to, default_from=default_from, default_to=default_to,
+                           algo=algo, mimetype=mimetype, counts=counts, quick_types=quick_types,
+                           show_decoded=show_decoded, mimetypes=sorted(Decodeds.get_all_mimetypes()))
 
 @objects_decoded.route("/objects/decodeds/search", methods=['POST'])
 @login_required

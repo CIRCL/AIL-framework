@@ -9,6 +9,7 @@ import magic
 import requests
 import zipfile
 
+from collections import Counter
 from flask import url_for
 from io import BytesIO
 
@@ -394,6 +395,73 @@ def get_decodeds_by_daterange(date_from, date_to, algo=None, mimetype=None):
         for date in Date.substract_date(date_from, date_to):
             decodeds = decodeds | get_algo_mimetype_decodeds_by_date(date, algo, mimetype)
     return decodeds
+
+def get_dashboard_counts(date_from, date_to, algo=None, mimetype=None):
+    """Return daily counts and facet totals without retrieving decoded IDs."""
+    dates = Date.substract_date(date_from, date_to)
+    with r_objects.pipeline(transaction=False) as pipeline:
+        for date in dates:
+            pipeline.zrange(f'decoded:mime:{date}', 0, -1, withscores=True)
+        mime_by_day = [dict(counts) for counts in pipeline.execute()]
+
+    if algo:
+        with r_objects.pipeline(transaction=False) as pipeline:
+            for date, counts in zip(dates, mime_by_day):
+                for mime in counts:
+                    pipeline.sintercard(2, [f'decoded:algo:{algo}:{date}', f'decoded:mime:{mime}:{date}'])
+            filtered_counts = iter(pipeline.execute())
+        mime_by_day = [{mime: next(filtered_counts) for mime in counts} for counts in mime_by_day]
+
+    encoding_totals = Counter()
+    with r_objects.pipeline(transaction=False) as pipeline:
+        if mimetype:
+            encodings = get_algos()
+            for date in dates:
+                for encoding in encodings:
+                    pipeline.sintercard(2, [f'decoded:algo:{encoding}:{date}', f'decoded:mime:{mimetype}:{date}'])
+            counts = iter(pipeline.execute())
+            for _ in dates:
+                encoding_totals.update({encoding: next(counts) for encoding in encodings})
+        else:
+            for date in dates:
+                pipeline.zrange(f'decoded:algos:{date}', 0, -1, withscores=True)
+            for counts in pipeline.execute():
+                encoding_totals.update({encoding: int(count) for encoding, count in counts})
+
+    daily = []
+    mime_totals = Counter()
+    for date, counts in zip(dates, mime_by_day):
+        counts = {mime: int(count) for mime, count in counts.items() if count}
+        mime_totals.update(counts)
+        daily.append({'date': date, 'counts': {mime: count for mime, count in counts.items() if not mimetype or mime == mimetype}})
+
+    return {'daily': daily, 'mimetypes': dict(mime_totals), 'encodings': dict(encoding_totals)}
+
+def get_dashboard_encodings(decoded_ids, date_from, date_to, algo=None, mimetype=None):
+    """Return encodings observed in the requested date range for loaded results."""
+    if not decoded_ids:
+        return {}
+    if algo:
+        return {decoded_id: [algo] for decoded_id in decoded_ids}
+
+    encodings = {}
+    dates = Date.substract_date(date_from, date_to)
+    algos = get_algos()
+    with r_objects.pipeline(transaction=False) as pipeline:
+        for encoding in algos:
+            for date in dates:
+                if mimetype:
+                    pipeline.sinter(f'decoded:algo:{encoding}:{date}', f'decoded:mime:{mimetype}:{date}')
+                else:
+                    pipeline.smembers(f'decoded:algo:{encoding}:{date}')
+        by_day = iter(pipeline.execute())
+    for encoding in algos:
+        ids = set()
+        for _ in dates:
+            ids.update(next(by_day))
+        for decoded_id in ids & decoded_ids:
+            encodings.setdefault(decoded_id, []).append(encoding)
+    return encodings
 
 def sanitise_algo(algo):
     if algo in get_algos():

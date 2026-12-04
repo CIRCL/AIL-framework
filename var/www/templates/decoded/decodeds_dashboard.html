@@ -1,703 +1,754 @@
-<!DOCTYPE html>
-<html>
-
+<!doctype html>
+{% from 'objects/dashboard_ui.html' import date_picker, page_heading, result_pager %}
+{% macro sort_heading(index, label, classes='') -%}
+    <th scope="col" class="{{ classes }}" data-sort-field="{{ index }}" aria-label="{{ label }}">
+        <button class="column-sort" type="button">{{ label }} <i class="fas" aria-hidden="true" hidden></i></button>
+    </th>
+{%- endmacro %}
+<html lang="en">
 <head>
-  <title>Decoded - AIL</title>
-	<link rel="icon" href="{{ url_for('static', filename='image/ail-icon.png') }}">
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Decoded files - AIL</title>
+    <link rel="icon" href="{{ url_for('static', filename='image/ail-icon.png') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/bootstrap4.min.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/font-awesome.min.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/object-dashboard.css') }}">
+    <style>
+        .decoded-dashboard {
+            --decoded-ink: var(--ink);
+            --decoded-muted: var(--muted);
+            --decoded-line: var(--line);
+            --decoded-blue: var(--blue);
+            --decoded-active: #e8f0fe;
+        }
 
-  <!-- Core CSS -->
-	<link href="{{ url_for('static', filename='css/bootstrap4.min.css') }}" rel="stylesheet">
-	<link href="{{ url_for('static', filename='css/font-awesome.min.css') }}" rel="stylesheet">
-	<link href="{{ url_for('static', filename='css/dataTables.bootstrap.min.css') }}" rel="stylesheet">
-	<link href="{{ url_for('static', filename='css/daterangepicker.min.css') }}" rel="stylesheet">
+        .decoded-panel { padding: 16px 19px; }
+        .decoded-panel h2 { margin: 0; font-size: 1.06rem; font-weight: 700; }
+        .decoded-panel-header, .decoded-chart-footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; }
+        .decoded-panel-header { margin-bottom: 10px; }
+        .decoded-hint { margin: 6px 0 0; color: var(--decoded-muted); font-size: 13px; }
+        .decoded-chart-footer { margin-top: 6px; }
 
-  <!-- JS -->
-	<script src="{{ url_for('static', filename='js/jquery.js')}}"></script>
-	<script src="{{ url_for('static', filename='js/popper.min.js')}}"></script>
-	<script src="{{ url_for('static', filename='js/bootstrap4.min.js')}}"></script>
-	<script src="{{ url_for('static', filename='js/jquery.dataTables.min.js')}}"></script>
-	<script src="{{ url_for('static', filename='js/dataTables.bootstrap.min.js')}}"></script>
-	<script src="{{ url_for('static', filename='js/moment.min.js') }}"></script>
-	<script src="{{ url_for('static', filename='js/jquery.daterangepicker.min.js') }}"></script>
-	<script src="{{ url_for('static', filename='js/d3.min.js') }}"></script>
-    <script src="{{ url_for('static', filename='js/d3/sparklines.js')}}"></script>
+        .decoded-activity-layout { position: relative; display: flex; align-items: center; gap: clamp(12px, 2vw, 30px); }
+        .decoded-chart { flex: 1; min-width: 0; height: 282px; }
+        .decoded-chart-single { height: auto; }
+        .decoded-day-links { position: absolute; top: 0; left: 0; width: 1px; height: 1px; overflow: hidden; }
+        .decoded-day-links:focus-within { z-index: 1; width: auto; height: auto; background: white; border: 1px solid var(--decoded-line); border-radius: 6px; padding: 6px; }
+        .decoded-day-links a { display: inline-block; padding: 4px 7px; color: var(--decoded-blue); }
+        .decoded-legend { margin: 0; padding: 0; list-style: none; min-width: 0; }
+        .decoded-activity-legend {
+            display: grid;
+            flex: 0 0 min(28%, 235px);
+            grid-template-columns: minmax(0, 1fr);
+            gap: 2px 12px;
+            max-height: 282px;
+            overflow-y: auto;
+            padding-left: 12px;
+            border-left: 1px solid var(--decoded-line);
+        }
+        .decoded-activity-legend:has(li:nth-child(11)) { flex-basis: min(42%, 440px); grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        .decoded-dashboard .decoded-legend-link { display: flex; min-width: 0; align-items: center; gap: 7px; padding: 4px 6px; border-radius: 5px; color: var(--decoded-muted); font-size: .8125rem; overflow-wrap: anywhere; }
+        .decoded-dashboard .decoded-legend-link:hover, .decoded-dashboard .decoded-legend-link:focus { background: #f3f6fb; text-decoration: none; color: var(--decoded-blue); }
+        .decoded-dashboard .decoded-legend-link[aria-current="true"] { background: var(--decoded-active); color: var(--decoded-blue); font-weight: 600; }
+        .decoded-legend-count { margin-left: auto; white-space: nowrap; font-variant-numeric: tabular-nums; }
+        .decoded-type-swatch { display: inline-block; flex: 0 0 10px; width: 10px; height: 10px; border-radius: 2px; background: #788395; }
+        .decoded-ranked { margin: 0; padding: 0; list-style: none; }
+        .decoded-ranked .decoded-legend-link { display: grid; grid-template-columns: 10px minmax(125px, 225px) minmax(0, 1fr) 5ch; min-height: 29px; }
+        .decoded-ranked-track { height: 9px; overflow: hidden; border-radius: 3px; background: #e9eef5; }
+        .decoded-ranked-track span { display: block; min-width: 2px; height: 100%; }
 
-	<style>
-		.input-group .form-control {
-			position: unset;
-		}
-		.line {
-  		fill: none;
-  		stroke: #000;
-  		stroke-width: 2.0px;
-		}
-		.bar {
-      fill: steelblue;
-    }
-    .bar:hover{
-      fill: brown;
-			cursor: pointer;
-    }
-		.bar_stack:hover{
-			cursor: pointer;
-    }
-		.pie_path:hover{
-			cursor: pointer;
-		}
-		.svgText {
-  		pointer-events: none;
-		}
-		div.tooltip {
-			position: absolute;
-			text-align: center;
-			padding: 2px;
-			font: 12px sans-serif;
-			background: #ebf4fb;
-			border: 2px solid #b7ddf2;
-			border-radius: 8px;
-			pointer-events: none;
-			color: #000000;
-		}
-	</style>
+        .decoded-filter-row { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
+        .decoded-filter-row > span { margin-right: .4rem; font-size: .875rem; }
+        .decoded-dashboard .decoded-chip { border-color: #cfd9e8; color: var(--decoded-ink); overflow-wrap: anywhere; }
+        .decoded-chip span { margin-left: .3rem; color: var(--decoded-muted); font-size: .75rem; }
+        .decoded-dashboard .decoded-chip:hover, .decoded-dashboard .decoded-chip.active { border-color: #8ca7e5; background: var(--decoded-active); color: var(--decoded-blue); text-decoration: none; }
+        .decoded-type-form { max-width: 100%; }
+        .decoded-summaries { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 21px; }
+        .decoded-summaries .panel { margin-top: 0; }
+        .decoded-summary { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 14px; margin-top: 10px; }
+        .decoded-summary > .decoded-hint { grid-column: 1 / -1; }
+        .decoded-pie { width: 112px; height: 112px; }
+
+        .decoded-results-panel > .browse { border-radius: 11px; }
+        .decoded-dashboard .decoded-results-panel > .browse:has(.button[aria-expanded="true"]) { border-radius: 11px 11px 0 0; }
+        #decoded-browse { scroll-margin-top: calc(var(--ail-navbar-height, 58px) + 8px); }
+        .decoded-results-panel .button:hover { text-decoration: none; }
+        .decoded-results-panel .results-status { padding: 12px 19px; color: var(--muted); }
+        .decoded-results-panel .table-responsive { overflow: auto; }
+        .decoded-dashboard .decoded-table { min-width: 960px; }
+        .decoded-table th { white-space: nowrap; }
+        .decoded-table th.decoded-type { width: 14%; }
+        .decoded-table th.decoded-encodings { width: 9%; }
+        .decoded-table th.decoded-date { width: 9%; }
+        .decoded-table th.count { width: 6%; }
+        .decoded-table th.decoded-seen { width: 130px; }
+        .decoded-table th.actions-heading { width: 154px; }
+        .decoded-table td { vertical-align: middle; }
+        .decoded-table td.decoded-type, .decoded-table td.decoded-encodings { white-space: normal; overflow-wrap: anywhere; }
+        .decoded-table .decoded-type-swatch { margin-right: .45rem; }
+        .decoded-id a { display: inline-block; max-width: 100%; color: var(--decoded-blue); font: 600 13px/1.4 ui-monospace, monospace; white-space: normal; overflow-wrap: anywhere; }
+        .decoded-encoding { display: inline-block; padding: 2px 6px; margin: 1px 0; border-radius: 5px; font-size: .8125rem; }
+        .decoded-encoding[data-encoding="base64"] { background: #e7efff; color: #234799; }
+        .decoded-encoding[data-encoding="binary"] { background: #ffefd7; color: #805013; }
+        .decoded-encoding[data-encoding="hexadecimal"] { background: #f0e9fa; color: #62398b; }
+        .decoded-dashboard [hidden] { display: none !important; }
+
+        @media (max-width: 820px) {
+            .decoded-activity-layout { flex-direction: column; align-items: stretch; gap: 8px; }
+            .decoded-chart { flex: none; height: 225px; }
+            .decoded-chart-single { height: auto; }
+            .decoded-activity-legend { grid-template-columns: repeat(2, minmax(0, 1fr)); max-height: 185px; padding: 6px 0 0; border-left: 0; border-top: 1px solid var(--decoded-line); }
+            .decoded-dashboard .decoded-table { min-width: 0; }
+            .decoded-table .decoded-id { grid-column: 1 / -1; grid-row: 2; }
+            .decoded-table .decoded-type { grid-column: 1; grid-row: 1; }
+            .decoded-table .decoded-encodings { grid-column: 2; grid-row: 1; }
+            .decoded-table .decoded-first { grid-column: 1; grid-row: 3; }
+            .decoded-table .decoded-last { grid-column: 1; grid-row: 4; }
+            .decoded-table .decoded-seen { grid-column: 2; grid-row: 3; }
+            .decoded-table .decoded-size { grid-column: 2; grid-row: 4; }
+            .decoded-table .actions { grid-column: 2; grid-row: 5; }
+            .decoded-table [data-mobile-label]::before { content: attr(data-mobile-label) " "; color: var(--muted); font-weight: 400; }
+        }
+
+        @media (max-width: 620px) {
+            .decoded-panel { padding-inline: 13px; }
+            .decoded-summaries { grid-template-columns: 1fr; }
+            .decoded-pie { width: 90px; height: 90px; }
+            .decoded-ranked .decoded-legend-link { grid-template-columns: 10px minmax(95px, 1.4fr) minmax(0, 1fr) 4ch; }
+        }
+    </style>
+    <script defer src="{{ url_for('static', filename='js/jquery.js') }}"></script>
+    <script defer src="{{ url_for('static', filename='js/popper.min.js') }}"></script>
+    <script defer src="{{ url_for('static', filename='js/bootstrap4.min.js') }}"></script>
+    <script defer src="{{ url_for('static', filename='js/echarts.min.js') }}"></script>
+    {% if metas %}
+        <script defer src="{{ url_for('static', filename='js/jquery.dataTables.min.js') }}"></script>
+    {% endif %}
 </head>
-<body>
+<body class="object-dashboard-page">
+{% include 'nav_bar.html' %}
 
-	{% include 'nav_bar.html' %}
+{% set dashboard_url = url_for('objects_decoded.decodeds_dashboard') %}
+{% set show = '1' if show_decoded else none %}
+{% set from_iso = date_from[:4] ~ '-' ~ date_from[4:6] ~ '-' ~ date_from[6:] %}
+{% set to_iso = date_to[:4] ~ '-' ~ date_to[4:6] ~ '-' ~ date_to[6:] %}
+{% set encoding_labels = {'base64': 'Base64', 'binary': 'Binary', 'hexadecimal': 'Hexadecimal'} %}
+{% set sightings_label = 'Total sightings' %}
+{% set other_types = mimetypes|reject('in', quick_types)|list %}
 
-	<div class="container-fluid">
-		<div class="row">
+{% macro dashboard_link(type=mimetype, encoding=algo, start=date_from, end=date_to, results=show) -%}
+    {{ url_for('objects_decoded.decodeds_dashboard', date_from=start, date_to=end, mimetype=type, algo=encoding, show=results) }}
+{%- endmacro %}
 
-      {% include 'sidebars/sidebar_objects.html' %}
+{% macro seen_date(date) -%}
+    {% if date %}
+        {% set iso_date = date if '-' in date else date[:4] ~ '-' ~ date[4:6] ~ '-' ~ date[6:] %}
+        <time datetime="{{ iso_date }}">{{ iso_date }}</time>
+    {% else %}—{% endif %}
+{%- endmacro %}
 
-			<div class="col-12 col-lg-10" id="core_content">
+<main class="object-dashboard decoded-dashboard">
+    {{ page_heading('Decoded', 'Decoded files', 'Browse decoded files by MIME type and encoding.', {'fa': 'fas', 'icon': 'lock-open'}, 'Exact decoded ID lookup', lookup_icon='crosshairs') }}
 
-				<div class="row">
-					<div class="col-xl-10">
-						<div class="mt-1" id="barchart_type">
-						</div>
-                        <div class="card border-secondary my-2">
-                            <div class="card-body text-dark">
-                                <h5 class="card-title">Search Decoded by name:</h5>
+    <section class="panel activity" aria-labelledby="decoded-activity-title">
+        <div class="activity-heading">
+            <h2 id="decoded-activity-title">
+                {% if date_from != date_to %}Daily activity
+                {% elif mimetype %}Encodings on {{ from_iso }}
+                {% else %}MIME types on {{ from_iso }}{% endif %}
+            </h2>
+            {{ date_picker(3) }}
+        </div>
+        <div class="decoded-activity-layout">
+            <div class="decoded-chart" id="decoded-activity"></div>
+            <ul class="decoded-legend decoded-activity-legend" id="decoded-activity-legend" aria-label="MIME types" hidden></ul>
+        </div>
+        <div class="decoded-chart-footer">
+            {% if date_from != date_to %}
+                <p class="decoded-hint">Select a date or a colored segment to drill down.</p>
+            {% endif %}
+            {% if date_from != default_from or date_to != default_to %}
+                <a href="{{ dashboard_link(start=default_from, end=default_to) }}">Show last 3 days</a>
+            {% endif %}
+        </div>
+    </section>
 
-                                <form action="{{ url_for('objects_decoded.decodeds_search') }}" id="search_subtype_onj" method='post'>
-                                    <div class="input-group mb-1">
-                                        <input type="text" class="form-control col-8" name="object_id" value="" placeholder="Decoded ID" required>
-                                        <button class="btn btn-primary input-group-addon search-obj col-2"><i class="fas fa-search"></i></button>
-                                    </div>
-                                </form>
-                            </div>
-                        </div>
-					</div>
+    <section class="panel decoded-panel" aria-labelledby="decoded-filters-title">
+        <div class="decoded-panel-header">
+            <h2 id="decoded-filters-title">Filters</h2>
+            {% if mimetype or algo %}<a class="btn btn-sm btn-link" href="{{ dashboard_link(type=none, encoding=none) }}">Clear filters</a>{% endif %}
+        </div>
+        <div class="decoded-filter-row" role="group" aria-labelledby="decoded-type-label">
+            <span id="decoded-type-label" class="font-weight-bold">File type</span>
+            <a class="btn btn-sm decoded-chip {{ 'active' if not mimetype }}" href="{{ dashboard_link(type=none) }}"{% if not mimetype %} aria-current="true"{% endif %}>All types</a>
+            {% for type in quick_types %}
+                <a class="btn btn-sm decoded-chip {{ 'active' if mimetype == type }}" href="{{ dashboard_link(type=type) }}"{% if mimetype == type %} aria-current="true"{% endif %}>
+                    {{ type }} <span>{{ '{:,}'.format(counts.mimetypes[type]) }}</span>
+                </a>
+            {% endfor %}
+            {% if other_types %}
+                <form method="get" action="{{ dashboard_url }}" class="decoded-type-form" id="decoded-type-form">
+                    <input type="hidden" name="date_from" value="{{ date_from }}">
+                    <input type="hidden" name="date_to" value="{{ date_to }}">
+                    {% if algo %}<input type="hidden" name="algo" value="{{ algo }}">{% endif %}
+                    {% if show %}<input type="hidden" name="show" value="{{ show }}">{% endif %}
+                    <select class="custom-select custom-select-sm" id="decoded-mimetype" name="mimetype" aria-label="More file types">
+                        <option value="" {% if not mimetype or mimetype in quick_types %}selected{% endif %}>More file types</option>
+                        {% for type in other_types %}
+                            <option value="{{ type }}" {% if mimetype == type %}selected{% endif %}>{{ type }}</option>
+                        {% endfor %}
+                    </select>
+                    <noscript><button class="btn btn-sm btn-primary" type="submit">Apply file type</button></noscript>
+                </form>
+            {% endif %}
+        </div>
+    </section>
 
-					<div class="col-xl-2">
+    <div class="decoded-summaries">
+        <section class="panel decoded-panel" aria-labelledby="decoded-encoding-title">
+            <h2 id="decoded-encoding-title">Encoding distribution</h2>
+            <div class="decoded-summary">
+                <div class="decoded-pie" id="decoded-encoding-pie" aria-hidden="true"></div>
+                <ul class="decoded-legend" id="decoded-encoding-legend" aria-label="Filter by encoding"></ul>
+            </div>
+        </section>
+        <section class="panel decoded-panel" aria-labelledby="decoded-mime-title">
+            <h2 id="decoded-mime-title">Top 5 MIME types</h2>
+            <div class="decoded-summary">
+                <div class="decoded-pie" id="decoded-mime-pie" aria-hidden="true"></div>
+                <ul class="decoded-legend" id="decoded-mime-legend" aria-label="Filter by MIME type"></ul>
+            </div>
+        </section>
+    </div>
 
-						<div class="card mb-3 mt-2" style="background-color:#d9edf7;">
-						  <div class="card-body text-center py-2">
-						    <h6 class="card-title" style="color:#286090;">Select a date range :</h6>
-								<form action="{{ url_for('objects_decoded.decodeds_dashboard') }}" id="hash_selector_form" method='post'>
-									<div class="input-group" id="date-range-from">
-										<div class="input-group-prepend"><span class="input-group-text"><i class="far fa-calendar-alt" aria-hidden="true"></i></span></div>
-										<input class="form-control" id="date-range-from-input" placeholder="yyyy-mm-dd" value="{% if date_from %}{{ date_from[0:4] }}-{{ date_from[4:6] }}-{{ date_from[6:8] }}{% endif %}" name="date_from" autocomplete="off">
-									</div>
-									<div class="input-group" id="date-range-to">
-										<div class="input-group-prepend"><span class="input-group-text"><i class="far fa-calendar-alt" aria-hidden="true"></i></span></div>
-										<input class="form-control" id="date-range-to-input" placeholder="yyyy-mm-dd" value="{% if date_to %}{{ date_to[0:4] }}-{{ date_to[4:6] }}-{{ date_to[6:8] }}{% endif %}" name="date_to" autocomplete="off">
-									</div>
-									<div class="mt-1" style="font-size: 14px;color:#286090;">Encoding :</div>
-									<select class="custom-select" name="algo">
-										<option>All encoding</option>
-										{% for alg in algos %}
-											{% if alg|string() == algo|string() %}
-											    <option selected>{{ alg }}</option>
-											{% else %}
-											    <option>{{ alg }}</option>
-											{% endif %}
-										{% endfor %}
-									</select>
-									<div class="mt-1" style="font-size: 14px;color:#286090;">File Type :</div>
-									<select class="custom-select" name="mimetype">
-										<option>All types</option>
-										{% for typ in mimetypes %}
-											{% if mimetype|string() == typ|string() %}
-											<option selected>{{ typ }}</option>
-											{% else %}
-											<option>{{ typ }}</option>
-											{% endif %}
-										{% endfor %}
-									</select>
-									<div class="form-check my-1">
-										<input class="form-check-input" type="checkbox" id="checkbox-input-show" name="show_decoded" value="True" {% if show_decoded %}checked{% endif %}>
-										<label class="form-check-label" for="checkbox-input-show">
-											<span style="color:#286090; font-size: 14px;">
-												Show decoded files <i class="fas fa-file"></i>
-											</span>
-										</label>
-									</div>
-									<button class="btn btn-primary" style="text-align:center;">
-										<i class="fas fa-copy"></i> Search
-									</button>
-								</form>
-						  </div>
-						</div>
+    <section class="panel decoded-results-panel" aria-labelledby="decoded-results-title">
+        <div class="browse" id="decoded-browse">
+            <div>
+                <h2 id="decoded-results-title">Decoded file results</h2>
+                <p>Show files matching the selected dates, MIME type, and encoding.</p>
+            </div>
+            <a class="button {{ 'button-white' if show_decoded else 'button-primary' }}"
+               href="{{ dashboard_link(results=none if show_decoded else '1') }}#decoded-browse"
+               aria-expanded="{{ 'true' if show_decoded else 'false' }}" aria-controls="decoded-file-results">
+                <i class="fas {{ 'fa-chevron-up' if show_decoded else 'fa-list-ul' }}" aria-hidden="true"></i>
+                {{ 'Hide decoded files' if show_decoded else 'Show decoded files' }}
+            </a>
+        </div>
+        <div id="decoded-file-results" {% if not show_decoded %}hidden{% endif %}>
+            {% if show_decoded and metas %}
+                <div class="results">
+                    <div class="results-context">
+                        <h2 class="results-summary"><strong id="decoded-result-count" aria-live="polite">{{ '{:,}'.format(metas|length) }} {{ 'file' if metas|length == 1 else 'files' }}</strong><span id="decoded-result-period"></span></h2>
+                    </div>
+                    <div class="results-tools">
+                        <input class="result-filter" id="decoded-result-filter" type="search" aria-label="Filter decoded files" aria-controls="decoded-files-table" placeholder="Filter decoded files" autocomplete="off" spellcheck="false">
+                        <label class="result-sort">
+                            <span>Sort by</span>
+                            <select id="decoded-result-sort" aria-label="Sort decoded files">
+                                <option value="0:asc">Decoded ID, A–Z</option>
+                                <option value="0:desc">Decoded ID, Z–A</option>
+                                <option value="1:asc">File type, A–Z</option>
+                                <option value="1:desc">File type, Z–A</option>
+                                <option value="2:asc">Encoding, A–Z</option>
+                                <option value="2:desc">Encoding, Z–A</option>
+                                <option value="3:desc">First seen, newest</option>
+                                <option value="3:asc">First seen, oldest</option>
+                                <option value="4:desc" selected>Last seen, newest</option>
+                                <option value="4:asc">Last seen, oldest</option>
+                                <option value="5:desc">{{ sightings_label }}, highest</option>
+                                <option value="5:asc">{{ sightings_label }}, lowest</option>
+                                <option value="6:desc">Size, largest</option>
+                                <option value="6:asc">Size, smallest</option>
+                            </select>
+                        </label>
+                        <label class="result-sort">
+                            <span>Per page</span>
+                            <select id="decoded-page-size" aria-label="Decoded files per page">
+                                <option value="5">5</option>
+                                <option value="10">10</option>
+                                <option value="15">15</option>
+                                <option value="25" selected>25</option>
+                                <option value="-1">All</option>
+                            </select>
+                        </label>
+                        {{ result_pager('Decoded file', 'top', 'decoded-files-table') }}
+                    </div>
+                </div>
+                <p class="results-status" id="decoded-results-status" role="status" hidden>No decoded files match this filter.</p>
+                <div class="table-responsive" id="decoded-results-table">
+                    <table class="decoded-table" id="decoded-files-table" aria-label="Decoded file results">
+                        <thead>
+                            <tr>
+                                {{ sort_heading(0, 'Decoded ID') }}
+                                {{ sort_heading(1, 'File type', 'decoded-type') }}
+                                {{ sort_heading(2, 'Encoding', 'decoded-encodings') }}
+                                {{ sort_heading(3, 'First seen', 'decoded-date') }}
+                                {{ sort_heading(4, 'Last seen', 'decoded-date') }}
+                                {{ sort_heading(5, sightings_label, 'count decoded-seen') }}
+                                {{ sort_heading(6, 'Size', 'count') }}
+                                <th scope="col" class="actions-heading"><span class="visually-hidden">Actions</span></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for meta in metas %}
+                                {% set object_url = url_for('correlation.show_correlation', type='decoded', id=meta.id) %}
+                                <tr>
+                                    <td class="decoded-id"><a href="{{ object_url }}" target="_blank" rel="noopener">{{ meta.id }}</a></td>
+                                    <td class="decoded-type">{% if meta.mimetype %}<span class="decoded-type-swatch" data-mimetype="{{ meta.mimetype }}"></span>{{ meta.mimetype }}{% else %}—{% endif %}</td>
+                                    <td class="decoded-encodings">
+                                        {% for encoding in meta.encodings %}
+                                            <span class="decoded-encoding" data-encoding="{{ encoding }}">{{ encoding_labels.get(encoding, encoding) }}</span>
+                                        {% else %}—{% endfor %}
+                                    </td>
+                                    <td class="decoded-first" data-mobile-label="First seen" data-order="{{ meta.first_seen|replace('-', '') if meta.first_seen else '' }}">{{ seen_date(meta.first_seen) }}</td>
+                                    <td class="decoded-last" data-mobile-label="Last seen" data-order="{{ meta.last_seen|replace('-', '') if meta.last_seen else '' }}">{{ seen_date(meta.last_seen) }}</td>
+                                    <td class="count decoded-seen" data-mobile-label="{{ sightings_label }}" data-order="{{ meta.nb_seen }}">{{ '{:,}'.format(meta.nb_seen) }}</td>
+                                    {% set size_bytes = (meta.size ~ ' B') if meta.size is not none else '' %}
+                                    {% set size_label = '—' %}
+                                    {% if size_bytes %}
+                                        {% set size_label = size_bytes if meta.size|int < 1000 else meta.size|filesizeformat %}
+                                    {% endif %}
+                                    <td class="count decoded-size" data-mobile-label="Size" data-order="{{ meta.size or 0 }}"
+                                        data-search="{{ size_label }}{% if size_bytes and size_bytes != size_label %} {{ size_bytes }}{% endif %}"
+                                        {% if meta.size is not none %}title="{{ '{:,}'.format(meta.size|int) }} {{ 'Byte' if meta.size|int == 1 else 'Bytes' }}"{% endif %}>{{ size_label }}</td>
+                                    <td class="actions">
+                                        <a class="button button-white view-address" href="{{ object_url }}" aria-label="View decoded file {{ meta.id }}">View decoded file <i class="fas fa-chevron-right" aria-hidden="true"></i></a>
+                                    </td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {{ result_pager('Decoded file', 'bottom', 'decoded-files-table') }}
+            {% elif show_decoded %}
+                <p class="results-status" role="status">No decoded files match the selected filters.</p>
+            {% endif %}
+        </div>
+    </section>
 
-						<div id="pie_chart_encoded">
-						</div>
-						<div id="pie_chart_top5_types">
-						</div>
-					</div>
-				</div>
+    <dialog id="decoded-lookup" aria-labelledby="decoded-lookup-title">
+        <form method="dialog" class="dialog-close">
+            <button type="submit" class="button icon-button" aria-label="Close lookup"><i class="fas fa-times" aria-hidden="true"></i></button>
+        </form>
+        <h2 id="decoded-lookup-title">Exact decoded ID lookup</h2>
+        <form class="lookup-form" action="{{ url_for('objects_decoded.decodeds_search') }}" method="post">
+            <label class="filter">
+                <span>Decoded ID</span>
+                <span class="field"><input name="object_id" autocomplete="off" spellcheck="false" required></span>
+            </label>
+            <button type="submit" class="button button-primary">Find decoded file</button>
+        </form>
+    </dialog>
+</main>
 
+<script type="application/json" id="decoded-dashboard-data">{{ {
+    'url': dashboard_url, 'dateFrom': date_from, 'dateTo': date_to, 'today': default_to, 'mimetype': mimetype, 'algo': algo,
+    'show': show, 'counts': counts, 'mimetypes': mimetypes, 'encodingLabels': encoding_labels
+}|tojson }}</script>
+<script type="module">
+import { createDatePicker, dateLabel as rangeLabel, formatDate } from {{ url_for('static', filename='js/object-dashboard-date-picker.js')|tojson }};
 
+document.addEventListener("DOMContentLoaded", () => {
+    const config = JSON.parse(document.getElementById("decoded-dashboard-data").textContent);
+    const { counts, encodingLabels } = config;
+    const encodingColors = { base64: "#4567bd", binary: "#b8890e", hexadecimal: "#9752a1" };
+    const palette = [
+        "#3c9998", "#e7bb50", "#766c9e", "#d06a56", "#4372b3", "#e78c36", "#648a35", "#cf79a8", "#788395", "#9752a1",
+        "#92ba87", "#b8890e", "#62bdb2", "#f0d978", "#a494c8", "#b94c5b", "#79aace", "#a46122", "#a4c55a", "#e7a5c1",
+    ];
+    const mimeTypes = [...new Set([...config.mimetypes, ...Object.keys(counts.mimetypes)])].sort();
+    const mimeColors = new Map(mimeTypes.map((name, index) => {
+        const color = palette[index] ?? `hsl(${index * 137.508 % 360}, 52%, ${45 + index % 4 * 8}%)`;
+        return [name, color];
+    }));
+    const number = new Intl.NumberFormat();
+    const shortDate = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", timeZone: "UTC" });
+    const activity = document.getElementById("decoded-activity");
+    const charts = new Map();
+    const resizeObserver = new ResizeObserver(entries => {
+        for (const { target } of entries) {
+            charts.get(target).resize();
+        }
+    });
 
-				{% if  metas|length != 0 %}
-						{% if date_from|string == date_to|string %}
-							<h3> {{ date_from }} Decoded files: </h3>
-						{% else %}
-							<h3> {{ date_from }} to {{ date_to }} Decoded files: </h3>
-						{% endif %}
-						<table id="tableb64" class="table table-striped table-bordered">
-							<thead class="bg-dark text-white">
-								<tr>
-										<th>estimated type</th>
-										<th>hash</th>
-										<th>first seen</th>
-										<th>last seen</th>
-										<th>nb item</th>
-										<th>size</th>
-										<th>Virus Total</th>
-										<th>Sparkline</th>
-								</tr>
-							</thead>
-							<tbody style="font-size: 15px;">
-							{% for meta in metas %}
-									<tr>
-										<td>
-                                            <svg height="26" width="26">
-											<g class="nodes">
-												<circle cx="13" cy="13" r="13" fill="{{ meta['icon']['color'] }}"></circle>
-												<text x="13" y="13" text-anchor="middle" dominant-baseline="central" class="graph_node_icon {{ meta['icon']['style'] }}" font-size="16px">{{ meta['icon']['icon'] }}</text>
-											</g>
-										</svg>&nbsp;&nbsp;{{ meta['mimetype'] }}
-                                        </td>
-										<td><a target="_blank" href="{{ url_for('correlation.show_correlation') }}?type=decoded&id={{ meta['id'] }}">{{ meta['id'] }}</a></td>
-										<td>{{ meta['first_seen'] }}</td>
-										<td>{{ meta['last_seen'] }}</td>
-										<td>{{ meta['nb_seen'] }}</td>
-										<td>{{ meta['size'] }}</td>
-										<td>
-											{% if  vt_enabled %}
-												{% if not meta['vt'] %}
-													<darkbutton_{{ meta['id'] }}>
-														<button id="submit_vt_{{ meta['id'] }}" class="btn btn-secondary" style="font-size: 14px;" onclick="sendFileToVT('{{ meta['id'] }}')">
-															<i class="fas fa-paper-plane"></i>&nbsp;Send this file to VT
-														</button>
-													</darkbutton_{{ meta['id'] }}>
-												{% else %}
-													<a class="btn btn-secondary" target="_blank" href="{{ meta['vt']['link'] }}" style="font-size: 14px;"><i class="fas fa-link"></i>&nbsp;VT Report</a>
-												{% endif %}
-												<button class="btn btn-outline-dark" onclick="updateVTReport('{{ meta['id'] }}')" style="font-size: 14px;">
-													<span id="report_vt_{{ meta['id'] }}"><i class="fas fa-sync-alt"></i>&nbsp;{{ meta['vt']['report'] }}</span>
-												</button>
-												{% else %}
-													Virus Total submission is disabled
-												{% endif %}
+    function dashboardURL(filters) {
+        const params = new URLSearchParams();
+        const values = {
+            date_from: config.dateFrom,
+            date_to: config.dateTo,
+            mimetype: config.mimetype,
+            algo: config.algo,
+            show: config.show,
+            ...filters,
+        };
+        for (const [key, value] of Object.entries(values)) {
+            if (value) {
+                params.set(key, value);
+            }
+        }
+        return config.url + "?" + params.toString();
+    }
 
-										</td>
-										<td id="sparklines_{{ meta['id'] }}" style="text-align:center;"></td>
-									</tr>
-							{% endfor %}
-							</tbody>
-						</table>
-                {% else %}
-						{% if show_decoded %}
-							{% if date_from|string == date_to|string %}
-							<h3> {{ date_from }}, No Decoded</h3>
-							{% else %}
-							<h3> {{ date_from }} to {{ date_to }}, No Decodeds</h3>
-							{% endif %}
-						{% endif %}
-                {% endif %}
-				</div>
+    function dateLabel(date) {
+        return shortDate.format(new Date(Date.UTC(Number(date.slice(0, 4)), Number(date.slice(4, 6)) - 1, Number(date.slice(6)))));
+    }
 
-			</div>
-		</div>
-	</div>
+    function chartFor(element) {
+        const chart = echarts.init(element, null, { renderer: "svg" });
+        charts.set(element, chart);
+        resizeObserver.observe(element);
+        return chart;
+    }
 
-<script>
-    var chart = {};
-    $(document).ready(function(){
-        $("#page-Decoded").addClass("active");
-        $("#nav_dashboard").addClass("active");
+    function breakdown(totals, key) {
+        return Object.entries(totals)
+            .filter(([name, count]) => count > 0 && (key === "mimetype" || Object.hasOwn(encodingLabels, name)))
+            .sort(([nameA, countA], [nameB, countB]) => countB - countA || nameA.localeCompare(nameB))
+            .map(([name, value]) => ({
+                name,
+                value,
+                label: key === "mimetype" ? name : encodingLabels[name],
+                color: key === "mimetype" ? mimeColors.get(name) : encodingColors[name],
+            }));
+    }
 
-        $('#date-range-from').dateRangePicker({
-            separator : ' to ',
-            getValue: function()
-            {
-                if ($('#date-range-from-input').val() && $('#date-range-to').val() )
-                    return $('#date-range-from-input').val() + ' to ' + $('#date-range-to').val();
-                else
-                    return '';
+    function filterLink(entry, key, showCount = true) {
+        const link = document.createElement("a");
+        const selected = config[key] === entry.name;
+        const swatch = document.createElement("span");
+        const label = document.createElement("span");
+        link.className = "decoded-legend-link";
+        link.href = dashboardURL({ [key]: selected ? null : entry.name });
+        link.dataset.value = entry.name;
+        if (selected) {
+            link.setAttribute("aria-current", "true");
+        }
+        swatch.className = "decoded-type-swatch";
+        swatch.style.backgroundColor = entry.color;
+        swatch.setAttribute("aria-hidden", "true");
+        label.textContent = entry.label;
+        link.append(swatch, label);
+        if (showCount) {
+            const count = document.createElement("span");
+            count.className = "decoded-legend-count";
+            count.textContent = number.format(entry.value);
+            link.append(count);
+        }
+        return link;
+    }
+
+    function appendLegend(legend, entries, key, showCount = true) {
+        for (const entry of entries) {
+            const item = document.createElement("li");
+            item.append(filterLink(entry, key, showCount));
+            legend.append(item);
+        }
+    }
+
+    function noData(element) {
+        const message = document.createElement("p");
+        message.className = "decoded-hint";
+        message.textContent = "No decoded files match the selected filters.";
+        element.append(message);
+    }
+
+    function renderSingleDay() {
+        const key = config.mimetype ? "algo" : "mimetype";
+        const entries = breakdown(config.mimetype ? counts.encodings : counts.daily[0].counts, key);
+        activity.classList.add("decoded-chart-single");
+        if (!entries.length) {
+            noData(activity);
+            return;
+        }
+        const list = document.createElement("ul");
+        list.className = "decoded-ranked";
+        list.setAttribute("aria-label", config.mimetype ? "Encodings for the selected date and file type" : "MIME types for the selected date");
+        for (const entry of entries) {
+            const item = document.createElement("li");
+            const link = filterLink(entry, key);
+            const track = document.createElement("span");
+            const bar = document.createElement("span");
+            track.className = "decoded-ranked-track";
+            track.setAttribute("aria-hidden", "true");
+            bar.style.width = 100 * entry.value / entries[0].value + "%";
+            bar.style.backgroundColor = entry.color;
+            track.append(bar);
+            link.insertBefore(track, link.lastElementChild);
+            item.append(link);
+            list.append(item);
+        }
+        activity.append(list);
+    }
+
+    function renderTimeline() {
+        const dates = counts.daily.map(day => day.date);
+        const displayedTypes = new Set(counts.daily.flatMap(day => Object.keys(day.counts)));
+        const types = mimeTypes.filter(name => displayedTypes.has(name));
+        if (!types.length) {
+            activity.classList.add("decoded-chart-single");
+            noData(activity);
+            return;
+        }
+
+        const totals = counts.daily.map(day => Object.values(day.counts).reduce((sum, value) => sum + value, 0));
+        const legend = document.getElementById("decoded-activity-legend");
+        appendLegend(legend, types.map(name => ({ name, label: name, color: mimeColors.get(name) })), "mimetype", false);
+        legend.hidden = false;
+
+        const dayLinks = document.createElement("nav");
+        dayLinks.className = "decoded-day-links";
+        dayLinks.setAttribute("aria-label", "View decoded activity for one day");
+        for (const [index, date] of dates.entries()) {
+            const link = document.createElement("a");
+            link.href = dashboardURL({ date_from: date, date_to: date });
+            link.textContent = dateLabel(date) + " · " + number.format(totals[index]);
+            dayLinks.append(link);
+        }
+        activity.after(dayLinks);
+
+        const series = types.map(name => ({
+            name,
+            type: "bar",
+            stack: "decoded",
+            barMaxWidth: 210,
+            itemStyle: { color: mimeColors.get(name) },
+            data: counts.daily.map(day => day.counts[name] ?? 0),
+        }));
+        series.push({
+            id: "day-totals",
+            type: "scatter",
+            symbol: "rect",
+            symbolSize: [54, 22],
+            symbolOffset: [0, -13],
+            itemStyle: { color: "transparent" },
+            label: {
+                show: true,
+                position: "inside",
+                color: "#234799",
+                fontWeight: 600,
+                formatter: ({ value }) => number.format(value[1]),
             },
-            setValue: function(s,s1,s2)
-            {
-                $('#date-range-from-input').val(s1);
-                $('#date-range-to-input').val(s2);
+            tooltip: { show: false },
+            data: dates.map((date, index) => [date, totals[index]]).filter(([, total]) => total > 0),
+            z: 5,
+        });
+
+        const chart = chartFor(activity);
+        chart.setOption({
+            animation: false,
+            grid: { top: 28, left: 3, right: 12, bottom: 5, containLabel: true },
+            xAxis: {
+                type: "category",
+                data: dates,
+                triggerEvent: true,
+                axisLabel: { color: "#234799", formatter: dateLabel },
+            },
+            yAxis: { type: "value", minInterval: 1, axisLabel: { formatter: value => number.format(value) } },
+            tooltip: {
+                trigger: "item",
+                confine: true,
+                renderMode: "richText",
+                formatter: point => point.seriesName + "\n" + dateLabel(point.name) + " · " + number.format(point.value),
+            },
+            series,
+        });
+        chart.on("click", point => {
+            if (point.componentType === "xAxis") {
+                window.location.assign(dashboardURL({ date_from: point.value, date_to: point.value }));
+            } else if (point.seriesType === "scatter") {
+                window.location.assign(dashboardURL({ date_from: point.value[0], date_to: point.value[0] }));
+            } else if (point.seriesType === "bar") {
+                window.location.assign(dashboardURL({ date_from: point.name, date_to: point.name, mimetype: point.seriesName }));
             }
         });
-        $('#date-range-to').dateRangePicker({
-            separator : ' to ',
-            getValue: function()
-            {
-                if ($('#date-range-from-input').val() && $('#date-range-to').val() )
-                    return $('#date-range-from-input').val() + ' to ' + $('#date-range-to').val();
-                else
-                    return '';
+    }
+
+    function renderPie(encoding) {
+        const key = encoding ? "algo" : "mimetype";
+        const id = encoding ? "encoding" : "mime";
+        const entries = breakdown(encoding ? counts.encodings : counts.mimetypes, key).slice(0, 5);
+        const element = document.getElementById("decoded-" + id + "-pie");
+        const legend = document.getElementById("decoded-" + id + "-legend");
+        if (!entries.length) {
+            element.hidden = true;
+            legend.hidden = true;
+            noData(element.parentElement);
+            return;
+        }
+        appendLegend(legend, entries, key);
+        const total = entries.reduce((sum, entry) => sum + entry.value, 0);
+        const chart = chartFor(element);
+        chart.setOption({
+            animation: false,
+            tooltip: { trigger: "item", renderMode: "richText", formatter: point => point.name + "\n" + number.format(point.value) },
+            graphic: {
+                type: "text",
+                left: "center",
+                top: "middle",
+                silent: true,
+                style: { text: number.format(total), fontWeight: 600, fontSize: 13, fill: "#17243a" },
             },
-            setValue: function(s,s1,s2)
-            {
-                $('#date-range-from-input').val(s1);
-                $('#date-range-to-input').val(s2);
+            series: [{
+                type: "pie",
+                radius: ["59%", "96%"],
+                label: { show: false },
+                data: entries.map(entry => ({
+                    name: entry.label,
+                    value: entry.value,
+                    itemStyle: { color: entry.color },
+                })),
+            }],
+        });
+        chart.on("click", point => {
+            const selected = entries[point.dataIndex].name;
+            window.location.assign(dashboardURL({ [key]: config[key] === selected ? null : selected }));
+        });
+    }
+
+    function initTable(table) {
+        for (const swatch of table.querySelectorAll("[data-mimetype]")) {
+            swatch.style.backgroundColor = mimeColors.get(swatch.dataset.mimetype) ?? "#788395";
+        }
+        for (const time of table.querySelectorAll("time[datetime]")) {
+            time.textContent = Number.isFinite(Date.parse(time.dateTime)) ? formatDate(time.dateTime, true) : "—";
+        }
+        const api = $(table).DataTable({
+            dom: "t",
+            pageLength: 25,
+            autoWidth: false,
+            order: [[4, "desc"]],
+            columnDefs: [{ targets: "_all", orderable: false }],
+        });
+        const filter = document.getElementById("decoded-result-filter");
+        const sort = document.getElementById("decoded-result-sort");
+        const pageSize = document.getElementById("decoded-page-size");
+        const countLabel = document.getElementById("decoded-result-count");
+        const status = document.getElementById("decoded-results-status");
+        const tableContainer = document.getElementById("decoded-results-table");
+        const headers = table.querySelectorAll("[data-sort-field]");
+        const pagers = document.querySelectorAll("#decoded-file-results [data-result-pager]");
+        document.getElementById("decoded-result-period").textContent = "Observed " + rangeLabel(isoDate(config.dateFrom), isoDate(config.dateTo));
+
+        function draw() {
+            const { recordsDisplay, recordsTotal, start, end, page, pages } = api.page.info();
+            const count = recordsDisplay === recordsTotal
+                ? number.format(recordsTotal)
+                : number.format(recordsDisplay) + " of " + number.format(recordsTotal);
+            countLabel.textContent = count + (recordsTotal === 1 ? " file" : " files");
+            status.hidden = recordsDisplay !== 0;
+            tableContainer.hidden = recordsDisplay === 0;
+
+            const [column, direction] = api.order()[0];
+            sort.value = column + ":" + direction;
+            for (const header of headers) {
+                const active = Number(header.dataset.sortField) === column;
+                const arrow = header.querySelector("i");
+                arrow.hidden = !active;
+                if (active) {
+                    header.setAttribute("aria-sort", direction === "asc" ? "ascending" : "descending");
+                    arrow.className = "fas " + (direction === "asc" ? "fa-arrow-up" : "fa-arrow-down");
+                } else {
+                    header.removeAttribute("aria-sort");
+                }
             }
+
+            const first = Math.max(0, Math.min(page - 2, pages - 5));
+            const last = Math.min(first + 5, pages);
+            for (const pager of pagers) {
+                pager.hidden = pages <= 1;
+                if (pager.hidden) {
+                    continue;
+                }
+                pager.querySelector("[data-page-range]").textContent = number.format(start + 1) + "–" + number.format(end) + " of " + number.format(recordsDisplay);
+                for (const button of pager.querySelectorAll("[data-page-action]")) {
+                    button.disabled = ["first", "previous"].includes(button.dataset.pageAction) ? page === 0 : page === pages - 1;
+                }
+                const numbers = document.createDocumentFragment();
+                for (let index = first; index < last; index += 1) {
+                    const button = numbers.appendChild(document.createElement("button"));
+                    button.type = "button";
+                    button.dataset.page = index;
+                    button.classList.toggle("pager-outer-page", Math.abs(index - page) > 1);
+                    button.textContent = number.format(index + 1);
+                    button.setAttribute("aria-label", "Page " + button.textContent);
+                    button.setAttribute("aria-controls", table.id);
+                    if (index === page) {
+                        button.setAttribute("aria-current", "page");
+                    }
+                }
+                pager.querySelector("[data-page-buttons]").replaceChildren(numbers);
+            }
+
+        }
+
+        filter.addEventListener("input", () => {
+            api.search(filter.value).draw();
         });
-        {% if date_from %}
-            $('#date-range-from').val("{{ date_from[0:4] }}-{{ date_from[4:6] }}-{{ date_from[6:8] }}");
-        {% endif %}
-        {% if date_to %}
-            $('#date-range-to').val("{{ date_to[0:4] }}-{{ date_to[4:6] }}-{{ date_to[6:8] }}");
-        {% endif %}
-
-        $('#tableb64').DataTable({
-            "aLengthMenu": [[5, 10, 15, -1], [5, 10, 15, "All"]],
-            "iDisplayLength": 10,
-            "order": [[ 3, "desc" ]]
+        sort.addEventListener("change", () => {
+            const [column, direction] = sort.value.split(":");
+            api.order([Number(column), direction]).draw();
         });
+        pageSize.addEventListener("change", () => {
+            api.page.len(Number(pageSize.value)).draw();
+        });
+        for (const header of headers) {
+            header.querySelector("button").addEventListener("click", () => {
+                const column = Number(header.dataset.sortField);
+                const [active, direction] = api.order()[0];
+                api.order([column, column === active && direction === "asc" ? "desc" : "asc"]).draw();
+            });
+        }
+        for (const pager of pagers) {
+            pager.addEventListener("click", event => {
+                const button = event.target.closest("button");
+                if (!button) {
+                    return;
+                }
+                if (button.dataset.pageAction) {
+                    api.page(button.dataset.pageAction).draw("page");
+                } else {
+                    api.page(Number(button.dataset.page)).draw("page");
+                    pager.querySelector('[aria-current="page"]')?.focus({ preventScroll: true });
+                }
+            });
+        }
+        api.on("draw", draw);
+        draw();
+    }
 
-					{% if  mimetype %}
-					chart.stackBarChart =barchart_type_stack("{{ url_for('objects_decoded.barchart_json') }}?date_from={{date_from}}&date_to={{date_to}}&mimetype={{mimetype}}", 'id');
-					{% elif date_from==date_to and date_from %}
-					chart.stackBarChart =barchart_type_stack("{{ url_for('objects_decoded.barchart_json') }}?date_from={{date_from}}&date_to={{date_from}}", 'id');
-					{% else %}
-					chart.stackBarChart = barchart_type_stack("{{ url_for('objects_decoded.barchart_json') }}?date_from={{date_from}}&date_to={{date_to}}", 'id');
-					{% endif %}
+    function isoDate(date) {
+        return date.slice(0, 4) + "-" + date.slice(4, 6) + "-" + date.slice(6);
+    }
 
-					draw_pie_chart("pie_chart_encoded" ,"{{ url_for('objects_decoded.decoder_pie_chart_json') }}?date_from={{date_from}}&date_to={{date_to}}&mimetype={{mimetype}}", "{{ url_for('objects_decoded.decodeds_dashboard') }}?date_from={{date_from}}&date_to={{date_to}}&mimetype={{type}}");
-					draw_pie_chart("pie_chart_top5_types" ,"{{ url_for('objects_decoded.mimetype_pie_chart_json') }}?date_from={{date_from}}&date_to={{date_to}}&mimetype={{mimetype}}", "{{ url_for('objects_decoded.decodeds_dashboard') }}?date_from={{date_from}}&date_to={{date_to}}");
-
-					chart.onResize();
-					$(window).on("resize", function() {
-							chart.onResize();
-					});
-  });
-
-function toggle_sidebar(){
-	if($('#nav_menu').is(':visible')){
-		$('#nav_menu').hide();
-		$('#side_menu').removeClass('border-right')
-		$('#side_menu').removeClass('col-lg-2')
-		$('#core_content').removeClass('col-lg-10')
-	}else{
-		$('#nav_menu').show();
-		$('#side_menu').addClass('border-right')
-		$('#side_menu').addClass('col-lg-2')
-		$('#core_content').addClass('col-lg-10')
-	}
-}
-</script>
-
-<script>
-	function updateVTReport(hash) {
-		//updateReport
-		$.getJSON("{{ url_for('objects_decoded.refresh_vt_report') }}?id="+hash,
-			function(data) {
-				content = '<i class="fas fa-sync-alt"></i> ' +data['report']
-				$( "#report_vt_"+hash ).html(content);
-		});
-	}
-
-	function sendFileToVT(hash) {
-		//send file to vt
-		$.getJSON("{{ url_for('objects_decoded.send_to_vt') }}?id="+hash,
-			function(data) {
-				var content = '<a id="submit_vt_'+hash+'" class="btn btn-primary" target="_blank" href="'+ data['link'] +'"><i class="fa fa-link"> '+ ' VT Report' +'</i></a>';
-				$('#submit_vt_'+hash).remove();
-				$('darkbutton_'+hash).append(content);
-		});
-	}
-</script>
-
-<script>
-	{% for meta in metas %}
-    sparkline("sparklines_{{ meta['id'] }}", {{ meta['sparkline'] }}, {});
-	{% endfor %}
-</script>
-
-<script>
-var margin = {top: 20, right: 100, bottom: 55, left: 45},
-				width  = 1000 - margin.left - margin.right,
-				height = 500  - margin.top  - margin.bottom;
-var x = d3.scaleBand().rangeRound([0, width]).padding(0.1);
-
-var y = d3.scaleLinear().rangeRound([height, 0]);
-
-var xAxis = d3.axisBottom(x);
-
-var yAxis = d3.axisLeft(y);
-
-var color = d3.scaleOrdinal(d3.schemeSet3);
-
-var svg = d3.select("#barchart_type").append("svg")
-				.attr("id", "thesvg")
-				.attr("viewBox", "0 0 1000 500")
-				.attr("width",  width  + margin.left + margin.right)
-				.attr("height", height + margin.top  + margin.bottom)
-			.append("g")
-				.attr("transform", "translate(" + margin.left + "," + margin.top + ")");
-
-function barchart_type_stack(url, id) {
-
-  d3.json(url)
-    .then(function(data){
-
-			var labelVar = 'date';  //A
-		  var varNames = d3.keys(data[0])
-		      .filter(function (key) { return key !== labelVar;}); //B
-
-		  data.forEach(function (d) { //D
-		    var y0 = 0;
-		    d.mapping = varNames.map(function (name) {
-		      return {
-		        name: name,
-		        label: d[labelVar],
-		        y0: y0,
-		        y1: y0 += +d[name]
-		      };
-		    });
-		    d.total = d.mapping[d.mapping.length - 1].y1;
-		  });
-
-		  x.domain(data.map(function (d) { return (d.date); })); //E
-		  y.domain([0, d3.max(data, function (d) { return d.total; })]);
-
-			svg.append("g")
-        .attr("class", "x axis")
-        .attr("transform", "translate(0," + height + ")")
-        .call(xAxis)
-				.selectAll("text")
-					.attr("class", "bar")
-					{% if  date_from|string == date_to|string and mimetype is none %}
-						.on("click", function (d) { window.location.href = "{{ url_for('objects_decoded.decodeds_dashboard') }}?date_from={{date_from}}&date_to={{date_to}}&mimetype="+d })
-						.attr("transform", "rotate(-18)" )
-					{% elif  date_from|string == date_to|string and mimetype is not none %}
-						.on("click", function (d) { window.location.href = "{{ url_for('objects_decoded.decodeds_dashboard') }}?date_from="+d+'&date_to='+d })
-						.attr("transform", "rotate(-18)" )
-					{% else %}
-						.on("click", function (d) { window.location.href = "{{ url_for('objects_decoded.decodeds_dashboard') }}?date_from="+d+'&date_to='+d })
-						.attr("transform", "rotate(-40)" )
-					{% endif %}
-					.style("text-anchor", "end");
-
-    	svg.append("g")
-        .attr("class", "y axis")
-        .call(yAxis)
-      	.append("text")
-        	.attr("transform", "rotate(-90)")
-        	.attr("y", 6)
-        	.attr("dy", ".71em")
-        	.style("text-anchor", "end");
-
-			var selection = svg.selectAll(".series")
-		    .data(data)
-		    .enter().append("g")
-		      .attr("class", "series")
-		      .attr("transform", function (d) { return "translate(" + x((d.date)) + ",0)"; });
-
-			selection.selectAll("rect")
-	      .data(function (d) { return d.mapping; })
-	    .enter().append("rect")
-				.attr("class", "bar_stack")
-	      .attr("width", x.bandwidth())
-	      .attr("y", function (d) { return y(d.y1); })
-	      .attr("height", function (d) { return y(d.y0) - y(d.y1); })
-	      .style("fill", function (d) { return color(d.name); })
-	      .style("stroke", "grey")
-	      .on("mouseover", function (d) { showPopover.call(this, d); })
-				.on("mouseout", function (d) { removePopovers(); })
-				{% if  date_from|string == date_to|string and mimetype is none %}
-					.on("click", function(d){ window.location.href = "{{ url_for('objects_decoded.decodeds_dashboard') }}" +'?date_from={{date_from}}&date_to={{date_to}}&mimetype='+d.label+'&algo='+d.name; });
-				{% elif  date_from|string == date_to|string and mimetype is not none %}
-					.on("click", function(d){ window.location.href = "{{ url_for('objects_decoded.decodeds_dashboard') }}" +'?mimetype={{mimetype}}&date_from='+d.label+'&date_to='+d.label+'&algo='+d.name; });
-				{% else %}
-					.on("click", function(d){ window.location.href = "{{ url_for('objects_decoded.decodeds_dashboard') }}" +'?mimetype='+ d.name +'&date_from='+d.label+'&date_to='+d.label; });
-				{% endif %}
-
-				data.forEach(function(d) {
-					if(d.total != 0){
-						svg.append("text")
-								.attr("class", "bar")
-								.attr("dy", "-.35em")
-								.attr('x', x(d.date) + x.bandwidth()/2)
-								.attr('y', y(d.total))
-								{% if  date_from|string == date_to|string and mimetype is none %}
-									.on("click", function () {window.location.href = "{{ url_for('objects_decoded.decodeds_dashboard') }}"+'?date_from={{date_from}}&date_to={{date_to}}&mimetype='+d.date })
-								{% elif  date_from|string == date_to|string and mimetype is not none %}
-									.on("click", function () {window.location.href = "{{ url_for('objects_decoded.decodeds_dashboard') }}?mimetype={{mimetype}}&date_from="+d.date+'&date_to='+d.date })
-								{% else %}
-									.on("click", function () {window.location.href = "{{ url_for('objects_decoded.decodeds_dashboard') }}"+'?date_from='+d.date+'&date_to='+d.date })
-								{% endif %}
-								.style("text-anchor", "middle")
-								.text(d.total);
-					}
-				});
-
-			drawLegend(varNames);
+    document.getElementById("page-Decoded").classList.add("active");
+    const picker = createDatePicker(document.querySelector("main"), {
+        today: isoDate(config.today),
+        onSelect(start, end) {
+            window.location.assign(dashboardURL({ date_from: start.replaceAll("-", ""), date_to: end.replaceAll("-", "") }));
+        },
     });
-
-}
-
-function drawLegend (varNames) {
-    var legend = svg.selectAll(".legend")
-        .data(varNames.slice().reverse())
-      .enter().append("g")
-        .attr("class", "legend")
-        .attr("transform", function (d, i) { return "translate(0," + i * 20 + ")"; });
-
-    legend.append("rect")
-        .attr("x", 943)
-        .attr("width", 10)
-        .attr("height", 10)
-        .style("fill", color)
-        .style("stroke", "grey");
-
-    legend.append("text")
-				.attr("class", "svgText")
-        .attr("x", 941)
-        .attr("y", 6)
-        .attr("dy", ".35em")
-        .style("text-anchor", "end")
-        .text(function (d) { return d; });
-}
-
-function removePopovers () {
-    $('.popover').each(function() {
-      $(this).remove();
+    picker.update(isoDate(config.dateFrom), isoDate(config.dateTo));
+    document.getElementById("lookup-open").addEventListener("click", () => {
+        document.getElementById("decoded-lookup").showModal();
     });
-  }
+    const mimeSelect = document.getElementById("decoded-mimetype");
+    if (mimeSelect) {
+        mimeSelect.addEventListener("change", () => mimeSelect.form.requestSubmit());
+    }
+    if (config.dateFrom === config.dateTo) {
+        renderSingleDay();
+    } else {
+        renderTimeline();
+    }
+    renderPie(true);
+    renderPie(false);
+    const table = document.getElementById("decoded-files-table");
+    if (table) {
+        initTable(table);
+    }
 
-function showPopover (d) {
-  $(this).popover({
-    title: "<b><span id='tooltip-id-name-bar'></span></b>",
-    placement: 'top',
-    container: 'body',
-    trigger: 'manual',
-    html : true,
-    content: function() {
-      return "<span id='tooltip-id-label'></span>" +
-            "<br/>num: <span id='tooltip-id-value-bar'></span>"; }
-  });
-  $(this).popover('show');
-  $("#tooltip-id-name-bar").text(d.name);
-  $("#tooltip-id-label").text(d.label);
-  $("#tooltip-id-value-bar").text(d3.format(",")(d.value ? d.value: d.y1 - d.y0));
-}
-
-chart.onResize = function () {
-    var aspect = 1000 / 500, chart = $("#thesvg");
-    var targetWidth = chart.parent().width();
-    chart.attr("width", targetWidth);
-    chart.attr("height", targetWidth / aspect);
-  }
-
-window.chart = chart;
-
+});
 </script>
-
-<script>
-function draw_pie_chart(id, url_json, pie_on_click_url) {
-
-		var width_pie = 200;
-		var height_pie = 200;
-		var padding_pie = 10;
-		var opacity_pie = .8;
-
-		var radius_pie = Math.min(width_pie - padding_pie, height_pie - padding_pie) / 2;
-		//var color_pie = d3.scaleOrdinal(d3.schemeCategory10);
-		var color_pie = d3.scaleOrdinal(d3.schemeSet3);
-
-		var div_pie = d3.select("body").append("div")
-				.attr("class", "tooltip")
-				.style("opacity", 0);
-
-		var svg_pie = d3.select("#"+id)
-				.append('svg')
-				.attr("width", '100%')
-				.attr("height", '100%')
-				.attr('viewBox','0 0 '+Math.min(width_pie,height_pie) +' '+Math.min(width_pie,height_pie) )
-				.attr('preserveAspectRatio','xMinYMin')
-
-
-		var g_pie = svg_pie.append('g')
-				.attr('transform', 'translate(' + (width_pie/2) + ',' + (height_pie/2) + ')');
-
-		var arc_pie = d3.arc()
-				.innerRadius(0)
-				.outerRadius(radius_pie);
-
-		d3.json(url_json)
-			.then(function(data){
-
-			var pie_pie = d3.pie()
-					.value(function(d) { return d.value; })
-					.sort(null);
-
-			var path_pie = g_pie.selectAll('path')
-				  .data(pie_pie(data))
-				  .enter()
-				  .append("g")
-				  .append('path')
-				  .attr('d', arc_pie)
-				  .attr('fill', (d,i) => color_pie(i))
-					.attr('class', 'pie_path')
-					.on("mouseover", mouseovered_pie)
-					.on("mouseout", mouseouted_pie)
-					.on("click", function (d) {window.location.href = pie_on_click_url+d.data.name })
-				  .style('opacity', opacity_pie)
-				  .style('stroke', 'white');
-			});
-
-
-		function mouseovered_pie(d) {
-      //remove old content
-      $("#tooltip-id-name").remove();
-      $("#tooltip-id-value").remove();
-
-			// tooltip
-			var content;
-
-			content = "<b><span id='tooltip-id-name'></span></b><br/>"+
-								"<br/>"+
-								"<i>Decoded</i>: <span id='tooltip-id-value'></span><br/>"
-
-			div_pie.transition()
-				.duration(200)
-				.style("opacity", .9);
-			div_pie.html(content)
-				.style("left", (d3.event.pageX) + "px")
-				.style("top", (d3.event.pageY - 28) + "px");
-
-      $("#tooltip-id-name").text(d.data.name);
-      $("#tooltip-id-value").text(d.data.value);
-		}
-
-		function mouseouted_pie() {
-			div_pie.transition()
-				.duration(500)
-				.style("opacity", 0);
-		}
-}
-
-</script>
-
-
-
-<script>
-function barchart_type(url, id) {
-
-
-  var margin = {top: 20, right: 20, bottom: 70, left: 40};
-
-  var width = 960 - margin.left - margin.right;
-  var height = 500 - margin.top - margin.bottom;
-
-  var x = d3.scaleBand().rangeRound([0, width]).padding(0.1);
-  var y = d3.scaleLinear().rangeRound([height, 0]);
-
-  var xAxis = d3.axisBottom(x)
-    //.tickFormat(d3.time.format("%Y-%m"));
-
-  var yAxis = d3.axisLeft(y)
-    .ticks(10);
-
-/*var svg = d3.select(id).append("svg")
-      .attr("width", width + margin.left + margin.right)
-      .attr("height", height + margin.top + margin.bottom)
-			.attr("id", "thesvg")
-      .append("g")
-        .attr("transform",
-          "translate(" + margin.left + "," + margin.top + ")");*/
-
-
-  d3.json(url)
-    .then(function(data){
-
-        data.forEach(function(d) {
-          d.value = +d.value;
-        });
-
-				x.domain(data.map(function(d) { return d.date; }));
-        y.domain([0, d3.max(data, function(d) { return d.value; })]);
-
-        var label = svg.append("g")
-            .attr("class", "x axis")
-            .attr("transform", "translate(0," + height + ")")
-            .call(xAxis)
-          .selectAll("text")
-            .style("text-anchor", "end")
-            .attr("dx", "-.8em")
-            .attr("dy", "-.55em")
-						{% if  date_from == date_to and date_from %}
-						.attr("transform", "rotate(-20)" );
-						{% else %}
-						.attr("transform", "rotate(-70)" )
-						.attr("class", "bar")
-						.on("click", function (d) { window.location.href = "{{ url_for('objects_decoded.decodeds_dashboard') }}"+'?date_from='+d+'&date_to='+d });
-						{% endif %}
-
-        svg.append("g")
-            .attr("class", "y axis")
-            .call(yAxis)
-          .append("text")
-            .attr("transform", "rotate(-90)")
-            .attr("y", 6)
-            .attr("dy", ".71em")
-            .style("text-anchor", "end")
-            .text("Value ($)");
-
-        var bar = svg.selectAll("bar")
-            .data(data)
-          .enter().append("rect")
-            .attr("class", "bar")
-            //.style("fill", "steelblue")
-						.attr("x", function(d) { return x(d.date); })
-            .attr("width", x.bandwidth())
-            .attr("y", function(d) { return y(d.value); })
-            .attr("height", function(d) { return height - y(d.value); })
-						{% if mimetype %}
-            .on("click", function(d){ window.location.href = "{{ url_for('objects_decoded.decodeds_dashboard') }}" +'?mimetype={{mimetype}}&date_from='+ d.date +'&date_to='+ d.date; });
-						{% endif  %}
-						{% if  date_from == date_to and date_from %}
-						.on("click", function(d){ window.location.href = "{{ url_for('objects_decoded.decodeds_dashboard') }}" +'?mimetype='+d.date+'&date_from={{ date_from }}&date_to={{ date_from }}'; });
-						{% endif  %}
-
-
-        data.forEach(function(d) {
-          if(d.value != 0){
-            svg.append("text")
-                .attr("class", "bar")
-                .attr("dy", "-.35em")
-                //.text(function(d) { return d.value; });
-                .text(d.value)
-								.style("text-anchor", "middle")
-								.attr('x', x(d.date) + x.bandwidth()/2)
-                .attr('y', y(d.value));
-          }
-        });
-
-    });
-
-}
-</script>
-
-
 </body>
-
 </html>
