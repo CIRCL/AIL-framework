@@ -96,7 +96,7 @@ class Titles(AbstractDaterangeObjects):
 
     def get_link(self, flask_context=False):
         if flask_context:
-            url = url_for('objects_title.objects_titles')
+            url = url_for('objects_browse.browse', obj_type='title')
         else:
             url = f'{baseurl}/objects/titles'
         return url

@@ -101,7 +101,7 @@ class Etags(AbstractDaterangeObjects):
 
     def get_link(self, flask_context=False):
         if flask_context:
-            url = url_for('objects_etag.objects_etags')
+            url = url_for('objects_browse.browse', obj_type='etag')
         else:
             url = f'{baseurl}/objects/etags'
         return url

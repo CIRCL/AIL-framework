@@ -10,7 +10,7 @@ import os
 import sys
 import json
 
-from flask import render_template, jsonify, request, Blueprint, redirect, url_for, Response, abort, send_file, send_from_directory
+from flask import render_template, request, Blueprint, redirect, url_for, Response, abort, send_from_directory
 from flask_login import login_required, current_user
 
 # Import Role_Manager
@@ -24,15 +24,14 @@ from lib.objects import PDFs
 from lib import Language
 from lib import Tag
 from lib import ail_users
-from packages import Date
 
 from blueprints.objects_browse import browse_objects
 
 # ============ BLUEPRINT ============
 objects_pdf = Blueprint('objects_pdf', __name__, template_folder=os.path.join(os.environ['AIL_FLASK'], 'templates/objects/pdf'))
 
+
 # ============ VARIABLES ============
-bootstrap_label = ['primary', 'success', 'danger', 'warning', 'info']
 
 # ============ FUNCTIONS ============
 def create_json_response(data, status_code):
@@ -134,25 +133,3 @@ def pdf_extract_markdown():
 @login_read_only
 def objects_pdfs():
     return browse_objects('pdf')
-
-
-@objects_pdf.route("/objects/pdfs/post", methods=['POST'])
-@login_required
-@login_read_only
-def objects_pdfs_post():
-    date_from = request.form.get('date_from')
-    date_to = request.form.get('date_to')
-    show_objects = request.form.get('show_objects')
-    return redirect(url_for('objects_pdf.objects_pdfs', date_from=date_from, date_to=date_to, show_objects=show_objects))
-
-
-@objects_pdf.route("/objects/pdfs/range/json", methods=['GET'])
-@login_required
-@login_read_only
-def objects_pdfs_range_json():
-    date_from = request.args.get('date_from')
-    date_to = request.args.get('date_to')
-    date = Date.sanitise_date_range(date_from, date_to)
-    date_from = date['date_from']
-    date_to = date['date_to']
-    return jsonify(PDFs.PDFs().api_get_chart_nb_by_daterange(date_from, date_to))

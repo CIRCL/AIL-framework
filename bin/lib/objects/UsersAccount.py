@@ -364,11 +364,7 @@ class UserAccounts(AbstractSubtypeObjects):
         return {'fa': 'fas', 'icon': 'user-circle'}
 
     def get_link(self, flask_context=False):
-        if flask_context:
-            url = url_for('objects_subtypes.objects_dashboard_user_account')
-        else:
-            url = f'{baseurl}/objects/user-accounts'
-        return url
+        return None
 
     def sanitize_id_to_search(self, subtypes, name_to_search):
         return name_to_search

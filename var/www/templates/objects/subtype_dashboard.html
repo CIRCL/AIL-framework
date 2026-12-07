@@ -7,8 +7,6 @@
   {% set lookup_title = 'Exact name lookup' %}
 {% elif grouped or obj_type == 'cve' %}
   {% set lookup_title = 'Exact ' ~ labels.item ~ ' lookup' %}
-{% elif urls.search %}
-  {% set lookup_title = 'Search all dates' %}
 {% endif %}
 <html lang="en">
 <head>
@@ -591,14 +589,10 @@
     {% if urls.search %}
       <form class="lookup-form" method="post" action="{{ urls.search }}">
         <label class="filter">
-        <span>{{ item_title }}</span>
-        <span class="field"><input name="{{ 'object_id' if obj_type == 'cve' else 'to_search' }}" required autocomplete="off"></span>
+          <span>{{ item_title }}</span>
+          <span class="field"><input name="object_id" required autocomplete="off"></span>
         </label>
-        {% if obj_type == 'file-name' %}
-          <label><input type="checkbox" name="exact"> Exact match</label>
-          <label><input type="checkbox" name="case_sensitive"> Case sensitive</label>
-        {% endif %}
-        <button class="button button-primary" type="submit">{{ 'Find' if obj_type == 'cve' else 'Search' }}</button>
+        <button class="button button-primary" type="submit">Find</button>
       </form>
     {% else %}
       {% if grouped %}

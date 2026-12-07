@@ -381,14 +381,6 @@ class AbstractDaterangeObjects(ABC):
         for obj in self.get_iterator():
             obj._delete_field(field_name)
 
-    def api_get_chart_nb_by_daterange(self, date_from, date_to):
-        date_type = []
-        for date in Date.substract_date(date_from, date_to):
-            d = {'date': f'{date[0:4]}-{date[4:6]}-{date[6:8]}',
-                 self.type: self.get_nb_by_date(date)}
-            date_type.append(d)
-        return date_type
-
     def api_get_meta_by_daterange(self, date_from, date_to):
         date = Date.sanitise_date_range(date_from, date_to)
         return self.get_metas(self.get_by_daterange(date['date_from'], date['date_to']), options={'sparkline', 'uuid'})

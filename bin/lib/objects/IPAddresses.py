@@ -162,7 +162,7 @@ class IPs(AbstractDaterangeObjects):
 
     def get_link(self, flask_context=False):
         if flask_context:
-            url = url_for('objects_ip.objects_ips')
+            url = url_for('objects_browse.browse', obj_type='ip')
         else:
             url = f'{baseurl}/objects/ips'
         return url

@@ -1,62 +1,39 @@
 #!/usr/bin/env python3
 # -*-coding:UTF-8 -*
 
-'''
-    Blueprint Flask: crawler splash endpoints: dashboard, onion crawler ...
-'''
+"""Routes for CVEs."""
 
 import os
 import sys
-import json
 
-from flask import Flask, render_template, jsonify, request, Blueprint, redirect, url_for, Response, abort, send_file
+from flask import jsonify, request, Blueprint, redirect, abort
 from flask_login import login_required
 
 # Import Role_Manager
-from Role_Manager import login_admin, login_read_only
+from Role_Manager import login_read_only
 
 sys.path.append(os.environ['AIL_BIN'])
 ##################################
 # Import Project packages
 ##################################
 from lib.objects import Cves
-from packages import Date
 
 from blueprints.objects_browse import browse_objects
 
 # ============ BLUEPRINT ============
-objects_cve = Blueprint('objects_cve', __name__, template_folder=os.path.join(os.environ['AIL_FLASK'], 'templates/objects/cve'))
+objects_cve = Blueprint('objects_cve', __name__)
+
 
 # ============ VARIABLES ============
-bootstrap_label = ['primary', 'success', 'danger', 'warning', 'info']
-
 
 # ============ FUNCTIONS ============
+
+# ============= ROUTES ==============
 @objects_cve.route("/objects/cves", methods=['GET'])
 @login_required
 @login_read_only
 def objects_cves():
     return browse_objects('cve')
-
-@objects_cve.route("/objects/cve/post", methods=['POST'])
-@login_required
-@login_read_only
-def objects_cves_post():
-    date_from = request.form.get('date_from')
-    date_to = request.form.get('date_to')
-    show_objects = request.form.get('show_objects')
-    return redirect(url_for('objects_cve.objects_cves', date_from=date_from, date_to=date_to, show_objects=show_objects))
-
-@objects_cve.route("/objects/cve/range/json", methods=['GET'])
-@login_required
-@login_read_only
-def objects_cve_range_json():
-    date_from = request.args.get('date_from')
-    date_to = request.args.get('date_to')
-    date = Date.sanitise_date_range(date_from, date_to)
-    date_from = date['date_from']
-    date_to = date['date_to']
-    return jsonify(Cves.api_get_cves_range_by_daterange(date_from, date_to))
 
 @objects_cve.route("/objects/cve/search", methods=['POST'])
 @login_required
@@ -81,6 +58,3 @@ def objects_cve_graphline_json():
     if not cve.exists():
         abort(404)
     return jsonify(Cves.get_cve_graphline(cve_id))
-
-# ============= ROUTES ==============
-

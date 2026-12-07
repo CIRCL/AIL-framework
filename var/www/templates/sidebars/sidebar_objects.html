@@ -33,37 +33,31 @@
       		</h5>
       	  <ul class="nav flex-md-column flex-row navbar-nav justify-content-between w-100 mb-4">
               <li class="nav-item">
-                  <a class="nav-link" href="{{url_for('objects_subtypes.objects_dashboard_chat')}}" id="nav_dashboard_chat">
-                      <i class="fas fa-comments"></i>
-                      <span>Chat</span>
-                  </a>
-              </li>
-              <li class="nav-item">
                   <a class="nav-link" href="{{url_for('objects_cve.objects_cves')}}" id="nav_cve">
                       <i class="fas fa-bug"></i>
                       <span>CVE</span>
                   </a>
               </li>
               <li class="nav-item">
-                  <a class="nav-link" href="{{url_for('objects_cookie_name.objects_cookies_names')}}" id="nav_cookie_name">
+                  <a class="nav-link" href="{{url_for('objects_browse.browse', obj_type='cookie-name')}}" id="nav_cookie_name">
                       <i class="fas fa-cookie-bite"></i>
                       <span>Cookie Name</span>
                   </a>
               </li>
               <li class="nav-item">
-                  <a class="nav-link" href="{{url_for('objects_etag.objects_etags')}}" id="nav_etag">
+                  <a class="nav-link" href="{{url_for('objects_browse.browse', obj_type='etag')}}" id="nav_etag">
                       <i class="fas fa-tag" aria-hidden="true"></i>
                       <span>Etag</span>
                   </a>
               </li>
               <li class="nav-item">
-                  <a class="nav-link" href="{{url_for('objects_hhhash.objects_hhhashs')}}" id="nav_hhhash">
+                  <a class="nav-link" href="{{url_for('objects_browse.browse', obj_type='hhhash')}}" id="nav_hhhash">
                       <i class="fas fa-align-left"></i>
                       <span>HHHash</span>
                   </a>
               </li>
               <li class="nav-item">
-                  <a class="nav-link" href="{{url_for('objects_dom_hash.objects_dom_hashs')}}" id="nav_dom_hash">
+                  <a class="nav-link" href="{{url_for('objects_browse.browse', obj_type='dom-hash')}}" id="nav_dom_hash">
                       <i class="fas fa-trowel-bricks"></i>
                       <span>Dom-Hash</span>
                   </a>
@@ -81,7 +75,7 @@
                   </a>
               </li>
               <li class="nav-item">
-                  <a class="nav-link" href="{{url_for('objects_file_name.objects_files_names')}}" id="nav_file_name">
+                  <a class="nav-link" href="{{url_for('objects_browse.browse', obj_type='file-name')}}" id="nav_file_name">
                       <i class="far fa-file"></i>
                       <span>File Name</span>
                   </a>
@@ -133,19 +127,19 @@
                   </a>
               </li>
               <li class="nav-item">
-                  <a class="nav-link" href="{{url_for('objects_ssh.objects_ssh_keys')}}" id="nav_ssh_key">
+                  <a class="nav-link" href="{{url_for('objects_browse.browse', obj_type='ssh-key')}}" id="nav_ssh_key">
                       <i class="fas fa-terminal"></i>
                       <span>SSH Key</span>
                   </a>
               </li>
               <li class="nav-item">
-                  <a class="nav-link" href="{{url_for('objects_ip.objects_ips')}}" id="nav_ip">
+                  <a class="nav-link" href="{{url_for('objects_browse.browse', obj_type='ip')}}" id="nav_ip">
                       <i class="fas fa-server"></i>
                       <span>IP</span>
                   </a>
               </li>
               <li class="nav-item">
-                  <a class="nav-link" href="{{url_for('objects_title.objects_titles')}}" id="nav_title">
+                  <a class="nav-link" href="{{url_for('objects_browse.browse', obj_type='title')}}" id="nav_title">
                       <i class="fas fa-heading"></i>
                       <span>Title</span>
                   </a>
@@ -178,12 +172,6 @@
       	      <a class="nav-link" href="{{url_for('objects_subtypes.objects_dashboard_username')}}" id="nav_dashboard_username">
       	        <i class="fas fa-user"></i>
       	        <span>Username</span>
-      	      </a>
-      	    </li>
-            <li class="nav-item">
-      	      <a class="nav-link" href="{{url_for('objects_subtypes.objects_dashboard_user_account')}}" id="nav_dashboard_user_account">
-      	        <i class="fas fa-user-circle"></i>
-      	        <span>User-Account</span>
       	      </a>
       	    </li>
           </ul>

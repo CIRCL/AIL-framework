@@ -53,13 +53,8 @@ from blueprints.objects_browse import objects_browse
 from blueprints.objects_cve import objects_cve
 from blueprints.objects_decoded import objects_decoded
 from blueprints.objects_subtypes import objects_subtypes
-from blueprints.objects_title import objects_title
 from blueprints.objects_mail import objects_mail
 from blueprints.objects_gtracker import objects_gtracker
-from blueprints.objects_cookie_name import objects_cookie_name
-from blueprints.objects_etag import objects_etag
-from blueprints.objects_hhhash import objects_hhhash
-from blueprints.objects_dom_hash import objects_dom_hash
 from blueprints.chats_explorer import chats_explorer
 from blueprints.forums_explorer import forums_explorer
 from blueprints.objects_image import objects_image
@@ -67,11 +62,8 @@ from blueprints.objects_ocr import objects_ocr
 from blueprints.objects_barcode import objects_barcode
 from blueprints.objects_qrcode import objects_qrcode
 from blueprints.objects_favicon import objects_favicon
-from blueprints.objects_file_name import objects_file_name
 from blueprints.objects_pdf import objects_pdf
 from blueprints.objects_author import objects_author
-from blueprints.objects_ssh import objects_ssh
-from blueprints.objects_ip import objects_ip
 from blueprints.api_rest import api_rest
 
 
@@ -155,13 +147,8 @@ app.register_blueprint(objects_browse, url_prefix=baseUrl)
 app.register_blueprint(objects_cve, url_prefix=baseUrl)
 app.register_blueprint(objects_decoded, url_prefix=baseUrl)
 app.register_blueprint(objects_subtypes, url_prefix=baseUrl)
-app.register_blueprint(objects_title, url_prefix=baseUrl)
 app.register_blueprint(objects_mail, url_prefix=baseUrl)
 app.register_blueprint(objects_gtracker, url_prefix=baseUrl)
-app.register_blueprint(objects_cookie_name, url_prefix=baseUrl)
-app.register_blueprint(objects_etag, url_prefix=baseUrl)
-app.register_blueprint(objects_hhhash, url_prefix=baseUrl)
-app.register_blueprint(objects_dom_hash, url_prefix=baseUrl)
 app.register_blueprint(chats_explorer, url_prefix=baseUrl)
 app.register_blueprint(forums_explorer, url_prefix=baseUrl)
 app.register_blueprint(objects_image, url_prefix=baseUrl)
@@ -169,11 +156,8 @@ app.register_blueprint(objects_ocr, url_prefix=baseUrl)
 app.register_blueprint(objects_barcode, url_prefix=baseUrl)
 app.register_blueprint(objects_qrcode, url_prefix=baseUrl)
 app.register_blueprint(objects_favicon, url_prefix=baseUrl)
-app.register_blueprint(objects_file_name, url_prefix=baseUrl)
 app.register_blueprint(objects_pdf, url_prefix=baseUrl)
 app.register_blueprint(objects_author, url_prefix=baseUrl)
-app.register_blueprint(objects_ssh, url_prefix=baseUrl)
-app.register_blueprint(objects_ip, url_prefix=baseUrl)
 app.register_blueprint(search_b, url_prefix=baseUrl)
 app.register_blueprint(api_rest, url_prefix=baseUrl)
 

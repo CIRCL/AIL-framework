@@ -149,14 +149,6 @@ def search_cves_by_name(name_to_search, r_pos=False):
                 cves[cve_name]['hl-end'] = res.end()
     return cves
 
-def api_get_cves_range_by_daterange(date_from, date_to):
-    cves = []
-    for date in Date.substract_date(date_from, date_to):
-        d = {'date': f'{date[0:4]}-{date[4:6]}-{date[6:8]}',
-             'CVE': get_nb_cves_by_date(date)}
-        cves.append(d)
-    return cves
-
 def api_get_cves_meta_by_daterange(date_from, date_to):
     date = Date.sanitise_date_range(date_from, date_to)
     return get_cves_meta(get_cves_by_daterange(date['date_from'], date['date_to']), options=['sparkline'])

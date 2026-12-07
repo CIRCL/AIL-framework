@@ -19,32 +19,18 @@ from lib.objects import Decodeds
 from packages import Date
 
 # ============ BLUEPRINT ============
-objects_decoded = Blueprint('objects_decoded', __name__,
-                            template_folder=os.path.join(os.environ['AIL_FLASK'], 'templates/objects/decoded'))
+objects_decoded = Blueprint('objects_decoded', __name__)
 
 
 # ============ VARIABLES ============
 
-
 # ============ FUNCTIONS ============
 
-
 # ============= ROUTES ==============
-
-@objects_decoded.route("/objects/decodeds", methods=['GET', 'POST'])
+@objects_decoded.route("/objects/decodeds", methods=['GET'])
 @login_required
 @login_read_only
 def decodeds_dashboard():
-    if request.method == 'POST':
-        date_from = request.form.get('date_from')
-        date_to = request.form.get('date_to')
-        mimetype = request.form.get('mimetype')
-        algo = request.form.get('algo')
-        show_decoded = request.form.get('show_decoded')
-        return redirect(
-            url_for('objects_decoded.decodeds_dashboard', date_from=date_from, date_to=date_to, mimetype=mimetype,
-                    algo=algo, show=show_decoded))
-
     date_from = request.args.get('date_from')
     date_to = request.args.get('date_to')
     default_from, _, default_to = Date.get_previous_date_list(2)
@@ -129,34 +115,6 @@ def refresh_vt_report():
 
 
 # TODO
-@objects_decoded.route("/objects/decoded/algo_pie_chart/json", methods=['GET'])
-@login_required
-@login_read_only
-def decoder_pie_chart_json():
-    date_from = request.args.get('date_from')
-    date_to = request.args.get('date_to')
-    mimetype = request.args.get('mimetype')
-    return jsonify(Decodeds.api_pie_chart_decoder_json(date_from, date_to, mimetype))
-
-# TODO
-@objects_decoded.route("/objects/decoded/mimetype_pie_chart/json", methods=['GET'])
-@login_required
-@login_read_only
-def mimetype_pie_chart_json():
-    date_from = request.args.get('date_from')
-    date_to = request.args.get('date_to')
-    algo = request.args.get('algo')
-    return jsonify(Decodeds.api_pie_chart_mimetype_json(date_from, date_to, algo))
-
-@objects_decoded.route("/objects/decoded/barchart/json", methods=['GET'])
-@login_required
-@login_read_only
-def barchart_json():
-    date_from = request.args.get('date_from')
-    date_to = request.args.get('date_to')
-    mimetype = request.args.get('mimetype')
-    return jsonify(Decodeds.api_barchart_range_json(date_from, date_to , mimetype))
-
 @objects_decoded.route("/objects/decoded/graphline/json", methods=['GET'])
 @login_required
 @login_read_only

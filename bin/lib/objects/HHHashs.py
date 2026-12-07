@@ -122,7 +122,7 @@ class HHHashs(AbstractDaterangeObjects):
 
     def get_link(self, flask_context=False):
         if flask_context:
-            url = url_for('objects_hhhash.objects_hhhashs')
+            url = url_for('objects_browse.browse', obj_type='hhhash')
         else:
             url = f'{baseurl}/objects/hhhashs'
         return url

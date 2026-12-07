@@ -1,27 +1,24 @@
 #!/usr/bin/env python3
 # -*-coding:UTF-8 -*
 
-'''
-    Blueprint Flask: crawler splash endpoints: dashboard, onion crawler ...
-'''
+"""Routes for email addresses."""
 
 import json
 import os
 import sys
 
-from flask import Flask, render_template, jsonify, request, Blueprint, redirect, url_for, Response, abort, send_file
+from flask import render_template, request, Blueprint, redirect, url_for, Response
 from flask_login import login_required, current_user
 
 # Import Role_Manager
-from Role_Manager import login_admin, login_user, login_read_only
+from Role_Manager import login_user, login_read_only
 
 sys.path.append(os.environ['AIL_BIN'])
 ##################################
 # Import Project packages
 ##################################
-from lib.ail_core import paginate_iterator, get_template_pagination
+from lib.ail_core import get_template_pagination
 from lib.objects import Mails
-from packages import Date
 from lib import search_engine
 
 from blueprints.objects_browse import browse_objects
@@ -29,8 +26,8 @@ from blueprints.objects_browse import browse_objects
 # ============ BLUEPRINT ============
 objects_mail = Blueprint('objects_mail', __name__, template_folder=os.path.join(os.environ['AIL_FLASK'], 'templates/objects/mail'))
 
+
 # ============ VARIABLES ============
-bootstrap_label = ['primary', 'success', 'danger', 'warning', 'info']
 
 # ============ FUNCTIONS ============
 def create_json_response(data, status_code):
@@ -42,26 +39,6 @@ def create_json_response(data, status_code):
 @login_read_only
 def objects_mails():
     return browse_objects('mail')
-
-@objects_mail.route("/objects/mail/post", methods=['POST'])
-@login_required
-@login_read_only
-def objects_mails_post():
-    date_from = request.form.get('date_from')
-    date_to = request.form.get('date_to')
-    show_objects = request.form.get('show_objects')
-    return redirect(url_for('objects_mail.objects_mails', date_from=date_from, date_to=date_to, show_objects=show_objects))
-
-@objects_mail.route("/objects/mail/range/json", methods=['GET'])
-@login_required
-@login_read_only
-def objects_mail_range_json():
-    date_from = request.args.get('date_from')
-    date_to = request.args.get('date_to')
-    date = Date.sanitise_date_range(date_from, date_to)
-    date_from = date['date_from']
-    date_to = date['date_to']
-    return jsonify(Mails.Mails().api_get_chart_nb_by_daterange(date_from, date_to))
 
 @objects_mail.route("/objects/mail/search_post", methods=['POST'])
 @login_required
@@ -159,4 +136,3 @@ def objects_mail_search():
         return render_template("search_mail_result.html", dict_objects=dict_objects, search_result=search_result,
                                dict_page=dict_page, mode=mode, username=username, domain=domain,
                                object_name='mails')
-

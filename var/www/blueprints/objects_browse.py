@@ -6,14 +6,21 @@ from hashlib import sha256
 from flask import Blueprint, abort, jsonify, render_template, request, url_for
 from flask_login import current_user, login_required
 
+# Import Role_Manager
 from Role_Manager import login_read_only
+
+##################################
+# Import Project packages
+##################################
 from blueprints.dashboard import OBJECT_DIRECTORY_GROUPS
 from lib.objects import ail_objects
 from packages import Date
 
 
+# ============ BLUEPRINT ============
 objects_browse = Blueprint('objects_browse', __name__)
 
+# ============ VARIABLES ============
 BROWSE_ITEMS = {
     'mail': ('email address', 'email addresses'),
     'author': ('author', 'authors'),
@@ -44,7 +51,6 @@ CONTENT_LABELS = {'author', 'barcode', 'cookie-name', 'etag', 'hhhash', 'mail', 
 DOMAIN_COUNTS = {'cookie-name', 'dom-hash', 'etag', 'gtracker', 'hhhash', 'ssh-key'}
 ADVANCED_SEARCH_ENDPOINTS = {
     'mail': 'objects_mail.objects_mail_search',
-    'title': 'objects_title.objects_title_search',
     'gtracker': 'objects_gtracker.objects_gtracker_search',
 }
 BROWSE_SERIES = {'all': {'color': '#527bc4'}}
@@ -52,6 +58,7 @@ DEFAULT_SORT = 'last_seen:desc'
 SORT_ORDERS = {f'{field}:{direction}' for field in ('name', 'last_seen', 'first_seen', 'sightings') for direction in ('asc', 'desc')}
 
 
+# ============ FUNCTIONS ============
 def _date_range(first, last):
     dates = Date.sanitise_date_range(first, last)
     return Date.convert_date_str_to_datetime(dates['date_from']), Date.convert_date_str_to_datetime(dates['date_to'])
@@ -114,14 +121,29 @@ def browse_objects(obj_type):
     urls = {key: url_for(f'objects_browse.{key}', obj_type=obj_type) for key in ('activity', 'results', 'details')}
     if obj_type == 'cookie-name':
         urls['lookup'] = url_for('objects_browse.cookie_lookup')
-    elif obj_type == 'file-name':
-        urls['search'] = url_for('objects_file_name.objects_files_names_search')
     elif obj_type == 'cve':
         urls['search'] = url_for('objects_cve.objects_cve_search')
+    elif obj_type in {'file-name', 'title'}:
+        urls['advanced_search'] = url_for('search_b.search_dashboard')
     elif obj_type in ADVANCED_SEARCH_ENDPOINTS and current_user.is_in_role('user'):
         urls['advanced_search'] = url_for(ADVANCED_SEARCH_ENDPOINTS[obj_type])
     return render_template('objects/subtype_dashboard.html', grouped=False, state=state, subtypes=BROWSE_SERIES, labels=labels,
                            icon=collection.get_icon(), activity=_activity(collection, start, end), urls=urls, obj_type=obj_type)
+
+
+# ============= ROUTES ==============
+@objects_browse.route('/objects/cookie-names', defaults={'obj_type': 'cookie-name'})
+@objects_browse.route('/objects/dom-hashs', defaults={'obj_type': 'dom-hash'})
+@objects_browse.route('/objects/etags', defaults={'obj_type': 'etag'})
+@objects_browse.route('/objects/file-names', defaults={'obj_type': 'file-name'})
+@objects_browse.route('/objects/hhhashs', defaults={'obj_type': 'hhhash'})
+@objects_browse.route('/objects/ips', defaults={'obj_type': 'ip'})
+@objects_browse.route('/objects/ssh_keys', defaults={'obj_type': 'ssh-key'})
+@objects_browse.route('/objects/titles', defaults={'obj_type': 'title'})
+@login_required
+@login_read_only
+def browse(obj_type):
+    return browse_objects(obj_type)
 
 
 @objects_browse.route('/objects/browse/<obj_type>/activity')

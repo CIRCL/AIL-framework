@@ -143,7 +143,7 @@ class SSHKeys(AbstractDaterangeObjects):
 
     def get_link(self, flask_context=False):
         if flask_context:
-            url = url_for('objects_ssh.objects_ssh_keys')
+            url = url_for('objects_browse.browse', obj_type='ssh-key')
         else:
             url = f'{baseurl}/objects/ssh-keys'
         return url

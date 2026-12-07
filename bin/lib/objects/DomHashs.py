@@ -119,7 +119,7 @@ class DomHashs(AbstractDaterangeObjects):
 
     def get_link(self, flask_context=False):
         if flask_context:
-            url = url_for('objects_dom_hash.objects_dom_hashs')
+            url = url_for('objects_browse.browse', obj_type='dom-hash')
         else:
             url = f'{baseurl}/objects/dom-hashs'
         return url

@@ -98,7 +98,7 @@ class FilesNames(AbstractDaterangeObjects):
 
     def get_link(self, flask_context=False):
         if flask_context:
-            url = url_for('objects_file_name.objects_files_names')
+            url = url_for('objects_browse.browse', obj_type='file-name')
         else:
             url = f'{baseurl}/objects/file-names'
         return url

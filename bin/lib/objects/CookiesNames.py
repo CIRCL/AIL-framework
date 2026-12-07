@@ -103,7 +103,7 @@ class CookiesNames(AbstractDaterangeObjects):
 
     def get_link(self, flask_context=False):
         if flask_context:
-            url = url_for('objects_cookie_name.objects_cookies_names')
+            url = url_for('objects_browse.browse', obj_type='cookie-name')
         else:
             url = f'{baseurl}/objects/cookie-names'
         return url
