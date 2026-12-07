@@ -20,7 +20,7 @@
     "vite": "^8.2.4"
   },
   "dependencies": {
-    "dompurify": "3.4.16",
+    "dompurify": "3.5.0",
     "marked": "18.0.11"
   }
 }
