@@ -647,6 +647,28 @@ def showDomain():
                            modal_add_tags=Tag.get_modal_add_tags(dict_domain['domain'], object_type='domain') if can_annotate else None)
 
 
+@crawler_splash.route('/crawlers/domain/capture-tree', methods=['GET'])
+@login_required
+@login_read_only
+def crawlers_domain_capture_tree():
+    domain_name = request.args.get('domain')
+    epoch = request.args.get('epoch', type=int)
+    if not domain_name or epoch is None:
+        abort(404)
+
+    domain = Domains.Domain(domain_name)
+    root_id = domain.get_item_root_by_epoch(epoch) if domain.exists() else None
+    if not root_id:
+        abort(404)
+
+    nodes = []
+    for item_id in domain.get_crawled_items(root_id):
+        item = Item(item_id)
+        nodes.append({'id': item_id, 'parent': item.get_parent() if item_id != root_id else None,
+                      'url': item.get_url() or item_id, 'href': url_for('objects_item.showItem', id=item_id)})
+    return jsonify(root=root_id, nodes=nodes)
+
+
 @crawler_splash.route('/crawlers/domain/download', methods=['GET'])
 @login_required
 @login_read_only

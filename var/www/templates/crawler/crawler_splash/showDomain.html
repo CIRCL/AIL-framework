@@ -4,6 +4,7 @@
 {% from 'forums_explorer/forum_macros.html' import forum_add_tags_button, forum_object_tags, forum_investigations_menu with context %}
 {% set capture = dict_domain.get('capture') %}
 {% set items = dict_domain['crawler_history_items'] %}
+{% set has_capture_tree = items|length > 1 %}
 {% set initial_item = dict_domain.get('initial_item') %}
 {% set investigations = get_object_investigations('domain', '', dict_domain.domain) %}
 {% macro capture_year_options() %}
@@ -282,6 +283,22 @@
         .capture-calendar-times { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; padding: 3px; }
         .capture-calendar-times a[aria-current="true"] { background: var(--capture-tint); border-color: #9cb8d8; }
         .capture-calendar-check { display: inline-flex; align-items: center; gap: .45rem; padding: .3rem .55rem; color: var(--calendar-down-border); font-size: .875rem; }
+
+        #open-capture-graph[aria-expanded="true"] .fa-chevron-down { transform: rotate(180deg); }
+        .capture-graph-panel { border-bottom: 1px solid var(--capture-border); }
+        .capture-graph-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(195px, 24%); }
+        .capture-graph-plot { height: clamp(320px, 52vh, 570px); background: #f7fafd; }
+        .capture-graph-details { min-width: 0; padding: 1rem; border-left: 1px solid var(--capture-border); }
+        .capture-graph-details h4 { margin: 0 0 .45rem; font-size: .95rem; font-weight: 650; }
+        .capture-graph-url { color: var(--capture-blue); font: .85rem/1.5 ui-monospace, monospace; overflow-wrap: anywhere; }
+        .capture-graph-facts { margin: 0 0 1rem; font-size: .85rem; overflow-wrap: anywhere; }
+        .capture-graph-facts dt { color: var(--capture-muted); font-weight: 500; }
+        .capture-graph-facts dd { margin: 0 0 .45rem; }
+        .capture-graph-caption { margin: 0; padding: .6rem 1rem; border-top: 1px solid var(--capture-border); color: var(--capture-muted); font-size: .82rem; }
+        @media (max-width: 700px) {
+            .capture-graph-layout { grid-template-columns: minmax(0, 1fr); }
+            .capture-graph-details { border-left: 0; border-top: 1px solid var(--capture-border); }
+        }
 
         .capture-workspace { margin-bottom: 1.25rem; }
         .capture-view-switch { display: flex; flex-wrap: wrap; gap: .35rem; }
@@ -589,6 +606,9 @@
                 <div class="capture-section-head">
                     <div class="capture-selection">
                         <h2 id="workspace-title">{{ 'Selected capture' if capture.status else 'Crawl check' }}</h2>
+                        {% if has_capture_tree %}
+                            <button class="capture-button" type="button" id="open-capture-graph" aria-expanded="false" aria-controls="capture-graph" hidden><i class="fas fa-sitemap" aria-hidden="true"></i> Capture tree <i class="fas fa-chevron-down" aria-hidden="true"></i></button>
+                        {% endif %}
                         <time datetime="{{ capture_day|replace('/', '-') }}T{{ capture_time }}Z">{{ capture_day|crawler_date }} · {{ capture_time }} UTC</time>
                         {{ domain_status(capture.status) }}
                     </div>
@@ -617,6 +637,37 @@
                         </div>
                     {% endif %}
                 </div>
+                {% if has_capture_tree %}
+                    <section class="capture-graph-panel" id="capture-graph" aria-labelledby="capture-graph-title" hidden
+                            data-tree-url="{{ url_for('crawler_splash.crawlers_domain_capture_tree', domain=dict_domain.domain, epoch=capture.epoch) }}"
+                            data-chart-script="{{ url_for('static', filename='js/echarts.min.js') }}">
+                        <header class="capture-section-head">
+                            <div class="capture-selection">
+                                <h3 id="capture-graph-title"><i class="fas fa-sitemap" aria-hidden="true"></i> Capture tree</h3>
+                                <span class="capture-count" id="capture-graph-count"></span>
+                            </div>
+                            <button class="capture-button" type="button" id="capture-graph-reset" hidden>Reset view</button>
+                        </header>
+                        <p class="capture-empty" id="capture-graph-status" role="status"></p>
+                        <div id="capture-graph-body" hidden>
+                            <div class="capture-graph-layout">
+                                <div class="capture-graph-plot" id="capture-graph-plot" role="img" aria-label="Tree of captured pages and their crawl parents"></div>
+                                <section class="capture-graph-details" aria-labelledby="capture-graph-selection">
+                                    <h4 id="capture-graph-selection">Selected page</h4>
+                                    <p class="capture-graph-url" id="capture-graph-url"></p>
+                                    <dl class="capture-graph-facts">
+                                        <dt>Crawl parent</dt>
+                                        <dd id="capture-graph-parent"></dd>
+                                        <dt>Direct children</dt>
+                                        <dd id="capture-graph-children"></dd>
+                                    </dl>
+                                    <a class="capture-button" id="capture-graph-item" target="_blank" rel="noopener">Open item<i class="fas fa-external-link-alt" aria-hidden="true"></i></a>
+                                </section>
+                            </div>
+                            <p class="capture-graph-caption">From the crawl root, each branch leads to a page discovered from its parent. Select a node to inspect it or toggle its branch. Drag to pan. Hold Ctrl while scrolling to zoom.</p>
+                        </div>
+                    </section>
+                {% endif %}
                 {% if items and capture_view == 'cards' %}
                     <section class="capture-cards domain-card-results" aria-labelledby="capture-urls-title" data-screenshot-storage="ail.capture-cards.screenshot-visibility">
                         <div class="capture-section-head">
@@ -989,6 +1040,147 @@
             epochPicker.parentElement.hidden = false;
             document.getElementById('capture-timeline').classList.add('is-ready');
             document.getElementById('capture-timeline-legend').hidden = false;
+        {% endif %}
+
+        {% if has_capture_tree %}
+            const graphButton = document.getElementById('open-capture-graph');
+            const graphPanel = document.getElementById('capture-graph');
+            const graphBody = document.getElementById('capture-graph-body');
+            const graphPlot = document.getElementById('capture-graph-plot');
+            const graphStatus = document.getElementById('capture-graph-status');
+            const graphReset = document.getElementById('capture-graph-reset');
+            const graphURL = document.getElementById('capture-graph-url');
+            const graphParent = document.getElementById('capture-graph-parent');
+            const graphChildren = document.getElementById('capture-graph-children');
+            const graphItem = document.getElementById('capture-graph-item');
+            let graphChart;
+            let graphOptions;
+            let graphNodes;
+            let graphData;
+            let graphLoading = false;
+
+            function showGraphPage(id) {
+                const node = graphNodes.get(id);
+                graphURL.textContent = node.url;
+                graphParent.textContent = graphNodes.get(node.parent)?.name || '—';
+                graphChildren.textContent = node.children.length;
+                graphItem.href = node.href;
+            }
+
+            function loadGraphChart() {
+                if (window.echarts) {
+                    return Promise.resolve();
+                }
+                return new Promise((resolve, reject) => {
+                    const script = document.createElement('script');
+                    script.src = graphPanel.dataset.chartScript;
+                    script.addEventListener('load', resolve, {once: true});
+                    script.addEventListener('error', () => {
+                        script.remove();
+                        reject(new Error('Graph chart unavailable'));
+                    }, {once: true});
+                    document.head.append(script);
+                });
+            }
+
+            function renderCaptureGraph(data) {
+                graphNodes = new Map(data.nodes.map(node => {
+                    let label = node.url;
+                    try {
+                        const url = new URL(node.url);
+                        label = url.pathname + url.search + url.hash;
+                    } catch {
+                        // Older capture items may only have an item ID.
+                    }
+                    const name = node.id === data.root ? 'Crawl root · ' + label : label;
+                    return [node.id, {...node, name, children: []}];
+                }));
+                const root = graphNodes.get(data.root);
+                root.symbolSize = 16;
+                root.itemStyle = { color: '#315f96' };
+                for (const node of graphNodes.values()) {
+                    if (node !== root) {
+                        graphNodes.get(node.parent)?.children.push(node);
+                    }
+                }
+                document.getElementById('capture-graph-count').textContent =
+                    graphNodes.size + (graphNodes.size === 1 ? ' page' : ' pages');
+                graphOptions = {
+                    series: [{
+                        type: 'tree',
+                        data: [root],
+                        left: 18,
+                        right: '27%',
+                        top: 24,
+                        bottom: 24,
+                        roam: true,
+                        initialTreeDepth: 3,
+                        symbolSize: 11,
+                        itemStyle: {color: '#5d80a7', borderWidth: 2},
+                        lineStyle: {color: '#9eb6cf', width: 1.5},
+                        label: {
+                            position: 'right', verticalAlign: 'middle', align: 'left', distance: 8,
+                            textBorderColor: '#f7fafd', textBorderWidth: 3,
+                            color: '#293d55', width: 140, overflow: 'truncate'
+                        },
+                        leaves: {label: {position: 'right', align: 'left'}},
+                        emphasis: {focus: 'ancestor'},
+                        animation: false
+                    }]
+                };
+                graphStatus.hidden = true;
+                graphBody.hidden = false;
+                graphReset.hidden = false;
+                graphChart = window.echarts.init(graphPlot);
+                graphChart.setOption(graphOptions);
+                graphChart.on('click', event => showGraphPage(event.data.id));
+                showGraphPage(root.id);
+            }
+
+            graphReset.addEventListener('click', () => {
+                graphChart.clear();
+                graphChart.setOption(graphOptions);
+            });
+            new ResizeObserver(() => {
+                if (graphChart && !graphPanel.hidden) {
+                    graphChart.resize();
+                }
+            }).observe(graphPlot);
+            graphPlot.addEventListener('wheel', event => {
+                if (!event.ctrlKey) {
+                    event.stopPropagation();
+                }
+            }, {capture: true, passive: true});
+            graphButton.addEventListener('click', async () => {
+                const open = graphPanel.hidden;
+                graphPanel.hidden = !open;
+                graphButton.setAttribute('aria-expanded', String(open));
+                if (!open || graphChart || graphLoading) {
+                    return;
+                }
+                graphLoading = true;
+                graphStatus.hidden = false;
+                graphStatus.textContent = 'Loading capture tree…';
+                try {
+                    if (!graphData) {
+                        const response = await fetch(graphPanel.dataset.treeUrl);
+                        if (!response.ok) {
+                            throw new Error('Capture tree unavailable');
+                        }
+                        graphData = await response.json();
+                    }
+                    await loadGraphChart();
+                    if (!graphPanel.hidden) {
+                        renderCaptureGraph(graphData);
+                    }
+                } catch {
+                    graphStatus.hidden = false;
+                    graphStatus.textContent = 'The capture tree could not be loaded. Collapse and reopen it to try again.';
+                } finally {
+                    graphLoading = false;
+                }
+            });
+            graphButton.hidden = false;
         {% endif %}
 
         {% if items %}
