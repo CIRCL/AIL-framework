@@ -137,6 +137,15 @@ button.ail-tag-chip:hover {
     vertical-align: middle;
 }
 
+.ail-tag-collection-inline:not(.ail-tag-collection-compact, .ail-tag-scroll-parent *) {
+    overflow-x: auto;
+    padding: 3px;
+}
+
+:is(td, th) .ail-tag-collection-inline:not(.ail-tag-collection-compact, .ail-tag-scroll-parent *) {
+    max-width: min(100%, 42vw);
+}
+
 .ail-tag-collection-inline .ail-tag-chip {
     display: inline-flex;
     align-items: baseline;
@@ -147,6 +156,11 @@ button.ail-tag-chip:hover {
 
 .ail-tag-collection-inline:not(.ail-tag-collection-compact) .ail-tag-chip:not(.ail-tag-chip-infoleak) {
     flex: none;
+}
+
+.ail-tag-collection-inline.ail-tag-collection-tooltip .ail-tag-chip:not(.ail-tag-chip-infoleak) {
+    flex: 0 1 auto;
+    max-width: 100%;
 }
 
 .ail-tag-collection-compact .ail-tag-chip,

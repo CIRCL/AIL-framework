@@ -65,7 +65,7 @@
             {% if reply_translation %}<div class="text-muted">{{ reply_translation }}</div>{% endif %}
           </details>
         {% endif %}
-        {{ tag_collection(reply.get('tags', [])) }}
+        {{ tag_collection(reply.get('tags', []), inline=true) }}
         {% if reply.get('date') and reply.get('hour') %}{{ chat_message_time(reply, show_date=true, show_seconds=message_page) }}{% endif %}
       </div>
     {% endif %}

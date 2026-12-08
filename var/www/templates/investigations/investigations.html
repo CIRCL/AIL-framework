@@ -47,7 +47,7 @@
                     <a class="investigation-link" href="{{ investigation_url }}"><i class="fas fa-folder" aria-hidden="true"></i><span>{{ investigation['info'] }}</span></a>
                     {% if investigation['tags'] %}
                     <div class="investigation-tags">
-                        {{ tag_collection(investigation['tags']) }}
+                        {{ tag_collection(investigation['tags'], inline=true) }}
                     </div>
                     {% endif %}
                 </td>

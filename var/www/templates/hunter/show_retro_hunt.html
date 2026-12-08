@@ -361,7 +361,7 @@
                                             <span class="retro-detail-label">Tags</span>
                                             <div class="retro-detail-value">
                                                 <div class="retro-chip-list justify-content-end">
-                                                    {% call(tag) tag_collection(dict_task['tags']) %}
+                                                    {% call(tag) tag_collection(dict_task['tags'], inline=true) %}
                                                         {{ tag_badge(tag, href=url_for('tags_ui.get_obj_by_tags', object_type='item', tag=tag)) }}
                                                     {% endcall %}
                                                     {% if not dict_task['tags'] %}
@@ -536,7 +536,7 @@
                                         </a>
                                         {% include 'hunter/block_match_context.html' %}
                                         <div>
-                                            {% call(tag) tag_collection(object['tags']) %}
+                                            {% call(tag) tag_collection(object['tags'], inline=true) %}
                                                 {{ tag_badge(tag, classes='pull-left') }}
                                             {% endcall %}
                                         </div>

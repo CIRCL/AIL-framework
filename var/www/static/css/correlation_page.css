@@ -55,7 +55,7 @@
     flex: 1 1 auto;
 }
 
-.pivotik-tooltip-tags {
+.pivotik-tooltip-tags.ail-tag-collection-inline {
     display: flex;
     flex-wrap: wrap;
     gap: 0.25rem;

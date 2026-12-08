@@ -42,7 +42,7 @@
     <div class="chat-info-tags">
       <strong>Tags</strong>
       {% if chat.get('tags') %}
-        <div class="forum-object-tags">{{ tag_collection(chat['tags']) }}</div>
+        <div class="forum-object-tags">{{ tag_collection(chat['tags'], inline=true) }}</div>
       {% else %}
         <span class="text-muted">No tags</span>
       {% endif %}
@@ -50,7 +50,7 @@
     {% if chat.get('tags_messages') and chat['type'] != 'chat' %}
       <div class="chat-info-tags">
         <strong>Tags on this page</strong>
-        <div class="forum-object-tags">{% call(tag) tag_collection(chat['tags_messages']) %}{{ tag_badge(tag, count=chat['tags_messages'][tag]) }}{% endcall %}</div>
+        <div class="forum-object-tags">{% call(tag) tag_collection(chat['tags_messages'], inline=true) %}{{ tag_badge(tag, count=chat['tags_messages'][tag]) }}{% endcall %}</div>
       </div>
     {% endif %}
   {% endcall %}

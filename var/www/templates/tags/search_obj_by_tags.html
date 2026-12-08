@@ -91,7 +91,7 @@
                           <div style="line-height:0.9;">{{ dict_obj['id'] }}</div>
                         </a>
                         <div class="mb-2">
-                          {% call(tag) tag_collection(dict_obj['tags']) %}
+                          {% call(tag) tag_collection(dict_obj['tags'], inline=true) %}
                             {{ tag_badge(tag, href=url_for('tags_ui.get_obj_by_tags', object_type=dict_tagged['object_type'], tag=tag)) }}
                           {% endcall %}
   				              </div>
@@ -120,7 +120,7 @@
                           <div style="line-height:0.9;">{{ dict_obj['id'] }}</div>
                         </a>
                         <div class="mb-2">
-                          {% call(tag) tag_collection(dict_obj['tags']) %}
+                          {% call(tag) tag_collection(dict_obj['tags'], inline=true) %}
                             {{ tag_badge(tag, href=url_for('tags_ui.get_obj_by_tags', object_type=dict_tagged['object_type'], tag=tag)) }}
                           {% endcall %}
                         </div>
@@ -137,7 +137,7 @@
                                     <div style="line-height:0.9;">{{ dict_obj['id'] }}</div>
                                 </a>
                                 <div class="mb-2">
-                                    {% call(tag) tag_collection(dict_obj['tags']) %}
+                                    {% call(tag) tag_collection(dict_obj['tags'], inline=true) %}
                                         {{ tag_badge(tag, href=url_for('tags_ui.get_obj_by_tags', object_type=dict_tagged['object_type'], tag=tag)) }}
                                     {% endcall %}
                                 </div>
@@ -154,7 +154,7 @@
                                     <div style="line-height:0.9;">{{ dict_obj['id'] }}</div>
                                 </a>
                                 <div class="mb-2">
-                                    {% call(tag) tag_collection(dict_obj['tags']) %}
+                                    {% call(tag) tag_collection(dict_obj['tags'], inline=true) %}
                                         {{ tag_badge(tag, href=url_for('tags_ui.get_obj_by_tags', object_type=dict_tagged['object_type'], tag=tag)) }}
                                     {% endcall %}
                                 </div>
@@ -170,7 +170,7 @@
                           <div style="line-height:0.9;">{{ dict_obj['id'] }}</div>
                         </a>
                         <div class="mb-2">
-                          {% call(tag) tag_collection(dict_obj['tags']) %}
+                          {% call(tag) tag_collection(dict_obj['tags'], inline=true) %}
                             {{ tag_badge(tag, href=url_for('tags_ui.get_obj_by_tags', object_type=dict_tagged['object_type'], tag=tag)) }}
                           {% endcall %}
                         </div>
@@ -187,7 +187,7 @@
                           <div style="line-height:0.9;">{{ dict_obj['id'] }}</div>
                         </a>
                         <div class="mb-2">
-                          {% call(tag) tag_collection(dict_obj['tags']) %}
+                          {% call(tag) tag_collection(dict_obj['tags'], inline=true) %}
                             {{ tag_badge(tag, href=url_for('tags_ui.get_obj_by_tags', object_type=dict_tagged['object_type'], tag=tag)) }}
                           {% endcall %}
                         </div>
@@ -209,7 +209,7 @@
                           <div style="line-height:0.9;">{{ dict_obj['id'] }}</div>
                         </a>
                         <div class="mb-2">
-                          {% call(tag) tag_collection(dict_obj['tags']) %}
+                          {% call(tag) tag_collection(dict_obj['tags'], inline=true) %}
                             {{ tag_badge(tag, href=url_for('tags_ui.get_obj_by_tags', object_type=dict_tagged['object_type'], tag=tag)) }}
                           {% endcall %}
                         </div>

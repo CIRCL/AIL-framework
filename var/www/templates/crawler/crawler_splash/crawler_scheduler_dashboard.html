@@ -48,7 +48,7 @@
                             <td>
                                 <a href="{{ url_for('crawler_splash.schedule_show') }}?uuid={{ meta['uuid'] }}">{{ meta['url'] }}</a>
                                 <div>
-                                    {{ tag_collection(meta['tags']) }}
+                                    {{ tag_collection(meta['tags'], inline=true) }}
                                 </div>
                             </td>
                             <td>{{ meta['status'] }}</td>

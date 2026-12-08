@@ -160,6 +160,12 @@ window.AILTagChips = (() => {
         return list;
     }
 
+    function renderTooltip(tags) {
+        const list = renderList(tags, {inline: true});
+        list?.classList.add('ail-tag-collection-tooltip');
+        return list;
+    }
+
     function tableFilterText(value) {
         // DataTables decodes entities in filter values through innerHTML.
         return typeof value === 'string' ? value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;') : value;
@@ -248,5 +254,5 @@ window.AILTagChips = (() => {
         return control;
     }
 
-    return {render, renderList, tableFilterText, picker, scopedPicker};
+    return {render, renderList, renderTooltip, tableFilterText, picker, scopedPicker};
 })();

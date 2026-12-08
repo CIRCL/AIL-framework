@@ -104,7 +104,7 @@
                     <hr class="m-1">
                     <div class="my-0 text-secondary">{{ message['reply_to']['translation'] }}</div>
                 {% endif %}
-                {{ tag_collection(message['reply_to']['tags']) }}
+                {{ tag_collection(message['reply_to']['tags'], inline=true) }}
                 <div class="text-muted small text-nowrap">{{ message['reply_to']['full_date'] }}</div>
     {#              <div class="">#}
     {#                  <a class="btn btn-light btn-sm text-secondary py-0" href="{{ url_for('correlation.show_correlation')}}?type={{ message['reply_to']['type'] }}&subtype={{ message['reply_to']['subtype'] }}&id={{ message['reply_to']['id'] }}"><i class="fas fa-project-diagram"></i></a>#}
@@ -137,7 +137,7 @@
                             <a class="btn btn-info" target="_blank" href="{{ url_for('correlation.show_correlation', type='barcode', id=barcode['id'])}}" style="max-width: 49%">
                                 <i class="fas fa-barcode fa-lg"></i> {{ barcode['content'] }}
                                 <div>
-                                    {{ tag_collection(barcode['tags']) }}
+                                    {{ tag_collection(barcode['tags'], inline=true) }}
                                 </div>
                             </a>
                         </span>
@@ -150,7 +150,7 @@
                             <a class="btn btn-info" target="_blank" href="{{ url_for('correlation.show_correlation', type='qrcode', id=qrcode['id'])}}" style="max-width: 49%">
                                 <i class="fas fa-qrcode fa-lg"></i> {{ qrcode['content'] }}
                                 <div>
-                                    {{ tag_collection(qrcode['tags']) }}
+                                    {{ tag_collection(qrcode['tags'], inline=true) }}
                                 </div>
                             </a>
                         </span>
@@ -173,7 +173,7 @@
                             {% endif %}
                             {% if obj['tags'] %}
                                 <div>
-                                    {{ tag_collection(obj['tags']) }}
+                                    {{ tag_collection(obj['tags'], inline=true) }}
                                 </div>
                             {%  endif %}
                         {% endfor %}
@@ -192,7 +192,7 @@
                             {% endif %}
                             {% if message['files'][file_name][0]['tags'] %}
                                 <div>
-                                    {{ tag_collection(message['files'][file_name][0]['tags']) }}
+                                    {{ tag_collection(message['files'][file_name][0]['tags'], inline=true) }}
                                 </div>
                             {%  endif %}
                         </div>

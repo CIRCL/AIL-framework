@@ -70,7 +70,7 @@
                                         <tr>
                                           <th>Tags</th>
                                           <td>
-                                              {% call(tag) tag_collection(metadata['tags']) %}
+                                              {% call(tag) tag_collection(metadata['tags'], inline=true) %}
                                                   {{ tag_badge(tag, classes='pull-left') }}
                                               {% endcall %}
                                           </td>
@@ -203,7 +203,7 @@
 									</a>
 								</td>
 								<td>
-									{% call(tag) tag_collection(object['tags']) %}
+									{% call(tag) tag_collection(object['tags'], inline=true) %}
 										{{ tag_badge(tag, classes='pull-left') }}
 									{% endcall %}
 								</td>

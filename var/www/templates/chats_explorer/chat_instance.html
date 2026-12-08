@@ -257,7 +257,7 @@
                           <span class="chat-channel-created" title="{{ chat.get('created_at') or '' }}">Created {{ chat.get('created_at')|chat_date }}</span>
                           <span class="chat-channel-first-seen">First seen {{ seen_date(chat.get('first_seen')) }}</span>
                         </span>
-                        {% if chat.get('tags') %}<span class="instance-chat-tags">{{ tag_collection(chat['tags']) }}</span>{% endif %}
+                        {% if chat.get('tags') %}<span class="instance-chat-tags">{{ tag_collection(chat['tags'], inline=true) }}</span>{% endif %}
                       </span>
                     </span>
                     <span class="chat-channel-activity" id="{{ row_id }}-activity">

@@ -56,7 +56,7 @@
 									<a href="{{ url_for('ail_2_ail_sync.sync_queue_view') }}?uuid={{ dict_queue['uuid'] }}">
 										{{ dict_queue['uuid']}}
 										<div>
-											{% call(tag) tag_collection(dict_queue['tags']) %}
+											{% call(tag) tag_collection(dict_queue['tags'], inline=true) %}
 												{{ tag_badge(tag, classes='pull-left') }}
 											{% endcall %}
 										</div>

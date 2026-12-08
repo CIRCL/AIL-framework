@@ -555,7 +555,7 @@
             return contributions;
         }
 
-        properties(node) {
+        properties(node, {tooltip = false} = {}) {
             const rows = [];
             const seen = new Set();
             for (const contribution of this.details(node)) {
@@ -570,7 +570,12 @@
                     const key = JSON.stringify([field.name, value]);
                     if (!seen.has(key)) {
                         seen.add(key);
-                        rows.push({name: field.name, value: isTagField ? AILTagChips.renderList(value) : value});
+                        if (isTagField) {
+                            value = tooltip ? AILTagChips.renderTooltip(value) : AILTagChips.renderList(value);
+                        }
+                        if (value !== null || !isTagField) {
+                            rows.push({name: field.name, value});
+                        }
                     }
                 }
             }
@@ -579,7 +584,7 @@
 
         renderDetails(node) {
             const wrapper = element('div', 'misp-graph-details');
-            const rows = this.properties(node);
+            const rows = this.properties(node, {tooltip: true});
             wrapper.append(element('div', 'misp-graph-source', 'MISP Modules'));
             const list = element('dl', 'misp-graph-fields');
             for (const row of rows) {

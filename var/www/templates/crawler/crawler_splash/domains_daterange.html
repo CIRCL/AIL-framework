@@ -237,7 +237,7 @@
                                         <a href="{{ url_for('crawler_splash.showDomain', domain=domain.id) }}" target="_blank" rel="noopener noreferrer">{{ domain.id }}</a>
                                         {% if domain.tags %}
                                             <div class="domain-tags">
-                                                {% call(tag) tag_collection(domain.tags) %}
+                                                {% call(tag) tag_collection(domain.tags, inline=true) %}
                                                     {{ tag_badge(tag, href=url_for('tags_ui.get_obj_by_tags', object_type='domain', tag=tag)) }}
                                                 {% endcall %}
                                             </div>

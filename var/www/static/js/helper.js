@@ -63,9 +63,7 @@ function show_obj_tooltip(container, obj_gid) {
             });
             desc = desc + "</dl>"
 
-            if (data["tags"]) {
-                desc += AILTagChips.renderList(data["tags"]).outerHTML;
-            }
+            desc += AILTagChips.renderTooltip(data.tags)?.outerHTML || '';
 
             /*if (data["img"]) {
                 if (data["tags_safe"]) {

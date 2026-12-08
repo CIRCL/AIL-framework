@@ -156,7 +156,7 @@
                                                     {% endif %}
                                                 </div>
                                                 <pre class="my-0">{{ mess['reply_to']['content'] }}</pre>
-                                                {{ tag_collection(mess['reply_to']['tags']) }}
+                                                {{ tag_collection(mess['reply_to']['tags'], inline=true) }}
                                                 <div class="text-muted small text-nowrap">{{ mess['reply_to']['date'] }}</div>
 {#                                                <div class="">#}
 {#                                                    <a class="btn btn-light btn-sm text-secondary py-0" href="{{ url_for('correlation.show_correlation')}}?type={{ mess['reply_to']['type'] }}&subtype={{ mess['reply_to']['subtype'] }}&id={{ mess['reply_to']['id'] }}"><i class="fas fa-project-diagram"></i></a>#}
@@ -165,7 +165,7 @@
                                             </div>
                                         {% endif %}
                                         <pre class="my-0">{{ mess['content'] }}</pre>
-                                        {{ tag_collection(mess['tags']) }}
+                                        {{ tag_collection(mess['tags'], inline=true) }}
                                         <div class="">
                                             <a class="btn btn-light btn-sm text-secondary px-1" href="{{ url_for('correlation.show_correlation')}}?type={{ mess['type'] }}&subtype={{ mess['subtype'] }}&id={{ mess['id'] }}"><i class="fas fa-project-diagram"></i></a>
                                             <a class="btn btn-light btn-sm text-secondary px-1" href="{{ mess['link'] }}"><i class="fas fa-eye"></i></a>

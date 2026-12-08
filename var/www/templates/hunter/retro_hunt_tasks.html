@@ -265,7 +265,7 @@
 
           {% if dict_task['tags'] %}
             <div class="tag-list">
-              {% call(tag) tag_collection(dict_task['tags']) %}
+              {% call(tag) tag_collection(dict_task['tags'], inline=true) %}
                 {{ tag_badge(tag, href=url_for('tags_ui.get_obj_by_tags', object_type='item', tag=tag)) }}
               {% endcall %}
             </div>

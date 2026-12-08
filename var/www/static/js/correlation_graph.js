@@ -52,9 +52,9 @@
 
         desc = desc + '</div>';
 
-        if (data.tags) {
-            const tags = AILTagChips.renderList(data.tags);
-            tags.className = 'pivotik-tooltip-tags';
+        const tags = AILTagChips.renderTooltip(data.tags);
+        if (tags) {
+            tags.classList.add('pivotik-tooltip-tags');
             desc += tags.outerHTML;
         }
 

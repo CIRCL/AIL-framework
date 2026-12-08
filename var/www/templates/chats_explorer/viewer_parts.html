@@ -101,7 +101,7 @@
           <a href="{{ url_for('correlation.show_correlation', type=code['type'], id=code['id']) }}" target="_blank" rel="noopener">
             <i class="fas fa-{{ code['type'] }}" aria-hidden="true"></i>{{ 'QR code' if code['type'] == 'qrcode' else 'Barcode' }}<code>{{ code['content'] }}</code>
           </a>
-          {{ tag_collection(code['tags']) }}
+          {{ tag_collection(code['tags'], inline=true) }}
         </li>
       {% endfor %}
     </ul>
@@ -118,7 +118,7 @@
             <i class="far fa-file{% if pdf %}-pdf{% endif %}" aria-hidden="true"></i>
             <span>{{ filename }}{% if objects|length > 1 %} <small>({{ loop.index }}/{{ objects|length }})</small>{% endif %}</span>
           </a>
-          {{ tag_collection(obj['tags']) }}
+          {{ tag_collection(obj['tags'], inline=true) }}
         </div>
       {% endfor %}
     {% endfor %}
