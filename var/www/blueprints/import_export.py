@@ -8,6 +8,7 @@ import io
 import os
 import sys
 import json
+from datetime import date
 
 from flask import render_template, jsonify, request, Blueprint, redirect, url_for, Response, send_file, abort
 from flask_login import login_required, current_user
@@ -27,6 +28,7 @@ from lib.exceptions import MISPConnectionError
 from lib.objects import ail_objects
 from lib import ail_core
 from lib import ail_config
+from lib import Tag
 from lib.Investigations import Investigation, api_check_investigation_acl
 
 # ============ BLUEPRINT ============
@@ -88,16 +90,21 @@ def import_object():
 #     return render_template("import_object.html", all_imported_obj=all_imported_obj, error=error)
 
 
+def _render_misp_objects_export(user_id, taxonomies_tags=(), galaxies_tags=(), **context):
+    object_types = ail_core.get_all_objects_with_subtypes_tuple()
+    misps = ail_config.get_user_misps_selector(user_id)
+    tags_selector_data = Tag.get_tags_selector_data()
+    tags_selector_data.update(taxonomies_tags=taxonomies_tags, galaxies_tags=galaxies_tags)
+    return render_template('export_object.html', object_types=object_types, misps=misps, tags_selector_data=tags_selector_data, today=date.today(), **context)
+
+
 @import_export.route("/misp/objects/export", methods=['GET'])
 @login_required
 @login_user_no_api
 def objects_misp_export():
     user_id = current_user.get_user_id()
-    object_types = ail_core.get_all_objects_with_subtypes_tuple()
     to_export = MISPExporter.get_user_misp_objects_to_export(user_id)
-    misps = ail_config.get_user_misps_selector(user_id)
-    return render_template("export_object.html", object_types=object_types, to_export=to_export,
-                           misps=misps)
+    return _render_misp_objects_export(user_id, to_export=to_export)
 
 
 @import_export.route("/misp/objects/export/post", methods=['POST'])
@@ -105,11 +112,32 @@ def objects_misp_export():
 @login_user_no_api
 def objects_misp_export_post():
     user_id = current_user.get_user_id()
+    event_date_value = request.form.get('misp_event_date')
+    try:
+        event_date = date.fromisoformat(event_date_value) if event_date_value else None
+    except ValueError:
+        return create_json_response({'error': 'Choose a valid event date'}, 400)
+    distribution = request.form.get('misp_event_distribution')
+    info = request.form.get('misp_event_info')
+
+    tag_fields = ('taxonomies_tags', 'galaxies_tags')
+    try:
+        taxonomies_tags, galaxies_tags = (json.loads(request.form.get(field) or '[]') for field in tag_fields)
+    except json.JSONDecodeError:
+        return create_json_response({'error': 'Invalid event tag selection'}, 400)
+    for selection in (taxonomies_tags, galaxies_tags):
+        if not isinstance(selection, list) or not all(isinstance(tag, str) for tag in selection):
+            return create_json_response({'error': 'Invalid event tag selection'}, 400)
+    if not Tag.is_valid_tags_taxonomies_galaxy(taxonomies_tags, galaxies_tags):
+        return create_json_response({'error': 'Choose taxonomy and galaxy tags enabled in AIL'}, 400)
+    tags = taxonomies_tags + galaxies_tags
 
     # Get new added Object
     new_export = []
     user_lvl_export = {}
     for obj_tuple in list(request.form):
+        if obj_tuple in (*tag_fields, 'misp_event_date'):
+            continue
         # GET NEW LEVEL
         if obj_tuple[0] == '{':
             obj_j = obj_tuple.replace("'", "\"")
@@ -142,22 +170,22 @@ def objects_misp_export_post():
             objects.append(obj)
 
     if invalid_obj:
-        object_types = ail_core.get_all_objects_with_subtypes_tuple()
-        misps = ail_config.get_user_misps_selector(user_id)
-        return render_template("export_object.html", object_types=object_types,
-                               to_export=objects, l_obj_invalid=invalid_obj, misps=misps)
-
-    export = request.form.get('export_to_misp', False)
-    distribution = request.form.get('misp_event_distribution')
-    threat_level = request.form.get('misp_threat_level_id')
-    analysis = request.form.get('misp_event_analysis')
-    info = request.form.get('misp_event_info')
-    publish = request.form.get('misp_publish', False)
+        return _render_misp_objects_export(user_id, taxonomies_tags, galaxies_tags, to_export=objects, l_obj_invalid=invalid_obj,
+                                           event_date=event_date, event_distribution=distribution, event_info=info)
 
     objs = ail_objects.get_objects(objects)
     if not objs:
         return create_json_response({'error': 'Empty Event, nothing to export'}, 400)
 
+    export = request.form.get('export_to_misp', False)
+    event_options = {
+        'date': event_date or date.today(),
+        'distribution': distribution,
+        'info': info,
+        'export': export,
+        'publish': request.form.get('misp_publish', False),
+        'tags': tags,
+    }
     if export:
         misp_uuid = request.form.get('user_misp')
         if misp_uuid:
@@ -178,21 +206,18 @@ def objects_misp_export_post():
 
                 misp = MISPExporter.MISPExporterAILObjects(url=misp_meta['url'], key=misp_meta['key'], ssl=misp_meta['ssl'])
                 try:
-                    event = misp.create_event(objs, distribution=distribution, threat_level=threat_level, analysis=analysis, info=info, export=export, publish=publish)
+                    event = misp.create_event(objs, **event_options)
                 except MISPConnectionError as error:
                     return create_json_response({'error': error.user_message}, 400)
 
                 MISPExporter.delete_user_misp_objects_to_export(user_id)
 
-                object_types = ail_core.get_all_objects_with_subtypes_tuple()
-                misps = ail_config.get_user_misps_selector(user_id)
-                return render_template("export_object.html", object_types=object_types,
-                                       misp_url=event['url'], misps=misps)
+                return _render_misp_objects_export(user_id, misp_url=event['url'])
         else:
             return create_json_response({'error': 'Missing misp instance uuid'}, 400)
 
     else:
-        event = misp_exporter_objects.create_event(objs, distribution=distribution, threat_level=threat_level, analysis=analysis, info=info, export=export, publish=publish)
+        event = misp_exporter_objects.create_event(objs, **event_options)
 
         # print(event)
         event_uuid = event[9:45]

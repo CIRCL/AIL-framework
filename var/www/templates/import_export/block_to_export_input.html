@@ -1,21 +1,22 @@
-<div class="input-group mb-1">
-	<select class="custom-select col-2" name="{{input_uuid}}" disabled>
-        <option selected="" value="{{ obj_type }}:{{ obj_subtype }}">
-            {% if obj_subtype %}
-                {{ obj_type }} - {{ obj_subtype }}
-            {%  else %}
-                {{ obj_type }}
-            {% endif %}
-        </option>
-	</select>
-	<input type="text" class="form-control col-8 {%if obj_error%}is-invalid{%else%}is-valid{%endif%}" name="{{input_uuid}}" value="{{obj_id}}" disabled>
-	<input class="form-control col-1" type="number" min="0" name="{{input_uuid}}" {%if obj_lvl%}value="{{obj_lvl}}"{%else%}value="0"{%endif%}>
-	<span class="btn btn-danger input-group-addon delete-field col-1" id="{{ obj_type }}:{{ obj_subtype }}:{{ obj_id }}"><i class="fas fa-trash-alt"></i></span>
-	<div class="invalid-feedback">
-		{%if obj_type=="Object type..."%}
-			&nbsp;&nbsp;&nbsp; Please select an object type.
-		{%else%}
-			&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; Unknown or Invalid ID.
-		{%endif%}
-  </div>
+<div class="misp-object-row">
+    <label class="misp-object-type">
+        <span class="misp-object-label">Object type</span>
+        <input class="form-control" type="text" value="{{ obj.type }}{% if obj.subtype %} – {{ obj.subtype }}{% endif %}" readonly>
+    </label>
+    <label class="misp-object-id">
+        <span class="misp-object-label">Object ID</span>
+        <input class="form-control{% if obj_error %} is-invalid{% endif %}" type="text" value="{{ obj.id }}" readonly
+               {% if obj_error %}aria-invalid="true" aria-describedby="{{ row_id }}-error"{% endif %}>
+    </label>
+    <label class="misp-object-level">
+        <span class="misp-object-label">Level</span>
+        <input class="form-control" type="number" min="0" name="{{ obj }}" value="{{ obj.lvl or 0 }}" aria-describedby="misp-level-help">
+    </label>
+    <button class="btn misp-remove" type="button" aria-label="Remove object {{ obj.id }}"
+            data-object-type="{{ obj.type }}" data-object-subtype="{{ obj.subtype or '' }}" data-object-id="{{ obj.id }}">
+        <i class="fas fa-trash-alt" aria-hidden="true"></i>
+    </button>
+    {% if obj_error %}
+        <p class="misp-object-error" id="{{ row_id }}-error">Unknown or invalid object ID.</p>
+    {% endif %}
 </div>

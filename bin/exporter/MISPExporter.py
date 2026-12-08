@@ -198,28 +198,6 @@ class MISPExporter(AbstractExporter, ABC):
         except (TypeError, ValueError):
             return 0
 
-    @staticmethod
-    def sanitize_threat_level(threat_level):
-        try:
-            threat_level = int(threat_level)
-            if 1 <= threat_level <= 4:
-                return threat_level
-            else:
-                return 4
-        except (TypeError, ValueError):
-            return 4
-
-    @staticmethod
-    def sanitize_analysis(analysis):
-        try:
-            analysis = int(analysis)
-            if 0 <= analysis <= 2:
-                return analysis
-            else:
-                return 0
-        except (TypeError, ValueError):
-            return 0
-
     def get_event_object_id(self, event_id, obj):
         misp = self.get_misp()
         resp = misp.search(controller='attributes', eventid=event_id, value=obj.get_id())
@@ -247,12 +225,11 @@ class MISPExporter(AbstractExporter, ABC):
         if resp:
             return resp[0]['Event']['id']
         else:
-            misp_event = self.create_event([], info=event_info, threat_level=3, export=True)
+            misp_event = self.create_event([], info=event_info, export=True)
             return misp_event['Event']['id']
 
     # TODO EVENT REPORT ???????
-    def create_event(self, objs, export=False, event_uuid=None, date=None, publish=False, info=None, tags=None,
-                     analysis=0, distribution=0, threat_level=4):
+    def create_event(self, objs, export=False, event_uuid=None, date=None, publish=False, info=None, tags=None, distribution=0):
         if tags is None:
             tags = []
         event = MISPEvent()
@@ -269,8 +246,6 @@ class MISPExporter(AbstractExporter, ABC):
         for tag in tags:
             event.add_tag(tag)
         event.distribution = self.sanitize_distribution(distribution)
-        event.threat_level_id = self.sanitize_threat_level(threat_level)
-        event.analysis = self.sanitize_analysis(analysis)
 
         misp_objects = ail_objects.get_misp_objects(objs)
         for obj in misp_objects:
@@ -318,8 +293,7 @@ class MISPExporterAILObjects(MISPExporter):
     def __init__(self, url='', key='', ssl=False):
         super().__init__(url=url, key=key, ssl=ssl)
 
-    def export(self, objects, export=False, event_uuid=None, date=None, publish=False, info=None, tags=[],
-               analysis=0, distribution=0, threat_level=4):
+    def export(self, objects, export=False, event_uuid=None, date=None, publish=False, info=None, tags=[], distribution=0):
         """Export a list of AILObjects as a MISP event
 
         :param objects: Investigation object or investigation uuid string
@@ -328,8 +302,7 @@ class MISPExporterAILObjects(MISPExporter):
         # objects ????
         # TODO convert string tuple to object
 
-        return self.create_event(objects, event_uuid=event_uuid, date=date, publish=publish,
-                                 analysis=analysis, distribution=distribution, threat_level=threat_level,
+        return self.create_event(objects, event_uuid=event_uuid, date=date, publish=publish, distribution=distribution,
                                  info=info, tags=tags, export=export)
 
 class MISPExporterInvestigation(MISPExporter):
@@ -355,7 +328,6 @@ class MISPExporterInvestigation(MISPExporter):
         event = self.create_event(objs,
                                   date=investigation.get_date(),
                                   distribution=0,
-                                  analysis=investigation.get_analysis(),
                                   info=investigation.get_info(), # TODO Name + Description
                                   tags=investigation.get_tags(),
                                   export=True)

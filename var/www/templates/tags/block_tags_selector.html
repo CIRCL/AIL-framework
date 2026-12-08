@@ -1,5 +1,5 @@
 {% from 'tags/picker_fields.html' import picker_fields %}
-{{ picker_fields(tags_selector_data) }}
+{{ picker_fields(tags_selector_data, include_custom_tags=include_custom_tags|default(true)) }}
 
 <script>
     var ltags = AILTagChips.scopedPicker('ltags-search', 'taxonomies_tags', {{ tags_selector_data.get('taxonomies_tags', [])|list|tojson }});

@@ -1,10 +1,14 @@
-{% macro picker_fields(data, suffix='') -%}
+{% macro picker_fields(data, suffix='', include_custom_tags=true) -%}
     <div class="ail-tag-fields">
         <div data-tag-field>
             <label for="ltags{{ suffix }}-search" class="font-weight-bold"><span class="misp-icon misp-icon-taxonomy misp-simple" aria-hidden="true"></span> Taxonomy tags</label>
             <select class="custom-select custom-select-sm mb-2" aria-label="Filter tags by taxonomy" data-tag-scope>
-                <option value="{{ url_for('tags_ui.get_all_taxonomies_customs_tags') }}">All taxonomies and custom tags</option>
-                <option value="{{ url_for('tags_ui.tag_custum_tags_enabled_json') }}">Custom tags</option>
+                {% if include_custom_tags %}
+                    <option value="{{ url_for('tags_ui.get_all_taxonomies_customs_tags') }}">All taxonomies and custom tags</option>
+                    <option value="{{ url_for('tags_ui.tag_custum_tags_enabled_json') }}">Custom tags</option>
+                {% else %}
+                    <option value="{{ url_for('tags_ui.tag_taxonomies_tags_enabled_json') }}">All taxonomies</option>
+                {% endif %}
                 {% for taxonomy in data['active_taxonomies']|sort %}
                     <option value="{{ url_for('tags_ui.tag_taxonomie_tags_enabled_json', taxonomie=taxonomy) }}">{{ taxonomy }}</option>
                 {% endfor %}

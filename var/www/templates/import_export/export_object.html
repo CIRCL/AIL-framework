@@ -1,209 +1,974 @@
-<!DOCTYPE html>
-<html>
-
-	<head>
-	  <meta charset="utf-8">
-
-	  <title>AIL - framework</title>
-		<link rel="icon" href="{{ url_for('static', filename='image/ail-icon.png') }}">
-
-	  <!-- Core CSS -->
-		<link href="{{ url_for('static', filename='css/bootstrap4.min.css') }}" rel="stylesheet">
-		<link href="{{ url_for('static', filename='css/font-awesome.min.css') }}" rel="stylesheet">
-        <link href="{{ url_for('static', filename='css/tags.css') }}" rel="stylesheet" type="text/css"/>
-
-	  <!-- JS -->
-		<script src="{{ url_for('static', filename='js/jquery.js')}}"></script>
-		<script src="{{ url_for('static', filename='js/helper.js')}}"></script>
-		<script src="{{ url_for('static', filename='js/bootstrap4.min.js')}}"></script>
-        <script src="{{ url_for('static', filename='js/tags.js') }}"></script>
-
-	</head>
-	<body>
-
-		{% include 'nav_bar.html' %}
-
-		<div class="container-fluid">
-			<div class="row">
-
-				{% include 'sidebars/sidebar_objects.html' %}
-
-				<div class="col-12 col-lg-10" id="core_content">
-
-					<div class="card mb-3 mt-1">
-						<div class="card-header bg-white">
-							<h5 class="card-title d-flex flex-wrap align-items-center mb-0">
-								<img src="{{ url_for('static', filename='image/misp-logo.png')}}" alt="MISP" class="mr-3 my-1" style="width:200px; max-width:100%; height:auto;">
-								<span>MISP Exporter</span>
-							</h5>
-						</div>
-						<div class="card-body">
-
-							<form action="{{ url_for('import_export.objects_misp_export_post') }}" method="post" enctype=multipart/form-data onsubmit="submitPaste()">
-
-								<div id="container-id-to-import">
-
-									<p>Select a list of objects to export</p>
-
-									<div class="row">
-										<div class="col-2" for="obj_input_type"><b>Object Type</b></div>
-										<div class="col-8" for="obj_input_id"><b>Object ID</b></div>
-										<div class="col-1" for="obj_input_lvl"><b>Lvl</b></div>
-									</div>
-
-									<div class="form-horizontal">
-                                        <div class="form-body">
-                                            <div class="form-group">
-                                                <div class="fields">
-                                                    <div class="input-group mb-1">
-                                                        <select class="custom-select col-2" name="first_obj_to_export" id="obj_input_type">
-                                                            <option selected>Object type...</option>
-                                                            {% for object_type in object_types %}
-                                                                <option value="{{ object_type[0] }}:{{ object_type[1] }}">
-                                                                    {% if object_type[1] %}
-                                                                        {{ object_type[0] }} - {{ object_type[1] }}
-                                                                    {%  else %}
-                                                                        {{ object_type[0] }}
-                                                                    {% endif %}
-                                                                </option>
-                                                            {% endfor %}
-                                                        </select>
-
-                                                        <input type="text" class="form-control col-8" name="first_obj_to_export" id="obj_input_id">
-														<input class="form-control col-1" type="number" min="0" value="0" name="first_obj_to_export" id="obj_input_lvl">
-									                    <span class="btn btn-info input-group-addon add-field col-1"><i class="fas fa-plus"></i></span>
-									                </div>
-
-													{% for obj_dict in to_export %}
-														{% with obj_type=obj_dict['type'], obj_subtype=obj_dict['subtype'], obj_id=obj_dict['id'], obj_lvl=obj_dict['lvl'], input_uuid=obj_dict, obj_error=False%}
-															{% include 'import_export/block_to_export_input.html' %}
-														{% endwith %}
-													{% endfor %}
-
-													<br>
-
-													{% for obj_dict in l_obj_invalid %}
-														{% with obj_type=obj_dict['type'], obj_subtype=obj_dict.get('subtype', None), obj_id=obj_dict['id'], obj_lvl=obj_dict['lvl'], input_uuid=obj_dict, obj_error=True%}
-															{% include 'import_export/block_to_export_input.html' %}
-														{% endwith %}
-													{% endfor %}
-									        <span class="help-block" hidden>Export Objects</span>
-									      </div>
-									    </div>
-									  </div>
-								</div>
-
-							</div>
-
-							<div class="d-flex mb-3">
-								JSON Export&nbsp;
-								<div class="custom-control custom-switch">
-									<input class="custom-control-input" type="checkbox" name="export_to_misp" value="True" id="export_to_misp">
-									<label class="custom-control-label" for="export_to_misp">
-										Export to MISP Instance
-									</label>
-								</div>
-							</div>
-
-							<div class="card border-dark my-3 px-3 py-3" id="export_to_misp_div">
-								{% include 'import_export/block_create_misp_event.html' %}
-							</div>
-
-							<div class="form-group">
-								<button class="btn btn-info" type="submit">Export Objects</button>
-							</div>
-
-							</form>
-
-						</div>
-					</div>
-
-					{% if misp_url %}
-						MISP Event Created:
-						<a target="_blank" href="{{  misp_url }}">
-							{{  misp_url }}
-						</a>
-					{% endif %}
-
-			</div>
-		</div>
-
-<script>
-$(document).ready(function(){
-		$("#page-Decoded").addClass("active");
-		$("#nav_misp_export").addClass("active");
-		export_to_misp_input_controler();
-
-		$('#export_to_misp').change(function () {
-			export_to_misp_input_controler();
-		});
-});
-
-function toggle_sidebar(){
-	if($('#nav_menu').is(':visible')){
-		$('#nav_menu').hide();
-		$('#side_menu').removeClass('border-right')
-		$('#side_menu').removeClass('col-lg-2')
-		$('#core_content').removeClass('col-lg-10')
-	}else{
-		$('#nav_menu').show();
-		$('#side_menu').addClass('border-right')
-		$('#side_menu').addClass('col-lg-2')
-		$('#core_content').addClass('col-lg-10')
-	}
-}
-
-var input_1 = '<div class="input-group mb-1"><select class="custom-select col-2" name="'
-var input_2 = '"><option selected>Object type...</option>' +
-    {% for object_type in object_types %}
-        '<option value="{{ object_type[0] }}:{{ object_type[1] }}">' +
-        {% if object_type[1] %}
-            '{{ object_type[0] }} - {{ object_type[1] }}' +
-        {%  else %}
-            '{{ object_type[0] }}' +
+{% macro object_fields(object_types, input_name, removable=false) %}
+    <div class="misp-object-row">
+        <label class="misp-object-type">
+            <span class="misp-object-label">Object type</span>
+            <select class="custom-select" name="{{ input_name }}">
+                <option value="Object type..." selected>Select type</option>
+                {% for type, subtype in object_types %}
+                    <option value="{{ type }}:{{ subtype }}">{{ type }}{% if subtype %} – {{ subtype }}{% endif %}</option>
+                {% endfor %}
+            </select>
+        </label>
+        <label class="misp-object-id">
+            <span class="misp-object-label">Object ID</span>
+            <input class="form-control" type="text" name="{{ input_name }}">
+        </label>
+        <label class="misp-object-level">
+            <span class="misp-object-label">Level</span>
+            <input class="form-control" type="number" min="0" value="0" name="{{ input_name }}" aria-describedby="misp-level-help">
+        </label>
+        {% if removable %}
+            <button type="button" class="btn misp-remove" aria-label="Remove object">
+                <i class="fas fa-trash-alt" aria-hidden="true"></i>
+            </button>
         {% endif %}
-        '</option>' +
-    {% endfor %}
-    '</select><input type="text" class="form-control col-8" name="'
-var input_3 = '"><input class="form-control col-1" type="number" min="0" value="0" name="'
-var input_4 = '"></div>';
-var minusButton = '<span class="btn btn-danger input-group-addon delete-field col-1"><i class="fas fa-trash-alt"></i></span>';
+    </div>
+{% endmacro %}
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>MISP Exporter · AIL</title>
+    <link rel="icon" href="{{ url_for('static', filename='image/ail-icon.png') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/bootstrap4.min.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/font-awesome.min.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/tags.css') }}">
+    <style>
+        .misp-export-page {
+            background: #f1f5fb;
+            color: #17253d;
+        }
 
-$('.add-field').click(function() {
-	var new_uuid = uuidv4();
-	var template = input_1 + new_uuid + input_2 + new_uuid + input_3+ new_uuid + input_4;
-    var temp = $(template).insertBefore('.help-block');
-    temp.append(minusButton);
-});
+        .misp-export {
+            --misp-accent: #184fb9;
+            --misp-line: #d7e1ef;
+            --misp-muted: #51637d;
+            width: min(calc(100% - 3rem), 68rem);
+            margin-inline: auto;
+            padding-block: clamp(1.25rem, 3vw, 2.5rem) 2.5rem;
+        }
 
-$('.fields').on('click', '.delete-field', function(){
-    var obj = $(this).attr('id')
-    if (obj) {
-        obj = obj.split(":", 3);
-        var params = "?type=" + obj[0] + "&subtype=" + obj[1] +"&id=" + obj[2];
-        $.ajax({url: "{{ url_for('import_export.delete_object_id_to_export') }}" + params })
-    }
-    $(this).parent().remove();
-});
+        .misp-export [hidden] {
+            display: none !important;
+        }
 
+        .misp-export-header {
+            margin-bottom: 1.4rem;
+        }
 
-function uuidv4() {
-  return ([1e7]+-1e3+-4e3+-8e3+-1e11).replace(/[018]/g, c =>
-    (c ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> c / 4).toString(16)
-  );
-}
+        .misp-export-title {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: clamp(.65rem, 2.2vw, 1.4rem);
+            margin: 0;
+            color: var(--misp-muted);
+            font-size: clamp(1.3rem, 2.6vw, 2rem);
+            font-weight: 650;
+        }
 
-function export_to_misp_input_controler() {
-	if($('#export_to_misp').is(':checked')){
-			$("#export_to_misp_div").show();
-		}else{
-			$("#export_to_misp_div").hide();
-		}
-}
+        .misp-export-brand {
+            width: clamp(10.5rem, 24vw, 15rem);
+            max-width: 100%;
+            height: auto;
+        }
 
-</script>
+        .misp-export-panel {
+            padding: clamp(1rem, 2.5vw, 1.55rem);
+            border: 1px solid var(--misp-line);
+            border-radius: .75rem;
+            background: #fff;
+            box-shadow: 0 2px 6px #17253d0c;
+        }
 
+        .misp-export-panel + .misp-export-panel {
+            margin-top: 1rem;
+        }
 
+        .misp-export-panel h2,
+        .misp-destinations legend,
+        .misp-event-tags h3 {
+            margin: 0 0 .45rem;
+            font-size: 1.125rem;
+            font-weight: 700;
+        }
+
+        .misp-export-help {
+            margin: 0 0 1rem;
+            color: var(--misp-muted);
+            font-size: .9rem;
+        }
+
+        .misp-object-headings,
+        .misp-object-row {
+            display: grid;
+            grid-template-columns: minmax(9rem, 1fr) minmax(0, 2fr) 5rem 2.75rem;
+            align-items: end;
+            gap: .4rem .65rem;
+        }
+
+        .misp-object-headings {
+            margin-bottom: .35rem;
+        }
+
+        .misp-object-headings,
+        .misp-object-label,
+        .misp-event-grid label,
+        .misp-distributions legend,
+        .misp-event-settings .ail-tag-field label {
+            font-size: .875rem;
+            font-weight: 600;
+        }
+
+        .misp-object-row {
+            margin-bottom: .55rem;
+        }
+
+        .misp-object-row label,
+        .misp-event-grid label {
+            display: block;
+            min-width: 0;
+            margin: 0;
+        }
+
+        .misp-object-label {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            overflow: hidden;
+            clip-path: inset(50%);
+        }
+
+        .misp-export .form-control,
+        .misp-export .custom-select {
+            min-height: 2.625rem;
+            border-color: #b7c6da;
+            border-radius: .4rem;
+            color: #17253d;
+        }
+
+        .misp-export .form-control[readonly] {
+            background: #f4f7fb;
+        }
+
+        .misp-export .form-control.is-invalid {
+            border-color: #c23845;
+        }
+
+        .misp-object-error {
+            grid-column: 1 / -1;
+            margin: 0;
+            color: #a32637;
+            font-size: .875rem;
+        }
+
+        .misp-export .btn {
+            min-height: 2.625rem;
+            border-radius: .4rem;
+            font-weight: 600;
+        }
+
+        .misp-remove {
+            width: 2.75rem;
+            padding-inline: 0;
+            border-color: var(--misp-line);
+            color: #5b6b82;
+        }
+
+        .misp-remove:hover {
+            border-color: #ebc1c7;
+            background: #fff1f2;
+            color: #a32637;
+        }
+
+        .misp-add {
+            margin-top: .25rem;
+            border-color: #b7c9e6;
+            color: var(--misp-accent);
+        }
+
+        .misp-add:hover {
+            background: #edf4ff;
+            color: var(--misp-accent);
+        }
+
+        .misp-destinations {
+            min-width: 0;
+            margin: 0;
+        }
+
+        .misp-destination-options {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: .65rem;
+            margin-top: .3rem;
+        }
+
+        .misp-destination {
+            display: grid;
+            grid-template-columns: auto 1fr auto;
+            align-items: center;
+            gap: .7rem;
+            min-width: 0;
+            margin: 0;
+            padding: .8rem;
+            border: 1px solid #b7c6da;
+            border-radius: .5rem;
+            cursor: pointer;
+        }
+
+        .misp-destination:hover,
+        .misp-destination:has(input:checked) {
+            border-color: #6d99dc;
+            background: #edf4ff;
+        }
+
+        .misp-destination:focus-within,
+        .misp-export a:focus-visible,
+        .misp-export button:focus-visible {
+            outline: 3px solid #4b75d1;
+            outline-offset: 2px;
+        }
+
+        .misp-destination-icon {
+            display: grid;
+            width: 2.25rem;
+            height: 2.25rem;
+            place-items: center;
+            border-radius: .4rem;
+            background: #e1ebfe;
+            color: var(--misp-accent);
+        }
+
+        .misp-export-glyph {
+            display: inline-block;
+            width: 1.15em;
+            height: 1.15em;
+            vertical-align: -.2em;
+            fill: currentColor;
+            font-size: 1.2rem;
+        }
+
+        .misp-destination strong,
+        .misp-destination small {
+            display: block;
+        }
+
+        .misp-destination small {
+            color: var(--misp-muted);
+        }
+
+        .misp-destination input,
+        .misp-publish input {
+            width: 1.1rem;
+            height: 1.1rem;
+            accent-color: var(--misp-accent);
+        }
+
+        .misp-event-settings {
+            margin-top: 1.1rem;
+            padding: .95rem;
+            border: 1px solid var(--misp-line);
+            border-radius: .5rem;
+            background: #f4f7fb;
+        }
+
+        .misp-event-grid {
+            display: grid;
+            gap: 1.15rem;
+            margin-top: .75rem;
+        }
+
+        .misp-event-grid label,
+        .misp-event-settings .ail-tag-field label {
+            margin-bottom: .3rem;
+        }
+
+        .misp-export .misp-event-info {
+            min-height: 4.65rem;
+            padding: .6rem .75rem;
+            border: 0;
+            border-bottom: 2px solid #b7c6da;
+            border-radius: .4rem .4rem 0 0;
+            background: #f5f8fc;
+            font-size: clamp(1.05rem, 2vw, 1.25rem);
+            line-height: 1.45;
+            resize: vertical;
+        }
+
+        .misp-export .misp-event-info:focus {
+            border-color: var(--misp-accent);
+            box-shadow: none;
+        }
+
+        .misp-event-date {
+            position: relative;
+            width: min(100%, 20rem);
+        }
+
+        .misp-date-control {
+            position: relative;
+        }
+
+        .misp-date-control .form-control {
+            padding-inline: 2.45rem .75rem;
+        }
+
+        .misp-date-control > i {
+            position: absolute;
+            top: 50%;
+            z-index: 1;
+            transform: translateY(-50%);
+            color: var(--misp-accent);
+            pointer-events: none;
+        }
+
+        .misp-date-icon {
+            left: .85rem;
+        }
+
+        .misp-date-chevron {
+            right: .85rem;
+            font-size: .75rem;
+        }
+
+        .misp-event-date.has-calendar input[type="date"] {
+            padding-right: 2.25rem;
+            cursor: pointer;
+        }
+
+        .misp-event-date.has-calendar input[type="date"]::-webkit-calendar-picker-indicator {
+            display: none;
+        }
+
+        .misp-calendar {
+            position: absolute;
+            z-index: 5;
+            top: calc(100% + .4rem);
+            inset-inline: 0;
+            padding: .65rem;
+            border: 1px solid var(--misp-line);
+            border-radius: .55rem;
+            background: #fff;
+            box-shadow: 0 8px 22px #17253d25;
+        }
+
+        .misp-calendar-header,
+        .misp-calendar-footer {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: .35rem;
+        }
+
+        .misp-calendar-header .form-control {
+            min-width: 0;
+            min-height: 2.15rem;
+            padding: .25rem .4rem;
+            font-size: .875rem;
+        }
+
+        .misp-calendar-grid {
+            display: grid;
+            grid-template-columns: repeat(7, minmax(0, 1fr));
+            gap: .15rem;
+            margin-top: .35rem;
+            text-align: center;
+        }
+
+        .misp-calendar-weekday {
+            padding-block: .2rem;
+            color: var(--misp-muted);
+            font-size: .75rem;
+        }
+
+        .misp-calendar button {
+            min-height: 2.1rem;
+            padding: .2rem .4rem;
+            border: 1px solid transparent;
+            border-radius: .35rem;
+            background: transparent;
+            color: var(--misp-accent);
+            font-size: .875rem;
+        }
+
+        .misp-calendar button:hover:enabled {
+            background: #edf4ff;
+        }
+
+        .misp-calendar button:disabled {
+            opacity: .4;
+        }
+
+        .misp-calendar button[aria-current="date"] {
+            border-color: #9cb9e7;
+        }
+
+        .misp-calendar button[aria-pressed="true"] {
+            background: var(--misp-accent);
+            color: #fff;
+            font-weight: 650;
+        }
+
+        .misp-calendar button[aria-pressed="true"]:hover {
+            background: #143f93;
+        }
+
+        .misp-calendar-footer {
+            margin-top: .4rem;
+            padding-top: .35rem;
+            border-top: 1px solid var(--misp-line);
+        }
+
+        .misp-distributions {
+            min-width: 0;
+            margin: 0;
+        }
+
+        .misp-distributions legend {
+            margin-bottom: .4rem;
+        }
+
+        .misp-distribution-options {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: .65rem;
+        }
+
+        .misp-event-grid .misp-distribution {
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            align-items: flex-start;
+            gap: .3rem;
+            margin: 0;
+            padding: .55rem .75rem;
+            border: 1px solid var(--misp-line);
+            border-radius: .5rem;
+            cursor: pointer;
+        }
+
+        .misp-distribution:hover,
+        .misp-distribution:has(input:checked) {
+            border-color: var(--misp-distribution-color);
+            background: color-mix(in srgb, var(--misp-distribution-tint) 35%, white);
+        }
+
+        .misp-distribution:focus-within {
+            outline: 3px solid #4b75d1;
+            outline-offset: 2px;
+        }
+
+        .misp-distribution input {
+            position: absolute;
+            top: .95rem;
+            right: .75rem;
+            width: 1.1rem;
+            height: 1.1rem;
+            accent-color: var(--misp-distribution-color);
+        }
+
+        .misp-distribution-icon {
+            display: grid;
+            width: 1.9rem;
+            height: 1.9rem;
+            place-items: center;
+            border-radius: .4rem;
+            background: var(--misp-distribution-tint);
+            color: var(--misp-distribution-color);
+        }
+
+        .misp-distribution small {
+            color: var(--misp-muted);
+            font-size: .8rem;
+            font-weight: 400;
+            line-height: 1.35;
+        }
+
+        .misp-publish {
+            display: flex;
+            align-items: center;
+            gap: .5rem;
+            margin: .85rem 0 0;
+            font-size: .9rem;
+            font-weight: 600;
+        }
+
+        .misp-event-settings .ail-tag-selector {
+            --ail-tag-border: #b7c6da;
+            --ail-tag-accent: var(--misp-accent);
+            --ail-tag-text: #17253d;
+        }
+
+        .misp-event-settings .ail-tag-field .tag-trigger {
+            border-style: solid;
+            border-width: 0 0 0 1px;
+        }
+
+        .misp-event-tags {
+            margin-top: 1.15rem;
+            padding-top: 1.15rem;
+            border-top: 1px solid var(--misp-line);
+        }
+
+        .misp-export-footer {
+            margin-top: 1.15rem;
+            text-align: right;
+        }
+
+        .misp-submit {
+            padding-inline: 1.1rem;
+            background: var(--misp-accent);
+            color: #fff;
+        }
+
+        .misp-submit:hover {
+            background: #143f93;
+            color: #fff;
+        }
+
+        @media (max-width: 860px) {
+            .misp-distribution-options {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+        }
+
+        @media (max-width: 440px) {
+            .misp-distribution-options {
+                grid-template-columns: minmax(0, 1fr);
+            }
+        }
+
+        @media (max-width: 640px) {
+            .misp-export {
+                width: calc(100% - 1.5rem);
+            }
+
+            .misp-object-headings {
+                display: none;
+            }
+
+            .misp-object-row {
+                grid-template-columns: minmax(0, 1fr) 2.75rem;
+                padding-bottom: .75rem;
+                border-bottom: 1px solid var(--misp-line);
+                row-gap: .55rem;
+            }
+
+            .misp-object-type,
+            .misp-object-id {
+                grid-column: 1 / -1;
+            }
+
+            .misp-object-level {
+                max-width: 7rem;
+            }
+
+            .misp-object-label {
+                position: static;
+                display: block;
+                width: auto;
+                height: auto;
+                margin-bottom: .25rem;
+                clip-path: none;
+            }
+
+            .misp-destination-options {
+                grid-template-columns: minmax(0, 1fr);
+            }
+
+            .misp-submit {
+                width: 100%;
+            }
+        }
+    </style>
+    <script src="{{ url_for('static', filename='js/jquery.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/bootstrap4.min.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/tags.js') }}"></script>
+</head>
+<body class="misp-export-page">
+    <!-- MISP Iconify glyphs from https://github.com/MISP/misp-iconify -->
+    <svg class="position-absolute" width="0" height="0" aria-hidden="true" focusable="false">
+        <symbol id="misp-export-event-icon" viewBox="0 0 32 32">
+            <path d="M10.49,24.7h5.87v-3.93h-5.87v3.93ZM11.24,21.52h4.37v2.43h-4.37v-2.43Z" />
+            <rect x="17.04" y="23.49" width="4.09" height=".75" />
+            <rect x="17.04" y="21.97" width="2.61" height=".75" />
+            <path d="M16,.24L2.35,8.12v15.76l13.65,7.88,13.65-7.88v-15.76L16,.24ZM22.5,5.97l-2.08,3.08h-4.06v-.42c.22-.16.38-.41.38-.7,0-.49-.39-.88-.88-.88s-.88.39-.88.88c0,.3.16.54.38.7v.42h-4.44l-1.54-3.08h13.12ZM23.09,26h-14.17V7.28l1.39,2.77h5.05v1.22c-.22.16-.38.41-.38.7,0,.49.39.88.88.88s.88-.39.88-.88c0-.3-.16-.54-.38-.7v-1.22h4.59l2.14-3.17v19.11Z" />
+        </symbol>
+        <symbol id="misp-export-instance-icon" viewBox="1.1688 1.1937 29.6125 29.6125">
+            <polygon points="24.28 8.54 24.28 7.82 23.53 7.39 22.78 7.82 22.78 8.54 23.53 8.97 24.28 8.54" />
+            <polygon points="9.22 8.54 9.22 7.82 8.47 7.39 7.72 7.82 7.72 8.54 8.47 8.97 9.22 8.54" />
+            <path d="M25.2,17.02l-2.44,1.35-4.4-2.54,2.69-1.88v-3.06s0-.43,0-.43v-3.37l-5.06-2.92-5.07,2.93v2.16l2.64,1.53v-2.16l2.42-1.4,2.42,1.4v4.16s-2.34,1.63-2.34,1.63h-.15l-.06-.03-6.65-3.84-5.07,2.93v5.85l5.06,2.92,2.04-1.42v2.24l2.21.02v-3.8l1.43-.93v6.22l2.21.02v-6.42l1.42.82v4.07l2.21.02v-.62s0-2.19,0-2.19l2.03,1.17,5.08-2.88v-5.89l-4.83-2.79v3.05s2.18,1.26,2.18,1.26v2.84ZM13.3,16.36l-4.06,2.83-2.44-1.41v-2.8l2.43-1.4,4.34,2.51-.27.26Z" />
+            <polygon points="17.11 26.54 14.89 26.52 14.89 27.2 16 27.83 17.11 27.2 17.11 26.54" />
+            <polygon points="20.74 25.04 18.53 25.02 18.53 26.36 20.74 25.09 20.74 25.04" />
+            <polygon points="11.25 25.09 13.46 26.36 13.46 25.04 11.25 25.02 11.25 25.09" />
+        </symbol>
+    </svg>
+    {% include 'nav_bar.html' %}
+    <main class="misp-export" id="core_content">
+        <header class="misp-export-header">
+            <h1 class="misp-export-title">
+                <img class="misp-export-brand" src="{{ url_for('static', filename='image/misp-logo.png') }}" width="266" height="78" alt="MISP">
+                <span>Export</span>
+            </h1>
+        </header>
+
+        {% if misp_url %}
+            <div class="alert alert-success" role="status">
+                <i class="fas fa-check-circle mr-1" aria-hidden="true"></i>
+                MISP event created. <a class="alert-link" href="{{ misp_url }}" target="_blank" rel="noopener">View event in MISP</a>
+            </div>
+        {% endif %}
+
+        <form action="{{ url_for('import_export.objects_misp_export_post') }}" method="post" enctype="multipart/form-data">
+            <section class="misp-export-panel" aria-labelledby="misp-objects-title">
+                <h2 id="misp-objects-title">Objects to export</h2>
+                <p class="misp-export-help" id="misp-level-help">Level sets how far to follow object relationships. Use 0 for the selected object only.</p>
+
+                <div class="misp-object-headings" aria-hidden="true">
+                    <span>Object type</span>
+                    <span>Object ID</span>
+                    <span>Level</span>
+                </div>
+                <div id="misp-object-rows">
+                    {% for obj in to_export %}
+                        {% with row_id='misp-saved-' ~ loop.index, obj_error=false %}
+                            {% include 'import_export/block_to_export_input.html' %}
+                        {% endwith %}
+                    {% endfor %}
+                    {% for obj in l_obj_invalid %}
+                        {% with row_id='misp-invalid-' ~ loop.index, obj_error=true %}
+                            {% include 'import_export/block_to_export_input.html' %}
+                        {% endwith %}
+                    {% endfor %}
+                    {{ object_fields(object_types, 'first_obj_to_export') }}
+                </div>
+                <p class="misp-object-error mb-2" id="misp-remove-error" role="alert" hidden>Could not remove the object. Try again.</p>
+                <button type="button" class="btn misp-add" id="misp-add-object">
+                    <i class="fas fa-plus mr-1" aria-hidden="true"></i> Add object
+                </button>
+                <template id="misp-object-template">{{ object_fields(object_types, '', removable=true) }}</template>
+            </section>
+
+            <section class="misp-export-panel" aria-labelledby="misp-event-details-title">
+                <h2 id="misp-event-details-title">
+                    <svg class="misp-export-glyph mr-1" aria-hidden="true" focusable="false"><use href="#misp-export-event-icon"></use></svg> Event details
+                </h2>
+                <div class="misp-event-grid">
+                    <div>
+                        <label for="EventInfo">Event info</label>
+                        <textarea class="form-control misp-event-info" name="misp_event_info" id="EventInfo" rows="2" placeholder="Describe the threat event in precise terms…">{{ event_info or '' }}</textarea>
+                    </div>
+                    <div class="misp-event-date">
+                        <label for="misp-event-date">Event date</label>
+                        <div class="misp-date-control">
+                            <i class="far fa-calendar misp-date-icon" aria-hidden="true"></i>
+                            <input class="form-control" type="date" name="misp_event_date" id="misp-event-date" max="9999-12-31"
+                                   value="{{ event_date or today }}"{% if not event_date %} data-default-today{% endif %} required>
+                            <i class="fas fa-chevron-down misp-date-chevron" aria-hidden="true" hidden></i>
+                        </div>
+                        <div class="misp-calendar" id="misp-event-calendar" role="dialog" aria-label="Choose an event date" hidden>
+                            <div class="misp-calendar-header">
+                                <button type="button" data-month-step="-1" aria-label="Previous month"><i class="fas fa-chevron-left" aria-hidden="true"></i></button>
+                                <input class="form-control" type="month" min="0001-01" max="9999-12" placeholder="YYYY-MM" aria-label="Calendar month and year">
+                                <button type="button" data-month-step="1" aria-label="Next month"><i class="fas fa-chevron-right" aria-hidden="true"></i></button>
+                            </div>
+                            <div class="misp-calendar-grid" aria-hidden="true">
+                                {% for weekday in ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'] %}
+                                    <span class="misp-calendar-weekday">{{ weekday }}</span>
+                                {% endfor %}
+                            </div>
+                            <div class="misp-calendar-grid" data-calendar-days></div>
+                            <div class="misp-calendar-footer">
+                                <button type="button" data-calendar-today>Today</button>
+                                <button type="button" data-calendar-close>Close</button>
+                            </div>
+                        </div>
+                    </div>
+                    <fieldset class="misp-distributions">
+                        <legend>Distribution</legend>
+                        {% set distribution = event_distribution if event_distribution in ['0', '1', '2', '3'] else '0' %}
+                        <div class="misp-distribution-options">
+                            {% for value, title, description, icon, tint, color in [
+                                ('0', 'Your organisation only', 'Your organisation on this server only', 'building', '#f8d7da', '#842029'),
+                                ('1', 'This community only', 'Every organisation on this server', 'users', '#ffe5b4', '#b45309'),
+                                ('2', 'Connected communities', 'This server and the ones connected to it', 'network-wired', '#e7d3c3', '#5a3e2b'),
+                                ('3', 'All communities', 'Free to propagate from one server to the next', 'globe', '#d1f7e0', '#0f5132')
+                            ] %}
+                                <label class="misp-distribution" style="--misp-distribution-tint: {{ tint }}; --misp-distribution-color: {{ color }};">
+                                    <input type="radio" name="misp_event_distribution" value="{{ value }}"{% if value == distribution %} checked{% endif %}
+                                           aria-labelledby="distribution-{{ value }}-label" aria-describedby="distribution-{{ value }}-description">
+                                    <i class="misp-distribution-icon fas fa-{{ icon }}" aria-hidden="true"></i>
+                                    <strong id="distribution-{{ value }}-label">{{ title }}</strong>
+                                    <small id="distribution-{{ value }}-description">{{ description }}</small>
+                                </label>
+                            {% endfor %}
+                        </div>
+                    </fieldset>
+                </div>
+
+                <section class="misp-event-tags" aria-labelledby="misp-event-tags-title">
+                    <h3 id="misp-event-tags-title">Event tags</h3>
+                    {% with include_custom_tags=false %}
+                        {% include 'tags/block_tags_selector.html' %}
+                    {% endwith %}
+                </section>
+            </section>
+
+            <section class="misp-export-panel">
+                <fieldset class="misp-destinations">
+                    <legend>Export destination</legend>
+                    <div class="misp-destination-options">
+                        <label class="misp-destination">
+                            <i class="misp-destination-icon fas fa-file-code" aria-hidden="true"></i>
+                            <span><strong>JSON file</strong><small>Download a MISP event file</small></span>
+                            <input type="radio" name="export_to_misp" value="" checked>
+                        </label>
+                        <label class="misp-destination">
+                            <span class="misp-destination-icon" aria-hidden="true">
+                                <svg class="misp-export-glyph" focusable="false"><use href="#misp-export-instance-icon"></use></svg>
+                            </span>
+                            <span><strong>MISP instance</strong><small>Create an event on a connected instance</small></span>
+                            <input type="radio" name="export_to_misp" value="True" id="export_to_misp" aria-controls="export_to_misp_div">
+                        </label>
+                    </div>
+                </fieldset>
+
+                <div class="misp-event-settings" id="export_to_misp_div" hidden>
+                    {% include 'import_export/block_create_misp_event.html' %}
+                </div>
+
+                <div class="misp-export-footer">
+                    <button class="btn misp-submit" id="misp-submit" type="submit">
+                        <i class="fas fa-download mr-1" aria-hidden="true"></i>
+                        <svg class="misp-export-glyph mr-1" aria-hidden="true" focusable="false" hidden><use href="#misp-export-event-icon"></use></svg>
+                        <span class="misp-submit-label">Download JSON</span>
+                    </button>
+                </div>
+            </section>
+        </form>
+    </main>
+
+    <script>
+        document.getElementById('page-Decoded').classList.add('active');
+
+        const objectRows = document.getElementById('misp-object-rows');
+        const addObject = document.getElementById('misp-add-object');
+        const objectTemplate = document.getElementById('misp-object-template');
+        const removeError = document.getElementById('misp-remove-error');
+        let addedObjectCount = 0;
+
+        addObject.addEventListener('click', () => {
+            const row = objectTemplate.content.cloneNode(true);
+            const fields = row.querySelectorAll('select, input');
+            const name = `object_to_export_${++addedObjectCount}`;
+            fields.forEach(field => { field.name = name; });
+            objectRows.append(row);
+            fields[0].focus();
+        });
+
+        objectRows.addEventListener('click', async event => {
+            const remove = event.target.closest('.misp-remove');
+            if (!remove) {
+                return;
+            }
+
+            removeError.hidden = true;
+            const { objectType, objectSubtype, objectId } = remove.dataset;
+            if (objectType) {
+                remove.disabled = true;
+                try {
+                    const params = new URLSearchParams({ type: objectType, subtype: objectSubtype, id: objectId });
+                    const endpoint = {{ url_for('import_export.delete_object_id_to_export') | tojson }};
+                    const response = await fetch(`${endpoint}?${params}`);
+                    if (!response.ok || !(await response.json()).success) {
+                        throw new Error('Object removal failed');
+                    }
+                } catch {
+                    remove.disabled = false;
+                    remove.focus();
+                    removeError.hidden = false;
+                    return;
+                }
+            }
+
+            remove.closest('.misp-object-row').remove();
+            addObject.focus();
+        });
+
+        const mispDestination = document.getElementById('export_to_misp');
+        const eventSettings = document.getElementById('export_to_misp_div');
+        const submit = document.getElementById('misp-submit');
+        const submitLabel = submit.querySelector('.misp-submit-label');
+        const downloadIcon = submit.querySelector('.fa-download');
+        const eventIcon = submit.querySelector('.misp-export-glyph');
+        function updateDestination() {
+            const sendToMisp = mispDestination.checked;
+            eventSettings.hidden = !sendToMisp;
+            submitLabel.textContent = sendToMisp ? 'Export to MISP' : 'Download JSON';
+            downloadIcon.hidden = sendToMisp;
+            eventIcon.toggleAttribute('hidden', !sendToMisp);
+        }
+
+        document.querySelector('.misp-destinations').addEventListener('change', updateDestination);
+        window.addEventListener('pageshow', updateDestination);
+        updateDestination();
+    </script>
+    <script type="module">
+        import {dateShift, formatDate} from {{ url_for('static', filename='js/object-dashboard-date-picker.js') | tojson }};
+
+        const dateInput = document.getElementById('misp-event-date');
+        const dateField = dateInput.closest('.misp-event-date');
+        const calendar = document.getElementById('misp-event-calendar');
+        const days = calendar.querySelector('[data-calendar-days]');
+        const monthInput = calendar.querySelector('input[type="month"]');
+        const previous = calendar.querySelector('[data-month-step="-1"]');
+        const next = calendar.querySelector('[data-month-step="1"]');
+        let visibleMonth;
+
+        function localToday() {
+            const now = new Date();
+            const month = String(now.getMonth() + 1).padStart(2, '0');
+            const day = String(now.getDate()).padStart(2, '0');
+            return `${now.getFullYear()}-${month}-${day}`;
+        }
+
+        function renderMonth(month, focusDate) {
+            visibleMonth = month;
+            monthInput.value = month;
+            previous.disabled = month === '0001-01';
+            next.disabled = month === '9999-12';
+
+            const first = `${month}-01`;
+            const last = new Date(first + 'T00:00:00Z');
+            const offset = (last.getUTCDay() + 6) % 7;
+            last.setUTCMonth(last.getUTCMonth() + 1, 0);
+            const today = localToday();
+            const selected = dateInput.value;
+            const tabDate = focusDate || (selected.startsWith(month + '-') ? selected : first);
+            const cells = document.createDocumentFragment();
+            for (let index = 0; index < offset; index++) {
+                cells.append(document.createElement('span'));
+            }
+            for (let number = 1; number <= last.getUTCDate(); number++) {
+                const value = `${month}-${String(number).padStart(2, '0')}`;
+                const day = document.createElement('button');
+                day.type = 'button';
+                day.textContent = number;
+                day.dataset.date = value;
+                day.tabIndex = value === tabDate ? 0 : -1;
+                day.setAttribute('aria-label', formatDate(value, true));
+                day.setAttribute('aria-pressed', String(value === selected));
+                if (value === today) {
+                    day.setAttribute('aria-current', 'date');
+                }
+                cells.append(day);
+            }
+            days.replaceChildren(cells);
+            if (focusDate) {
+                days.querySelector('[tabindex="0"]').focus({preventScroll: true});
+            }
+        }
+
+        function openCalendar(focusDay = false) {
+            if (!calendar.hidden && !focusDay) {
+                return;
+            }
+            const current = dateInput.validity.valid ? dateInput.value : localToday();
+            calendar.hidden = false;
+            dateInput.setAttribute('aria-expanded', 'true');
+            renderMonth(current.slice(0, 7), focusDay ? current : undefined);
+        }
+
+        function closeCalendar(restoreFocus = false) {
+            calendar.hidden = true;
+            dateInput.setAttribute('aria-expanded', 'false');
+            if (restoreFocus) {
+                dateInput.focus({preventScroll: true});
+            }
+        }
+
+        function chooseDate(value) {
+            dateInput.value = value;
+            closeCalendar(true);
+            dateInput.dispatchEvent(new Event('change', {bubbles: true}));
+        }
+
+        if (dateInput.hasAttribute('data-default-today') && dateInput.value === dateInput.defaultValue) {
+            dateInput.value = localToday();
+        }
+        dateField.classList.add('has-calendar');
+        dateField.querySelector('.misp-date-chevron').hidden = false;
+        dateInput.setAttribute('aria-haspopup', 'dialog');
+        dateInput.setAttribute('aria-controls', calendar.id);
+        dateInput.setAttribute('aria-expanded', 'false');
+
+        dateInput.addEventListener('click', event => {
+            event.preventDefault();
+            openCalendar();
+        });
+        dateInput.addEventListener('keydown', event => {
+            if (event.key === 'Enter' || (event.altKey && event.key === 'ArrowDown')) {
+                event.preventDefault();
+                openCalendar(true);
+            }
+        });
+        dateInput.addEventListener('change', () => {
+            if (!calendar.hidden && dateInput.validity.valid) {
+                renderMonth(dateInput.value.slice(0, 7));
+            }
+        });
+        monthInput.addEventListener('change', () => {
+            if (/^(?!0000)\d{4}-(0[1-9]|1[0-2])$/.test(monthInput.value)) {
+                renderMonth(monthInput.value);
+            } else {
+                monthInput.value = visibleMonth;
+            }
+        });
+        for (const button of [previous, next]) {
+            button.addEventListener('click', () => {
+                const month = new Date(visibleMonth + '-01T00:00:00Z');
+                month.setUTCMonth(month.getUTCMonth() + Number(button.dataset.monthStep));
+                renderMonth(month.toISOString().slice(0, 7));
+            });
+        }
+        days.addEventListener('click', event => {
+            const day = event.target.closest('[data-date]');
+            if (day) {
+                chooseDate(day.dataset.date);
+            }
+        });
+        days.addEventListener('keydown', event => {
+            const offset = {ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7}[event.key];
+            const day = event.target.closest('[data-date]');
+            if (!day || !offset) {
+                return;
+            }
+            event.preventDefault();
+            const nextDate = dateShift(day.dataset.date, offset);
+            if (nextDate >= '0001-01-01' && nextDate <= '9999-12-31') {
+                renderMonth(nextDate.slice(0, 7), nextDate);
+            }
+        });
+        calendar.querySelector('[data-calendar-today]').addEventListener('click', () => chooseDate(localToday()));
+        calendar.querySelector('[data-calendar-close]').addEventListener('click', () => closeCalendar(true));
+        dateField.addEventListener('keydown', event => {
+            if (!calendar.hidden && event.key === 'Escape') {
+                event.preventDefault();
+                closeCalendar(true);
+            }
+        });
+        dateField.addEventListener('focusout', event => {
+            if (!calendar.hidden && event.relatedTarget && !dateField.contains(event.relatedTarget)) {
+                closeCalendar();
+            }
+        });
+        document.addEventListener('pointerdown', event => {
+            if (!calendar.hidden && !dateField.contains(event.target)) {
+                closeCalendar();
+            }
+        });
+    </script>
 </body>
-
 </html>
