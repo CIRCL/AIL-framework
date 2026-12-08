@@ -349,7 +349,7 @@
             font-size: .8125rem;
             white-space: nowrap;
         }
-        .capture-item-tags { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: .3rem; padding: 0 .45rem .3rem 2.15rem; }
+        .capture-item-tags { grid-column: 1 / -1; display: flex; min-width: 0; padding: 0 .45rem .3rem 2.15rem; }
         .capture-preview { scroll-margin-top: calc(var(--ail-navbar-height, 58px) + 8px); }
         .capture-preview .blur input { width: min(91px, 22vw); }
         .capture-preview-stage { display: grid; place-items: center; overflow: hidden; background: #e9eff6; }
@@ -612,7 +612,7 @@
                                             <a class="capture-button capture-item-link" href="{{ item_href }}" target="_blank" rel="noopener" aria-label="Open item for {{ crawler.url or item.id }}"><i class="fas fa-external-link-alt" aria-hidden="true"></i> Open item</a>
                                             {% if item_tags %}
                                                 <div class="capture-item-tags" role="group" aria-label="Item tags">
-                                                    {{ tag_collection(item_tags) }}
+                                                    {{ tag_collection(item_tags, inline=true) }}
                                                 </div>
                                             {% endif %}
                                         </li>

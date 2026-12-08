@@ -353,7 +353,7 @@
                 </table>
             </div>
 
-            <div class="col-12 col-xl-6">
+            <div class="col-12 col-xl-6 table-responsive" role="region" aria-label="Tagged objects" tabindex="0">
                 <table class="table">
                     <thead>
                         <tr>
@@ -384,7 +384,7 @@
                                     <a href="{{ t_obj['link'] }}">{{ t_obj['id'] }}</a>
                                 </td>
                                 <td>
-                                    {{ tag_collection(t_obj['tags']) }}
+                                    {{ tag_collection(t_obj['tags'], inline=true) }}
                                 </td>
                                 <td>{{ t_obj['date_tag'] }}</td>
                             </tr>
@@ -573,7 +573,7 @@ function update_tags_obj_dashboard(data) {
         const objectLink = $('<a>').attr('href', obj['link']).text(obj['id']);
         row.append($('<td>').css('word-break', 'break-all').append(objectLink));
         ntd = $('<td></td>');
-        row.append(ntd.append(obj['tags'].map(AILTagChips.render)));
+        row.append(ntd.append(AILTagChips.renderList(obj['tags'], {inline: true})));
         row.append('<td>' + obj['date_tag'] + '</td>');
         tbody.append(row);
 

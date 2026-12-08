@@ -128,6 +128,49 @@ button.ail-tag-chip:hover {
     font: 11px/1 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 
+.ail-tag-collection-inline {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    max-width: 100%;
+    gap: 3px;
+    vertical-align: middle;
+}
+
+.ail-tag-collection-inline .ail-tag-chip {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 6px;
+    max-width: none;
+    margin: 0;
+}
+
+.ail-tag-collection-inline:not(.ail-tag-collection-compact) .ail-tag-chip:not(.ail-tag-chip-infoleak) {
+    flex: none;
+}
+
+.ail-tag-collection-compact .ail-tag-chip,
+.ail-tag-collection-inline .ail-tag-chip-infoleak {
+    max-width: min(16rem, 100%);
+    padding: 1px 5px;
+    border-left-width: 3px;
+}
+
+.ail-tag-collection-compact .ail-tag-path {
+    flex-shrink: 0;
+    max-width: 55%;
+}
+
+.ail-tag-collection-inline .ail-tag-chip-infoleak .ail-tag-path {
+    display: none;
+}
+
+.ail-tag-collection-compact .ail-tag-value,
+.ail-tag-collection-inline .ail-tag-chip-infoleak .ail-tag-value {
+    font-size: 12px;
+    line-height: 16px;
+}
+
 .ail-tag-group {
     --ail-tag-mark: hsl(var(--ail-tag-group-hue) 62% 48%);
     display: inline-flex;

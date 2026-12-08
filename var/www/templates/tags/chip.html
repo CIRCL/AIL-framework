@@ -1,5 +1,5 @@
 {% macro attributes(chip, classes='') -%}
-    class="ail-tag-chip{% if not chip.namespace %} ail-tag-chip-single{% endif %}{% if chip.colour %} ail-tag-chip-declared{% if not chip.saturation %} ail-tag-chip-neutral{% endif %}{% endif %}{% if classes %} {{ classes }}{% endif %}"
+    class="ail-tag-chip{% if not chip.namespace %} ail-tag-chip-single{% endif %}{% if chip.group_key == ('taxonomy', 'infoleak') %} ail-tag-chip-infoleak{% endif %}{% if chip.colour %} ail-tag-chip-declared{% if not chip.saturation %} ail-tag-chip-neutral{% endif %}{% endif %}{% if classes %} {{ classes }}{% endif %}"
     style="--ail-tag-hue: {{ chip.hue }}; --ail-tag-saturation: {{ chip.saturation }}%{% if chip.colour %}; --ail-tag-colour: {{ chip.colour }}{% endif %}"
     title="{{ chip.name }}" aria-label="{{ chip.name }}"
 {%- endmacro %}
@@ -12,7 +12,21 @@
     {% if count is not none %}<span class="ail-tag-count">{{ count }}</span>{% endif %}
 {%- endmacro %}
 
-{% macro tag_collection(tags) -%}
+{% macro tag_collection(tags, compact=false, inline=false) -%}
+    {% if compact or inline -%}
+        {% if tags -%}
+            <span class="ail-tag-collection-inline{% if compact %} ail-tag-collection-compact{% endif %}">
+                {% for tag in tags -%}
+                    {{ caller(tag) if caller is defined else tag_badge(tag) }}
+                {%- endfor %}
+            </span>
+        {%- endif %}
+    {%- else -%}
+        {{ grouped_tags(tags, caller if caller is defined else none) }}
+    {%- endif %}
+{%- endmacro %}
+
+{% macro grouped_tags(tags, render_badge) -%}
     {% for group in tag_chip_groups(tags|default([], true)) -%}
         {% if group|length > 1 -%}
             {% set first = group[0] -%}
@@ -24,7 +38,7 @@
                 <span class="ail-tag-group-members">
         {%- endif %}
         {% for chip in group -%}
-            {{ caller(chip.name) if caller is defined else tag_badge(chip.name) }}
+            {{ render_badge(chip.name) if render_badge is not none else tag_badge(chip.name) }}
         {%- endfor %}
         {% if group|length > 1 -%}
                 </span>

@@ -56,9 +56,10 @@ window.AILTagChips = (() => {
     }
 
     function render(tag) {
-        const {namespace, path, value, hue, saturation, colour, iconClass} = describe(tag);
+        const {namespace, path, value, hue, saturation, colour, iconClass, groupKey} = describe(tag);
         const chip = document.createElement('span');
         chip.className = 'ail-tag-chip';
+        chip.classList.toggle('ail-tag-chip-infoleak', groupKey === 'taxonomy:infoleak');
         chip.title = tag;
         chip.setAttribute('aria-label', tag);
         chip.style.setProperty('--ail-tag-hue', hue);
@@ -141,12 +142,21 @@ window.AILTagChips = (() => {
         });
     }
 
-    function renderList(tags) {
-        const list = document.createElement('div');
+    function renderList(tags, {compact = false, inline = false} = {}) {
         const items = (Array.isArray(tags) ? tags : [tags])
-            .filter(tag => typeof tag === 'string' && tag)
-            .map(tag => ({tag, element: render(tag)}));
-        list.append(...groupedChips(items));
+            .filter(tag => typeof tag === 'string' && tag);
+        const inlineLayout = compact || inline;
+        if (inlineLayout && !items.length) {
+            return null;
+        }
+        const list = document.createElement(inlineLayout ? 'span' : 'div');
+        if (inlineLayout) {
+            list.className = 'ail-tag-collection-inline';
+            list.classList.toggle('ail-tag-collection-compact', compact);
+            list.append(...items.map(render));
+        } else {
+            list.append(...groupedChips(items.map(tag => ({tag, element: render(tag)}))));
+        }
         return list;
     }
 
