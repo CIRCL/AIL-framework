@@ -33,22 +33,26 @@
     {% endif %}
 {% endmacro %}
 
+{% macro card_screenshot(screenshot, is_tags_safe, label) %}
+    {% if is_tags_safe and screenshot %}
+        {% set screenshot_url = url_for('objects_item.screenshot', filename=screenshot) %}
+        <a class="shot" href="{{ screenshot_url }}" target="_blank" rel="noopener noreferrer" aria-label="Open full screenshot for {{ label }}">
+            <img src="{{ screenshot_url }}" alt="Screenshot of {{ label }}" loading="lazy" data-screenshot>
+        </a>
+        <div class="no-screenshot screenshot-hidden"><i class="fas fa-eye-slash" aria-hidden="true"></i>Screenshot hidden</div>
+    {% elif not is_tags_safe %}
+        <div class="no-screenshot sensitive">
+            {{ sensitive_screenshot() }}
+        </div>
+    {% else %}
+        <div class="no-screenshot">{{ no_screenshot() }}</div>
+    {% endif %}
+{% endmacro %}
+
 {% macro domain_card(domain, show_network=false, new_tab=false, last_check_label='Last seen') %}
     {% set domain_url = url_for('crawler_splash.showDomain', domain=domain.id) %}
     <article class="domain-card">
-        {% if domain.is_tags_safe and domain.screenshot %}
-            {% set screenshot_url = url_for('objects_item.screenshot', filename=domain.screenshot) %}
-            <a class="shot" href="{{ screenshot_url }}" target="_blank" rel="noopener noreferrer" aria-label="Open full screenshot for {{ domain.id }}">
-                <img src="{{ screenshot_url }}" alt="Screenshot of {{ domain.id }}" loading="lazy" data-screenshot>
-            </a>
-            <div class="no-screenshot screenshot-hidden"><i class="fas fa-eye-slash" aria-hidden="true"></i>Screenshot hidden</div>
-        {% elif not domain.is_tags_safe %}
-            <div class="no-screenshot sensitive">
-                {{ sensitive_screenshot() }}
-            </div>
-        {% else %}
-            <div class="no-screenshot">{{ no_screenshot() }}</div>
-        {% endif %}
+        {{ card_screenshot(domain.screenshot, domain.is_tags_safe, domain.id) }}
         <div class="card-body">
             <div class="domain-top">
                 {{ domain_status(domain.status) }}

@@ -642,6 +642,7 @@ def showDomain():
     can_annotate = current_user.is_in_role('user_no_api')
     return render_template("showDomain.html",
                            dict_domain=dict_domain, can_annotate=can_annotate, direct_correlations=direct_correlations,
+                           capture_view='cards' if request.args.get('view') == 'cards' else None,
                            ollama_enabled=images_engine.is_ollama_enabled(),
                            modal_add_tags=Tag.get_modal_add_tags(dict_domain['domain'], object_type='domain') if can_annotate else None)
 

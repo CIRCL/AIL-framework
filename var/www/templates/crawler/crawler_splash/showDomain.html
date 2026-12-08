@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 {% from 'tags/chip.html' import tag_collection %}
-{% from 'crawler/domain_cards.html' import domain_status, no_screenshot, screenshot_visibility, sensitive_screenshot %}
+{% from 'crawler/domain_cards.html' import card_screenshot, domain_status, no_screenshot, screenshot_visibility, sensitive_screenshot %}
 {% from 'forums_explorer/forum_macros.html' import forum_add_tags_button, forum_object_tags, forum_investigations_menu with context %}
 {% set capture = dict_domain.get('capture') %}
 {% set items = dict_domain['crawler_history_items'] %}
@@ -10,6 +10,13 @@
     {% for year in dict_domain.archive|sort %}
         <option value="{{ year }}" {% if year == dict_domain.selected_year %}selected{% endif %}>{{ year }}</option>
     {% endfor %}
+{% endmacro %}
+{% macro capture_url_filter() %}
+    <span class="capture-url-count" id="capture-url-count" role="status" aria-label="URL count">{{ items|length }}</span>
+    <label class="capture-field capture-search" for="capture-url-search">
+        <span class="sr-only">Filter URLs</span>
+        <input id="capture-url-search" type="search" placeholder="Filter URLs" autocomplete="off">
+    </label>
 {% endmacro %}
 <html lang="en">
 <head>
@@ -277,6 +284,28 @@
         .capture-calendar-check { display: inline-flex; align-items: center; gap: .45rem; padding: .3rem .55rem; color: var(--calendar-down-border); font-size: .875rem; }
 
         .capture-workspace { margin-bottom: 1.25rem; }
+        .capture-view-switch { display: flex; flex-wrap: wrap; gap: .35rem; }
+        .capture-content .capture-view-switch [aria-current="page"] {
+            border-color: #a9c2de;
+            background: var(--capture-tint);
+            font-weight: 650;
+        }
+        .capture-cards > .capture-section-head:has([data-screenshot-slider]) {
+            position: sticky;
+            top: var(--ail-navbar-height, 56px);
+            z-index: 1010;
+            background: #fff;
+        }
+        .capture-cards .domain-grid { margin: 0; padding: 1rem; list-style: none; }
+        .capture-cards .domain-card { display: flex; grid-row: auto; }
+        .capture-cards .card-body { display: flex; padding-bottom: .9rem; }
+        .capture-cards .domain-name { margin-bottom: 0; }
+        .capture-cards .tags { margin: .55rem 0 0; }
+        .capture-cards .ail-tag-collection-inline .ail-tag-chip:not(.ail-tag-chip-infoleak) { max-width: 100%; }
+        .capture-cards .shot, .capture-cards .no-screenshot { aspect-ratio: 16 / 9; }
+        .capture-cards .shot img { width: 100%; height: 100%; max-height: none; object-fit: cover; object-position: top; }
+        .capture-cards[data-screenshot-visibility="0"] .shot { display: none; }
+        .capture-cards[data-screenshot-visibility="0"] .shot + .screenshot-hidden { display: flex; }
         .capture-panes { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
         .capture-url-pane { display: flex; flex-direction: column; border-right: 1px solid var(--capture-border); }
         .capture-url-pane, .capture-preview { min-width: 0; }
@@ -512,7 +541,7 @@
                                 {% for entry in month_entries|reverse %}
                                     <li>
                                         {% if entry.status %}
-                                            <a href="{{ url_for('crawler_splash.showDomain', domain=dict_domain.domain, epoch=entry.epoch) }}" {% if entry.epoch == capture.epoch %}aria-current="true"{% endif %}>{{ entry.date }}</a>
+                                            <a href="{{ url_for('crawler_splash.showDomain', domain=dict_domain.domain, epoch=entry.epoch, view=capture_view) }}" {% if entry.epoch == capture.epoch %}aria-current="true"{% endif %}>{{ entry.date }}</a>
                                         {% else %}
                                             {{ entry.date }} · Down
                                         {% endif %}
@@ -571,7 +600,7 @@
                                         {% set icon %}<i class="fas fa-chevron-{{ direction }}" aria-hidden="true"></i>{% endset %}
                                         {% set content %}{{ icon if direction == 'left' else '' }}{{ label }}{{ icon if direction == 'right' else '' }}{% endset %}
                                         {% if neighbor %}
-                                            <a class="capture-button" href="{{ url_for('crawler_splash.showDomain', domain=dict_domain.domain, epoch=neighbor.epoch) }}">{{ content }}</a>
+                                            <a class="capture-button" href="{{ url_for('crawler_splash.showDomain', domain=dict_domain.domain, epoch=neighbor.epoch, view=capture_view) }}">{{ content }}</a>
                                         {% else %}
                                             <button class="capture-button" type="button" disabled>{{ content }}</button>
                                         {% endif %}
@@ -579,21 +608,50 @@
                                 </nav>
                             {% endif %}
                             {% if items %}
+                                <nav class="capture-view-switch" aria-label="Capture view">
+                                    <a class="capture-button" href="{{ url_for('crawler_splash.showDomain', domain=dict_domain.domain, epoch=capture.epoch) }}"{% if not capture_view %} aria-current="page"{% endif %}><i class="fas fa-list" aria-hidden="true"></i> List</a>
+                                    <a class="capture-button" href="{{ url_for('crawler_splash.showDomain', domain=dict_domain.domain, epoch=capture.epoch, view='cards') }}"{% if capture_view %} aria-current="page"{% endif %}><i class="fas fa-th-large" aria-hidden="true"></i> Cards</a>
+                                </nav>
                                 <a class="capture-button" href="{{ url_for('crawler_splash.crawlers_domain_download', domain=dict_domain.domain, epoch=capture.epoch) }}"><i class="fas fa-download" aria-hidden="true"></i> Download capture</a>
                             {% endif %}
                         </div>
                     {% endif %}
                 </div>
-                {% if items %}
+                {% if items and capture_view == 'cards' %}
+                    <section class="capture-cards domain-card-results" aria-labelledby="capture-urls-title" data-screenshot-storage="ail.capture-cards.screenshot-visibility">
+                        <div class="capture-section-head">
+                            <h3 id="capture-urls-title"><i class="fas fa-link" aria-hidden="true"></i> URLs</h3>
+                            {{ capture_url_filter() }}
+                            {% if items|selectattr('crawler.is_tags_safe')|selectattr('crawler.screenshot')|first is defined %}
+                                {{ screenshot_visibility() }}
+                            {% endif %}
+                        </div>
+                        <ul class="domain-grid">
+                            {% for item in items %}
+                                {% set crawler = item.crawler %}
+                                {% set label = crawler.url or item.id %}
+                                {% set item_tags = item.tags|default([], true)|reject('equalto', 'infoleak:submission="crawler"')|list %}
+                                <li class="domain-card" data-capture-url="{{ label }}">
+                                    {{ card_screenshot(crawler.screenshot, crawler.is_tags_safe or not crawler.screenshot, label) }}
+                                    <div class="card-body">
+                                        <a class="domain-name" href="{{ url_for('objects_item.showItem', id=item.id) }}" target="_blank" rel="noopener">{{ label }}</a>
+                                        {% if item_tags %}
+                                            <div class="tags" role="group" aria-label="Item tags">
+                                                {{ tag_collection(item_tags, inline=true) }}
+                                            </div>
+                                        {% endif %}
+                                    </div>
+                                </li>
+                            {% endfor %}
+                        </ul>
+                        <p class="capture-empty" id="capture-no-matches" hidden>No URLs match your filter.</p>
+                    </section>
+                {% elif items %}
                     <div class="capture-panes">
                         <section class="capture-url-pane" aria-labelledby="capture-urls-title">
                             <div class="capture-section-head">
                                 <h3 id="capture-urls-title"><i class="fas fa-link" aria-hidden="true"></i> URLs</h3>
-                                <span class="capture-url-count" id="capture-url-count" role="status" aria-label="URL count">{{ items|length }}</span>
-                                <label class="capture-field capture-search" for="capture-url-search">
-                                    <span class="sr-only">Filter URLs</span>
-                                    <input id="capture-url-search" type="search" placeholder="Filter URLs" autocomplete="off">
-                                </label>
+                                {{ capture_url_filter() }}
                             </div>
                             <div class="capture-list" role="region" aria-label="Captured URLs" tabindex="0">
                                 <ul>
@@ -601,9 +659,9 @@
                                         {% set crawler = item.crawler %}
                                         {% set item_href = url_for('objects_item.showItem', id=item.id) %}
                                         {% set item_tags = item.tags|default([], true)|reject('equalto', 'infoleak:submission="crawler"')|list %}
-                                        <li class="capture-url-row">
+                                        <li class="capture-url-row" data-capture-url="{{ crawler.url or item.id }}">
                                             <button type="button" class="capture-url" aria-pressed="{{ 'true' if item.id == initial_item.id else 'false' }}"
-                                                    data-url="{{ crawler.url or item.id }}" data-item-link="{{ item_href }}"
+                                                    data-item-link="{{ item_href }}"
                                                     data-safe="{{ 'true' if crawler.is_tags_safe else 'false' }}"
                                                     {% if crawler.screenshot %}data-screenshot="{{ url_for('objects_item.screenshot', filename=crawler.screenshot) }}"{% endif %}>
                                                 <i class="{{ 'far fa-image' if crawler.screenshot else 'far fa-file' }}" aria-hidden="true" title="{{ 'Screenshot available' if crawler.screenshot else 'No screenshot saved' }}"></i>
@@ -676,7 +734,7 @@
             const yearPicker = document.getElementById('capture-year');
             const epochPicker = document.getElementById('capture-epoch');
             const capturePosition = document.getElementById('capture-epoch-position');
-            const domainCaptureURL = {{ url_for('crawler_splash.showDomain', domain=dict_domain.domain)|tojson }};
+            const domainCaptureURL = {{ url_for('crawler_splash.showDomain', domain=dict_domain.domain, view=capture_view)|tojson }};
             const monthTimeline = document.querySelector('.capture-months');
             const months = monthTimeline.querySelectorAll('.capture-month');
             const currentYear = {{ dict_domain.selected_year|tojson }};
@@ -934,6 +992,24 @@
         {% endif %}
 
         {% if items %}
+            const urlEntries = document.querySelectorAll('[data-capture-url]');
+            const search = document.getElementById('capture-url-search');
+            const count = document.getElementById('capture-url-count');
+            const noMatches = document.getElementById('capture-no-matches');
+
+            search.addEventListener('input', () => {
+                const filter = search.value.trim().toLowerCase();
+                let visible = 0;
+                urlEntries.forEach(entry => {
+                    entry.hidden = !entry.dataset.captureUrl.toLowerCase().includes(filter);
+                    visible += Number(!entry.hidden);
+                });
+                count.textContent = filter ? visible + ' of ' + urlEntries.length : urlEntries.length;
+                noMatches.hidden = visible > 0;
+            });
+        {% endif %}
+
+        {% if items and not capture_view %}
             const screenshot = document.getElementById('capture-screenshot');
             const screenshotStatus = document.getElementById('capture-screenshot-status');
             const missingScreenshot = document.getElementById('capture-no-screenshot');
@@ -941,10 +1017,6 @@
             const sensitiveWarning = document.getElementById('capture-sensitive-warning');
             const previewLink = document.getElementById('capture-preview-link');
             const blurControls = document.getElementById('capture-blur-controls');
-            const urlRows = document.querySelectorAll('.capture-url-row');
-            const search = document.getElementById('capture-url-search');
-            const count = document.getElementById('capture-url-count');
-            const noMatches = document.getElementById('capture-no-matches');
             let activeUrl;
             let scrollWhenReady = false;
 
@@ -968,7 +1040,8 @@
                 }
                 activeUrl = button;
                 button.setAttribute('aria-pressed', 'true');
-                previewLink.textContent = button.dataset.url;
+                const url = button.closest('[data-capture-url]').dataset.captureUrl;
+                previewLink.textContent = url;
                 previewLink.href = button.dataset.itemLink;
 
                 screenshot.hidden = true;
@@ -982,7 +1055,7 @@
                 missingScreenshot.hidden = Boolean(src);
                 if (src) {
                     screenshotStatus.textContent = 'Loading screenshot…';
-                    screenshot.alt = 'Screenshot of ' + button.dataset.url;
+                    screenshot.alt = 'Screenshot of ' + url;
                     screenshot.src = src;
                 } else {
                     screenshot.removeAttribute('src');
@@ -1011,7 +1084,7 @@
                 preview.scrollIntoView({ block: 'start' });
             });
 
-            urlRows.forEach(row => {
+            urlEntries.forEach(row => {
                 const button = row.querySelector('.capture-url');
                 row.addEventListener('click', event => {
                     if (!event.target.closest('.capture-item-link')) {
@@ -1020,17 +1093,6 @@
                 });
             });
             selectURL(document.querySelector('.capture-url[aria-pressed="true"]'));
-
-            search.addEventListener('input', () => {
-                const filter = search.value.trim().toLowerCase();
-                let visible = 0;
-                urlRows.forEach(row => {
-                    row.hidden = !row.querySelector('.capture-url').dataset.url.toLowerCase().includes(filter);
-                    visible += Number(!row.hidden);
-                });
-                count.textContent = filter ? visible + ' of ' + urlRows.length : urlRows.length;
-                noMatches.hidden = visible > 0;
-            });
         {% endif %}
     </script>
 </body>
