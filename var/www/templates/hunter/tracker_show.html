@@ -969,7 +969,10 @@ heatyearChart.getZr().on('click', function (event) {
 });
 
 heatyearChart.getZr().on('mousemove', function (event) {
-    heatyearChart.getZr().setCursorStyle(heatmapMonthHasMatches(getHeatmapMonthLabel(event)) ? 'pointer' : 'default');
+    const monthLabel = getHeatmapMonthLabel(event);
+    if (monthLabel) {
+        heatyearChart.getZr().setCursorStyle(heatmapMonthHasMatches(monthLabel) ? 'pointer' : 'default');
+    }
 });
 
 var optionheatmap;
@@ -1005,12 +1008,17 @@ optionheatmap = {
   ]
 };
 heatyearChart.setOption(optionheatmap);
+
+function heatmapDateHasMatches(data) {
+    return Number(data?.[1]) > 0;
+}
+
+heatyearChart.on('mousemove', 'series.heatmap', function (params) {
+    heatyearChart.getZr().setCursorStyle(heatmapDateHasMatches(params.data) ? 'pointer' : 'default');
+});
+
 heatyearChart.on('click', function (params) {
-    if (!params || !params.data || params.data.length < 2) {
-        return;
-    }
-    const nbMatches = Number(params.data[1]) || 0;
-    if (nbMatches <= 0) {
+    if (!heatmapDateHasMatches(params.data)) {
         return;
     }
     applyDateFilterFromHeatmap(params.data[0]);
@@ -1025,9 +1033,7 @@ function update_heatmap_year(year) {
             optionheatmap['series'][0]['data'] = data['nb']
             heatmapYear = Number(data['year'])
             heatmapMonthsWithMatches = new Set(data['nb']
-                .filter(function (entry) {
-                    return Number(entry[1]) > 0;
-                })
+                .filter(heatmapDateHasMatches)
                 .map(function (entry) {
                     return String(entry[0]).replaceAll('-', '').slice(0, 6);
                 }));
