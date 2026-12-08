@@ -1,3 +1,10 @@
+:root {
+    --crawler-up-chart: #009b3b;
+    --crawler-down-chart: #cc1925;
+    --crawler-up-text: #006522;
+    --crawler-down-text: #a91414;
+}
+
 .hg-text{
     padding-top: 0.2em;
     padding-bottom: 0.2em;

@@ -50,8 +50,8 @@
   {% endfor %}
 {% endmacro %}
 
-{% macro forum_add_tags_button(object_name) %}
-  <button type="button" class="thread-header-button forum-add-tags" data-toggle="modal" data-target="#add_tags_modal" title="Add tags to {{ object_name }}" aria-label="Add tags to {{ object_name }}"><span class="misp-icon misp-icon-tag misp-simple" aria-hidden="true"></span></button>
+{% macro forum_add_tags_button(object_name, label=none) %}
+  <button type="button" class="thread-header-button forum-add-tags" data-toggle="modal" data-target="#add_tags_modal" title="Add tags to {{ object_name }}" aria-label="Add tags to {{ object_name }}"><span class="misp-icon misp-icon-tag misp-simple" aria-hidden="true"></span>{% if label %}<span>{{ label }}</span>{% endif %}</button>
 {% endmacro %}
 
 {% macro forum_object_tags(tags, obj_type, obj_id, obj_subtype, can_annotate, label) %}

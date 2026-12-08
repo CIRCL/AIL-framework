@@ -1,17 +1,21 @@
-{% if ollama_enabled or ollama_description %}
-    <div class="card border-secondary">
-        <div class="card-body py-2">
-            {% if ollama_description %}
-                <div class="ail-markdown">{{ ollama_description }}</div>
-            {% elif ollama_enabled %}
-                <span>
-                    <a class="btn btn-primary" href="{{ url_for('objects_item.domain_describe') }}?id={{ domain_id }}"><i class="fa-solid fa-magnifying-glass-plus"></i> 📝Image Description</a>
-                </span>
-            {% endif %}
-        </div>
+<section class="capture-surface" id="domain-image-description" aria-labelledby="domain-image-description-title">
+    <header class="capture-section-head">
+        <h2 id="domain-image-description-title"><i class="far fa-image" aria-hidden="true"></i> Domain image description</h2>
+        {% if ollama_enabled and not ollama_description %}
+            <a class="capture-button" href="{{ url_for('objects_item.domain_describe', id=domain_id, epoch=domain_epoch) }}">Generate description</a>
+        {% endif %}
+    </header>
+    <div class="capture-description-body">
+        {% if ollama_description %}
+            <div class="ail-markdown">{{ ollama_description|e }}</div>
+        {% else %}
+            <p class="capture-count">No image description has been saved for this domain.</p>
+        {% endif %}
     </div>
+</section>
+{% if ollama_description %}
     <script type="module">
         import { renderMarkdownElements } from "{{ url_for('static', filename='js/markdown-renderer.es.js') }}";
-        renderMarkdownElements();
+        renderMarkdownElements(document.getElementById('domain-image-description'));
     </script>
 {% endif %}

@@ -8,7 +8,6 @@
 import os
 import hmac
 import json
-import random
 import re
 import secrets
 import sys
@@ -25,6 +24,7 @@ import Flask_config
 
 # Import Role_Manager
 from Role_Manager import login_admin, login_user, login_user_no_api, login_read_only
+from blueprints.correlation import get_correlation_filter_objects
 
 sys.path.append(os.environ['AIL_BIN'])
 ##################################
@@ -35,7 +35,6 @@ from lib import crawlers
 from lib import Language
 from lib.objects import Domains
 from lib.objects.Items import Item
-from lib.objects.Titles import Title
 from lib import Tag
 from lib import search_engine
 from lib import images_engine
@@ -585,13 +584,16 @@ def showDomain():
         except (ValueError, TypeError):
             epoch = None
 
+    if not domain_name:
+        abort(404)
     domain = Domains.Domain(domain_name)
     if not domain.exists():
         abort(404)
 
     dict_domain = domain.get_meta(options={'description', 'last_origin', 'languages'})
     dict_domain['domain'] = domain.id
-    dict_domain['history'] = domain.get_history(status=True)
+    history = domain.get_history(status=True)
+    dict_domain['capture_count'] = len(history)
     dict_domain['crawler_history_items'] = []
     last_redirect = domain.get_last_redirect()
     dict_domain['last_redirect'] = last_redirect['domain'] if last_redirect else None
@@ -602,47 +604,46 @@ def showDomain():
     dict_domain['redirect_domains'] = redirect_domains[:5]
     dict_domain['redirect_domains_count'] = len(redirect_domains)
     dict_domain['has_redirects'] = bool(domain.get_obj_relationships(relationships={'redirects-to'}))
-    if domain.was_up():
-        dict_domain = {**dict_domain, **domain.get_correlations(filter_types=['cryptocurrency', 'decoded', 'pgp', 'screenshot', 'title'], unpack=True)}
+    counts = domain.get_nb_correlations()
+    direct_correlations = {'nb_correl': counts,
+                           'correlation_filter_objects': get_correlation_filter_objects(kind for kind, count in counts.items() if count)}
 
-        titles = []
-        # for t in domain.get_correlation('title').get('title', []):
-        #     title = Title(t[1:])
-        #     titles.append(title.get_content())
-        for t in dict_domain['title']:
-            title = Title(t[1])
-            titles.append({'id': title.id, 'content': title.get_content()})
-        dict_domain['title'] = titles
-
-        dict_domain['correlations_nb'] = domain.get_nb_correlations()
-        nb = 0
-        for correl_type in dict_domain['correlations_nb']:
-            nb += dict_domain['correlations_nb'][correl_type]
-        dict_domain['correlation_nb'] = nb
-        dict_domain['tags_safe'] = Tag.is_tags_safe(dict_domain['tags'])
-    else:
-        dict_domain['tags_safe'] = True
-
-    if epoch is not None and not dict_domain['history']:
-        abort(404)
-    if dict_domain['history']:
+    if epoch is not None or history:
         if epoch is None:
-            selected = dict_domain['history'][-1]
+            selected = next((row for row in reversed(history) if row['status']), history[-1])
         else:
-            selected = next((row for row in dict_domain['history'] if row['epoch'] == epoch), None)
-            if selected is None:
+            matching_checks = [row for row in history if row['epoch'] == epoch]
+            if not matching_checks:
                 abort(404)
-        dict_domain['epoch'] = selected['epoch']
-        dict_domain['date'] = selected['date']
-        for item_id in domain.get_crawled_items_by_epoch(selected['epoch']):
-            dict_domain['crawler_history_items'].append(Item(item_id).get_meta(options={'crawler'}))
-        if dict_domain['crawler_history_items']:
-            dict_domain['random_item'] = random.choice(dict_domain['crawler_history_items'])
+            selected = next((row for row in reversed(matching_checks) if row['status']), matching_checks[-1])
 
+        selected_epoch = selected['epoch']
+        dict_domain['capture'] = selected
+        dict_domain['older_capture'] = next((row for row in reversed(history) if row['epoch'] < selected_epoch and row['status']), None)
+        dict_domain['newer_capture'] = next((row for row in history if row['epoch'] > selected_epoch and row['status']), None)
+        archive = {}
+        for row in reversed(history):
+            year, month = row['date'][:7].split('/')
+            archive.setdefault(year, {}).setdefault(month, []).append(row)
+        dict_domain['archive'] = archive
+        dict_domain['selected_year'], dict_domain['selected_month'] = selected['date'][:7].split('/')
+
+        if selected['status']:
+            item_ids = domain.get_crawled_items_by_epoch(selected_epoch)
+            for item_id in reversed(item_ids):  # The root item is stored last.
+                item = Item(item_id).get_meta(options={'crawler'})
+                if item.get('crawler'):
+                    dict_domain['crawler_history_items'].append(item)
+        items = dict_domain['crawler_history_items']
+        if items:
+            dict_domain['initial_item'] = next((item for item in items if item['crawler']['screenshot']), items[0])
+            items.sort(key=lambda item: (item['crawler'].get('url') or item['id']).casefold())
+
+    can_annotate = current_user.is_in_role('user_no_api')
     return render_template("showDomain.html",
-                           dict_domain=dict_domain, bootstrap_label=bootstrap_label,
+                           dict_domain=dict_domain, can_annotate=can_annotate, direct_correlations=direct_correlations,
                            ollama_enabled=images_engine.is_ollama_enabled(),
-                           modal_add_tags=Tag.get_modal_add_tags(dict_domain['domain'], object_type="domain"))
+                           modal_add_tags=Tag.get_modal_add_tags(dict_domain['domain'], object_type='domain') if can_annotate else None)
 
 
 @crawler_splash.route('/crawlers/domain/download', methods=['GET'])

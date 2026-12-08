@@ -135,8 +135,10 @@
 .correlation-types-field summary { list-style: none; }
 .correlation-object-actions summary::-webkit-details-marker,
 .correlation-types-field summary::-webkit-details-marker { display: none; }
-.correlation-page details[data-correlation-popover] { position: relative; }
-.correlation-page .correlation-popover {
+.correlation-page details[data-correlation-popover],
+.correlation-direct-stats { position: relative; }
+.correlation-page .correlation-popover,
+.correlation-direct-stats > .correlation-popover {
     position: absolute;
     z-index: 20;
     top: calc(100% + 7px);
@@ -152,7 +154,9 @@
 }
 .correlation-popover p,
 .correlation-popover small { color: #586c82; }
-.correlation-direct-stats summary { background: #eff5fc; color: #365371; }
+.correlation-direct-stats > .correlation-popover { color: #263445; }
+.correlation-direct-stats > summary { background: #eff5fc; color: #365371; font-size: .85rem; list-style: none; cursor: pointer; }
+.correlation-direct-stats > summary::-webkit-details-marker { display: none; }
 .correlation-direct-stats strong { margin: 0 6px; color: #163e6a; }
 .correlation-direct-stats dl {
     display: grid;
@@ -213,7 +217,8 @@
 .correlation-page .correlation-legend-help > span { color: #68798c; }
 .correlation-page .correlation-legend-types { padding: 2px 0; gap: 5px; }
 .correlation-page .correlation-legend-type { font-size: .75rem; padding: 3px 6px; border-color: #c9d5e3; }
-.correlation-page .correlation-legend-icon { width: 21px; height: 21px; font-size: 12px; }
+.correlation-page .correlation-legend-icon,
+.correlation-direct-stats .correlation-legend-icon { width: 21px; height: 21px; font-size: 12px; }
 .correlation-selection-actions { gap: 5px; margin-left: auto; }
 .correlation-selection-actions > span { font-size: .75rem; margin-right: 5px; }
 .correlation-selection-actions .btn { font-size: .75rem; padding: 5px 8px; }
@@ -268,7 +273,7 @@
     .correlation-object { padding: 12px; }
     .correlation-object-details > summary span { display: block; margin: 3px 0 0; }
     .correlation-object-actions { gap: 6px; }
-    .correlation-direct-stats .correlation-popover { left: 0; right: auto; }
+    .correlation-page .correlation-direct-stats .correlation-popover { left: 0; right: auto; }
     .correlation-settings { padding: 12px; }
     .correlation-depth-field { width: 100%; }
     .correlation-limit-field { flex: 1; }

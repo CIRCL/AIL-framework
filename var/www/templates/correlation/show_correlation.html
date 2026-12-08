@@ -115,5 +115,6 @@
     {% if relationship_view and dict_object['object_type'] == 'chat' %}{% include 'objects/tooltip_ail_objects.html' %}{% endif %}
     <script src="{{ url_for('static', filename='js/correlation_page.js') }}"></script>
     <script src="{{ url_for('static', filename='js/correlation_graph.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/correlation_popovers.js') }}"></script>
 </body>
 </html>

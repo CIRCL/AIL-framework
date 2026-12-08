@@ -161,7 +161,7 @@
     margin-bottom:9px;
 }
 
-.domain-card-results .status {
+.crawler-domain-status {
     display:inline-flex;
     align-items:center;
     gap:6px;
@@ -170,16 +170,20 @@
     white-space:nowrap;
 }
 
-.domain-card-results .status i {
+.crawler-domain-status i {
     font-size:16px;
 }
 
-.domain-card-results .up {
+.crawler-domain-status.up {
     color:#218746;
 }
 
-.domain-card-results .down {
+.crawler-domain-status.down {
     color:#bb5760;
+}
+
+.crawler-domain-status.redirected {
+    color:#755619;
 }
 
 .domain-card-results .languages {

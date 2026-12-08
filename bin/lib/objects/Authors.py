@@ -148,5 +148,5 @@ def api_get_author(obj_id):
     obj = Author(obj_id)
     if not obj.exists():
         return {"status": "error", "reason": "Unknown author"}, 404
-    meta = obj.get_meta({'content', 'icon', 'link'})
+    meta = obj.get_meta({'content', 'svg_icon', 'link'})
     return meta, 200

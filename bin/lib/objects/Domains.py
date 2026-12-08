@@ -380,16 +380,13 @@ class Domain(AbstractObject):
             offset += batch_size
 
     def get_item_root_by_epoch(self, epoch):
-        root_item = r_crawler.zrevrangebyscore(f'domain:history:{self.id}', int(epoch), int(epoch), withscores=True)
-        if not root_item:
-            return None
-        root_item = root_item[0][0]
-        try:
-            int(root_item)
-            return None
-        except ValueError:
-            pass
-        return root_item
+        epoch = int(epoch)
+        for root_item, _ in r_crawler.zrevrangebyscore(f'domain:history:{self.id}', epoch, epoch, withscores=True):
+            try:
+                int(root_item)
+            except ValueError:
+                return root_item
+        return None
 
     def get_crawled_items_by_epoch(self, epoch=None):
         if epoch:

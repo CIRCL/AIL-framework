@@ -1,610 +1,1037 @@
 <!DOCTYPE html>
-{% from 'tags/chip.html' import tag_collection, tag_badge, edit_tag_badge %}
-<html>
+{% from 'tags/chip.html' import tag_collection %}
+{% from 'crawler/domain_cards.html' import domain_status, no_screenshot, screenshot_visibility, sensitive_screenshot %}
+{% from 'forums_explorer/forum_macros.html' import forum_add_tags_button, forum_object_tags, forum_investigations_menu with context %}
+{% set capture = dict_domain.get('capture') %}
+{% set items = dict_domain['crawler_history_items'] %}
+{% set initial_item = dict_domain.get('initial_item') %}
+{% set investigations = get_object_investigations('domain', '', dict_domain.domain) %}
+{% macro capture_year_options() %}
+    {% for year in dict_domain.archive|sort %}
+        <option value="{{ year }}" {% if year == dict_domain.selected_year %}selected{% endif %}>{{ year }}</option>
+    {% endfor %}
+{% endmacro %}
+<html lang="en">
 <head>
-  <title>Show Domain - AIL</title>
-	<link rel="icon" href="{{ url_for('static', filename='image/ail-icon.png') }}">
-	<!-- Core CSS -->
-	<link href="{{ url_for('static', filename='css/bootstrap4.min.css') }}" rel="stylesheet">
-	<link href="{{ url_for('static', filename='css/font-awesome.min.css') }}" rel="stylesheet">
-  <link href="{{ url_for('static', filename='css/dataTables.bootstrap.min.css') }}" rel="stylesheet">
-  <link href="{{ url_for('static', filename='css/tags.css') }}" rel="stylesheet" type="text/css" />
-	<!-- JS -->
-	<script src="{{ url_for('static', filename='js/jquery.js')}}"></script>
-  <script src="{{ url_for('static', filename='js/popper.min.js')}}"></script>
-  <script src="{{ url_for('static', filename='js/bootstrap4.min.js') }}"></script>
-	<script src="{{ url_for('static', filename='js/jquery.dataTables.min.js')}}"></script>
-	<script src="{{ url_for('static', filename='js/dataTables.bootstrap.min.js')}}"></script>
-  <script src="{{ url_for('static', filename='js/tags.js') }}"></script>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{{ dict_domain.domain }} · AIL</title>
+    <link rel="icon" href="{{ url_for('static', filename='image/ail-icon.png') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/bootstrap4.min.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/font-awesome.min.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/ail-project.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/tags.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/forum.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/crawler-domain-cards.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/correlation_graph.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/correlation_page.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/misp_icons.css') }}">
+    <script src="{{ url_for('static', filename='js/correlation_popovers.js') }}" defer></script>
+    {% if items %}
+        <script src="{{ url_for('static', filename='js/crawler-domain-cards.js') }}" defer></script>
+    {% endif %}
+    <script src="{{ url_for('static', filename='js/jquery.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/popper.min.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/bootstrap4.min.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/tags.js') }}"></script>
+    <style>
+        .capture-page {
+            --capture-ink: #293d55;
+            --capture-muted: #526882;
+            --capture-border: #dce4ed;
+            --capture-blue: #355f91;
+            --capture-tint: #edf3fb;
+            background: #f7f9fc;
+            color: var(--capture-ink);
+        }
 
-  <style>
+        .capture-page [hidden] { display: none !important; }
+        .capture-content { padding: 25px 24px 38px; }
+        .capture-content a:where(:not(.btn, .ail-tag-chip)) { color: var(--capture-blue); }
+        .capture-content :where(button, a, input, select, summary):focus-visible {
+            outline: 2px solid #315f96;
+            outline-offset: 2px;
+        }
 
-    .icon_img:hover{
-  		cursor: pointer;
-  		color: #17a2b8;
-  	}
-    .icon_selected{
-  		color: #007bff;
-  	}
-    .object_image {
-        filter: blur(var(--object-image-blur, 5px));
-    }
-  </style>
+        .capture-heading, .capture-heading-title, .capture-actions, .capture-section-head {
+            display: flex;
+            align-items: center;
+            gap: .75rem;
+            flex-wrap: wrap;
+        }
 
+        .capture-heading { justify-content: space-between; padding: .8rem 1rem; }
+        .capture-heading-title { min-width: 0; }
+        .capture-heading h1 { margin: 0; font-size: clamp(1.45rem, 3vw, 2rem); font-weight: 650; letter-spacing: -.025em; overflow-wrap: anywhere; }
+        .capture-actions { gap: .5rem; }
+        .capture-heading .correlation-direct-stats > summary { padding-inline: .6rem; }
+        .capture-heading .correlation-direct-stats > .correlation-popover { left: 0; right: auto; }
+        .capture-actions .thread-investigation-count { font-size: .75rem; }
+        .capture-content :is(.capture-button, .thread-header-button) {
+            display: inline-flex;
+            justify-content: center;
+            align-items: center;
+            gap: .5rem;
+            min-height: 36px;
+            padding: .4rem .7rem;
+            border: 1px solid #becfe2;
+            border-radius: 8px;
+            color: #2b527d;
+            background: #f7faff;
+            box-shadow: 0 1px 2px #293d5512;
+            font: inherit;
+            font-size: .875rem;
+            font-weight: 600;
+            line-height: 1.35;
+            text-decoration: none;
+            cursor: pointer;
+        }
+
+        .capture-content :is(.capture-button, .thread-header-button):where(:not(:disabled)):is(:hover, [aria-expanded="true"]) {
+            color: #24476c;
+            border-color: #8dadd1;
+            background: var(--capture-tint);
+        }
+        .capture-content :is(.capture-button, .thread-header-button):active { box-shadow: inset 0 1px 2px #293d5526; }
+        .capture-content .capture-button:disabled {
+            border-color: var(--capture-border);
+            color: #697d92;
+            background: #f1f4f8;
+            box-shadow: none;
+            cursor: not-allowed;
+        }
+        .capture-content .capture-button-primary { border-color: #315f96; color: #fff; background: #315f96; }
+        .capture-content .capture-button-primary:hover { border-color: #254c7c; color: #fff; background: #254c7c; }
+
+        .capture-surface { border: 1px solid var(--capture-border); border-radius: 9px; background: #fff; box-shadow: 0 1px 3px #30496808; }
+        .capture-summary { margin-bottom: 1.25rem; }
+        .capture-facts {
+            display: grid;
+            grid-auto-flow: column;
+            grid-auto-columns: minmax(0, 1fr);
+            gap: .5rem 1rem;
+            margin: 0;
+            padding: .65rem 1rem;
+            border-block: 1px solid var(--capture-border);
+            background: #f8fafd;
+        }
+        .capture-facts dt { margin-bottom: .15rem; color: var(--capture-muted); font-size: .81rem; font-weight: 500; }
+        .capture-facts dd { margin: 0; font-size: .9rem; font-weight: 600; overflow-wrap: anywhere; }
+        .capture-facts dd a { display: inline-block; max-width: 100%; }
+        .capture-tags-row {
+            display: grid;
+            grid-template-areas: "label chips action";
+            grid-template-columns: auto minmax(0, 1fr) auto;
+            align-items: center;
+            gap: .35rem .8rem;
+            padding: .55rem 1rem;
+        }
+        .capture-tags-label { grid-area: label; margin: 0; font-size: .875rem; font-weight: 650; }
+        .capture-tags-chips { grid-area: chips; min-width: 0; }
+        .capture-tags-chips .forum-object-tags { display: flex; align-items: center; flex-wrap: wrap; gap: .35rem; }
+        .capture-tags-action { grid-area: action; justify-self: end; }
+        .capture-tags-action .forum-add-tags { gap: .4rem; white-space: nowrap; }
+        .capture-section-head { justify-content: space-between; padding: .85rem 1rem; border-bottom: 1px solid var(--capture-border); }
+        .capture-section-head h2, .capture-section-head h3 { font-weight: 650; font-size: 1.025rem; margin: 0; }
+        .capture-section-head h2 i, .capture-section-head h3 i { margin-right: .4rem; color: var(--capture-blue); }
+        .capture-count { color: var(--capture-muted); font-size: .875rem; }
+        .capture-archive { margin-bottom: 1.25rem; }
+        .capture-history-heading { padding-top: .65rem; padding-bottom: .65rem; }
+        .capture-history-meta, .capture-calendar-controls { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem .85rem; }
+        .capture-timeline { padding: .55rem 1rem; }
+        .capture-timeline.is-ready { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(240px, auto); align-items: center; gap: .55rem .85rem; }
+        .capture-timeline > .capture-year-field { padding-right: .9rem; border-right: 1px solid var(--capture-border); }
+        .capture-legend { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem .7rem; font-size: .8rem; color: var(--capture-muted); }
+        .capture-legend span { display: inline-flex; align-items: center; gap: .3rem; }
+        .capture-legend span::before { content: ''; width: .55rem; height: .55rem; border-radius: 2px; background: var(--crawler-up-chart); }
+        .capture-legend .is-down::before { background: var(--crawler-down-chart); }
+        .capture-legend .is-mixed::before { background: linear-gradient(90deg, var(--crawler-up-chart) 50%, var(--crawler-down-chart) 50%); }
+
+        .capture-field { display: grid; gap: .25rem; margin: 0; color: var(--capture-muted); font-size: .85rem; }
+        .capture-field label { margin: 0; }
+        .capture-field :is(select, input) {
+            min-height: 36px;
+            min-width: 0;
+            width: 100%;
+            padding: .34rem .55rem;
+            border: 1px solid #cbd8e6;
+            border-radius: 6px;
+            color: var(--capture-ink);
+            background-color: #fff;
+            font: inherit;
+            font-size: .9rem;
+        }
+
+        .capture-field select {
+            appearance: none;
+            padding-right: 1.9rem;
+            background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m4 6 4 4 4-4' fill='none' stroke='%23526882' stroke-width='1.5'/%3E%3C/svg%3E") right .55rem center / 1rem no-repeat;
+        }
+        .capture-field.capture-year-field { display: flex; align-items: center; gap: .45rem; white-space: nowrap; }
+        .capture-year-field select { width: auto; font-weight: 650; }
+
+        .capture-months { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: .25rem; }
+        .capture-month {
+            display: grid;
+            justify-items: center;
+            gap: .1rem;
+            min-width: 0;
+            padding: .18rem .12rem;
+            border: 1px solid transparent;
+            border-radius: 5px;
+            color: var(--capture-blue);
+            background: #fff;
+            font: inherit;
+            font-size: .84rem;
+        }
+
+        .capture-month:enabled { cursor: pointer; }
+        .capture-month:enabled:hover { border-color: #8dadd1; background: var(--capture-tint); }
+        .capture-month[aria-pressed="true"] { border-color: #a9c2de; background: var(--capture-tint); font-weight: 650; }
+        .capture-month:disabled { color: #657990; background: #fff; border-color: transparent; }
+        .capture-month-chart { display: flex; align-items: end; justify-content: center; width: 100%; height: 20px; }
+        .capture-month-bar { width: 55%; max-width: 24px; height: var(--capture-height, 2px); border-radius: 3px 3px 1px 1px; background: linear-gradient(to top, var(--crawler-up-chart) var(--capture-up-share, 100%), var(--crawler-down-chart) var(--capture-up-share, 100%)); }
+        .capture-month:disabled .capture-month-bar { background: #c3ceda; }
+        .capture-timestamp { min-width: 0; padding-left: .85rem; border-left: 1px solid var(--capture-border); }
+        .capture-timestamp-label { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: .25rem .45rem; }
+        .capture-timestamp-position { color: var(--capture-blue); font-weight: 650; font-variant-numeric: tabular-nums; white-space: nowrap; }
+        .capture-timestamp option:disabled { color: var(--crawler-down-text); }
+        .capture-timestamp option:disabled[value=""] { color: var(--capture-muted); }
+        .capture-selection { display: flex; flex-wrap: wrap; align-items: center; gap: .55rem; font-size: .9rem; }
+
+        .capture-calendar-dialog {
+            --calendar-up: #38c766;
+            --calendar-up-text: #0a2812;
+            --calendar-up-border: #15753a;
+            --calendar-down: #e60000;
+            --calendar-down-border: #a60000;
+            width: min(1120px, calc(100vw - 28px));
+            max-height: calc(100vh - 28px);
+            max-height: calc(100dvh - 28px);
+            padding: 0;
+            overflow-y: auto;
+            overscroll-behavior: contain;
+            scrollbar-width: none;
+            scroll-padding-top: 3.5rem;
+            border: 1px solid #aebed0;
+            border-radius: 10px;
+            background: #fff;
+            color: var(--capture-ink);
+            box-shadow: 0 12px 50px #192c4b50;
+        }
+        .capture-calendar-dialog::-webkit-scrollbar { display: none; }
+        .capture-calendar-dialog::backdrop { background: #17294585; }
+        .capture-calendar-dialog .capture-section-head { position: sticky; top: 0; z-index: 1; padding: .65rem 1rem; background: #fff; }
+        .capture-calendar-controls { justify-content: space-between; padding: .55rem 1rem; }
+        .capture-calendar-year-nav { display: flex; align-items: center; gap: .35rem; }
+        .capture-calendar-year-nav .capture-button { width: 36px; padding: 0; }
+        .capture-calendar-controls .capture-legend span::before {
+            background: var(--calendar-up);
+            box-shadow: inset 0 0 0 1px var(--calendar-up-border);
+        }
+        .capture-calendar-controls .capture-legend .is-down::before {
+            background: var(--calendar-down);
+            box-shadow: inset 0 0 0 1px var(--calendar-down-border);
+        }
+        .capture-calendar-controls .capture-legend .is-mixed::before {
+            background: linear-gradient(90deg, var(--calendar-up) 50%, var(--calendar-down) 50%);
+            box-shadow: none;
+        }
+        .capture-calendar-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: .4rem; padding: 0 1rem .7rem; }
+        .capture-calendar-month { min-width: 0; padding: .38rem .45rem; border: 1px solid #dfe7ef; border-radius: 7px; background: #fbfcfe; }
+        .capture-calendar-month.is-selected { border-color: #9cb8d8; background: #f3f8fd; }
+        .capture-calendar-month h3 { margin: 0 0 .15rem; font-size: .84rem; font-weight: 650; }
+        .capture-calendar-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); grid-template-rows: 14px repeat(6, 20px); gap: 1px; text-align: center; }
+        .capture-calendar-days abbr { color: var(--capture-muted); font-size: .7rem; text-decoration: none; }
+        .capture-calendar-days abbr, .capture-calendar-day { display: grid; place-items: center; cursor: default; }
+        .capture-calendar-day {
+            width: 100%; padding: 0; border: 1px solid transparent; border-radius: 4px; background: transparent;
+            color: #526882; font: inherit; font-size: .8125rem; line-height: 1; font-variant-numeric: tabular-nums;
+        }
+        .capture-calendar-dialog .capture-state { border-radius: 20px; padding: .25rem .65rem; font-size: .84rem; white-space: nowrap; }
+        button.capture-calendar-day, .capture-calendar-dialog .capture-state.is-up {
+            color: var(--calendar-up-text);
+            background: var(--calendar-up);
+            font-weight: 650;
+        }
+        button.capture-calendar-day { border-color: var(--calendar-up-border); cursor: pointer; }
+        .capture-calendar-day.is-down, .capture-calendar-dialog .capture-state.is-down {
+            color: #fff;
+            background: var(--calendar-down);
+            font-weight: 650;
+        }
+        .capture-calendar-day.is-down { border-color: var(--calendar-down-border); }
+        button.capture-calendar-day.is-mixed {
+            padding-bottom: 2px;
+            color: var(--capture-ink);
+            background: linear-gradient(90deg, var(--calendar-up) 50%, var(--calendar-down) 50%) bottom / 100% 3px no-repeat #edf2fb;
+            border-color: #aebac7;
+        }
+        button.capture-calendar-day:hover { filter: brightness(.94); }
+        button.capture-calendar-day[aria-pressed="true"] { border-color: #142941; box-shadow: inset 0 0 0 1px #fff, 0 0 0 1px #142941; }
+        .capture-calendar-selection { display: flex; align-items: center; flex-wrap: wrap; gap: .45rem .85rem; padding: .6rem 1rem; border-top: 1px solid var(--capture-border); background: #f8fafd; }
+        .capture-calendar-selection h3 { margin: 0; font-size: .9rem; font-weight: 650; }
+        .capture-calendar-selection p { margin: 0; color: var(--capture-muted); font-size: .8rem; }
+        .capture-calendar-times { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; padding: 3px; }
+        .capture-calendar-times a[aria-current="true"] { background: var(--capture-tint); border-color: #9cb8d8; }
+        .capture-calendar-check { display: inline-flex; align-items: center; gap: .45rem; padding: .3rem .55rem; color: var(--calendar-down-border); font-size: .875rem; }
+
+        .capture-workspace { margin-bottom: 1.25rem; }
+        .capture-panes { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
+        .capture-url-pane { display: flex; flex-direction: column; border-right: 1px solid var(--capture-border); }
+        .capture-url-pane, .capture-preview { min-width: 0; }
+        @supports (grid-template-rows: subgrid) {
+            @media (min-width: 761px) {
+                .capture-url-pane, .capture-preview { display: grid; grid-row: span 2; grid-template-rows: subgrid; }
+            }
+        }
+        .capture-url-count {
+            display: inline-grid;
+            place-items: center;
+            min-width: 1.75rem;
+            min-height: 1.75rem;
+            padding: .15rem .55rem;
+            border-radius: 999px;
+            color: var(--capture-blue);
+            background: var(--capture-tint);
+            font-weight: 650;
+            font-variant-numeric: tabular-nums;
+        }
+        .capture-search { flex: 1 1 8rem; min-width: 0; max-width: 18rem; margin-left: auto; }
+        .capture-list {
+            flex: 1;
+            min-height: 12rem;
+            /* Let the screenshot determine the available list height. */
+            contain: size;
+            overflow: auto;
+            padding: 0 .75rem .45rem;
+        }
+        .capture-list ul { margin: 0; padding: 0; list-style: none; }
+        .capture-url-row {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) auto;
+            align-items: start;
+            gap: .2rem .3rem;
+            margin-bottom: .3rem;
+            padding: .15rem;
+            border: 1px solid #e8edf3;
+            border-radius: 6px;
+            background: #fff;
+            cursor: pointer;
+        }
+        .capture-url-row:hover { border-color: #b7cbe3; }
+        .capture-url-row:has([aria-pressed="true"]) { border-color: #a9c2de; background: var(--capture-tint); }
+        .capture-url {
+            display: grid;
+            grid-template-columns: 1.15rem minmax(0, 1fr);
+            width: 100%;
+            align-items: center;
+            gap: .5rem;
+            padding: .5rem;
+            border: none;
+            border-radius: 5px;
+            background: transparent;
+            color: var(--capture-ink);
+            font: inherit;
+            font-size: .875rem;
+            text-align: left;
+            overflow-wrap: anywhere;
+            cursor: inherit;
+        }
+
+        .capture-url i { color: var(--capture-blue); }
+        .capture-content .capture-item-link {
+            min-height: 30px;
+            margin: .15rem .2rem .15rem 0;
+            padding: .25rem .5rem;
+            background: #fff;
+            box-shadow: none;
+            font-size: .8125rem;
+            white-space: nowrap;
+        }
+        .capture-item-tags { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: .3rem; padding: 0 .45rem .3rem 2.15rem; }
+        .capture-preview { scroll-margin-top: calc(var(--ail-navbar-height, 58px) + 8px); }
+        .capture-preview .blur input { width: min(91px, 22vw); }
+        .capture-preview-stage { display: grid; place-items: center; overflow: hidden; background: #e9eff6; }
+        .capture-preview-stage img { grid-area: 1 / 1; display: block; width: 100%; height: auto; filter: blur(var(--object-image-blur, 15px)); }
+        .capture-preview[data-screenshot-visibility="0"] .capture-preview-stage img { filter: blur(24px); }
+        .capture-preview-stage > .no-screenshot { width: 100%; border: 0; }
+        #capture-no-screenshot { color: var(--capture-ink); font-size: 1.125rem; font-weight: 650; }
+        #capture-no-screenshot i { color: var(--capture-blue); font-size: 2rem; }
+        .capture-preview-stage .no-screenshot.sensitive {
+            grid-area: 1 / 1;
+            align-self: stretch;
+            z-index: 1;
+            justify-content: flex-start;
+            aspect-ratio: auto;
+            gap: .55rem;
+            padding-top: clamp(1.25rem, 5vw, 3.5rem);
+            background: rgb(245 243 239 / 54%);
+            color: #6b542e;
+            font-size: clamp(1.15rem, 2.2vw, 1.5rem);
+            font-weight: 650;
+        }
+        .capture-preview-stage .sensitive svg { width: clamp(100px, 13vw, 150px); height: auto; }
+        .capture-preview:not([data-screenshot-visibility="0"]) .capture-preview-stage .no-screenshot.sensitive {
+            place-self: start end;
+            width: auto;
+            min-height: 0;
+            margin: .5rem;
+            flex-direction: row;
+            gap: .4rem;
+            padding: .3rem .55rem;
+            border: 1px solid #d5c6ae;
+            border-radius: 6px;
+            background: #f5f3ef;
+            font-size: .92rem;
+        }
+        .capture-preview:not([data-screenshot-visibility="0"]) .capture-preview-stage .sensitive svg { width: 32px; }
+        .capture-preview-url { padding: .45rem .8rem; font-size: .85rem; overflow-wrap: anywhere; }
+        .capture-empty { margin: 0; padding: 1.25rem; color: var(--capture-muted); text-align: center; }
+
+        .capture-recap { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(380px, 100%), 1fr)); gap: 1rem; align-items: start; }
+        .capture-recap .card { margin-top: 0 !important; border-color: var(--capture-border) !important; }
+        .capture-recap .card-header { background: #fcfdff; }
+        .capture-description-body { padding: .8rem 1rem; overflow-wrap: anywhere; }
+        .capture-description-body :is(p, ul, ol, blockquote):last-child { margin-bottom: 0; }
+
+        @media (max-width: 1040px) {
+            .capture-timeline.is-ready { grid-template-columns: auto minmax(0, 1fr); }
+            .capture-timestamp { grid-column: 1 / -1; padding-left: 0; border-left: 0; }
+        }
+        @media (max-width: 900px) {
+            .capture-calendar-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+        }
+        @media (max-width: 760px) {
+            .capture-content { padding: 16px 14px 28px; }
+            .capture-facts { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+            .capture-timeline.is-ready { grid-template-columns: minmax(0, 1fr); }
+            .capture-timeline > .capture-year-field { padding-right: 0; border-right: 0; }
+            .capture-months { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+            .capture-calendar-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+            .capture-panes { display: flex; flex-direction: column-reverse; }
+            .capture-url-pane { border-right: 0; }
+            .capture-preview { border-bottom: 1px solid var(--capture-border); }
+            .capture-list { flex: none; min-height: 0; height: min(260px, 36vh); }
+        }
+        @media (max-width: 520px) {
+            .capture-tags-row { grid-template-areas: "label action" "chips chips"; grid-template-columns: minmax(0, 1fr) auto; }
+            .capture-calendar-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); padding-right: .55rem; padding-left: .55rem; }
+        }
+    </style>
 </head>
-<body>
-
-	{% include 'nav_bar.html' %}
-
-	<div class="container-fluid">
-		<div class="row">
-
-
-			<div class="col-12" id="core_content">
-
-				<div class="row">
-
-					<div class="col-12 col-xl-6">
-						<div class="card mt-2">
-							<div class="card-header bg-dark">
-								<span class="badge badge-pill badge-light flex-row-reverse float-right">
-									{% if dict_domain["status"] %}
-										<div style="color:Green;">
-											<i class="fas fa-check-circle fa-2x"></i>
-											{% if dict_domain['last_redirect'] %}REDIRECTED{% else %}UP{% endif %}
-										</div>
-									{% else %}
-										<div style="color:Red;">
-											<i class="fas fa-times-circle fa-2x"></i>
-											DOWN
-										</div>
-									{% endif %}
-								</span>
-								<h3 class="card-title text-white">{{ dict_domain['domain'] }}</h3>
-							</div>
-							<div class="card-body">
-								<table class="table table-responsive table-condensed">
-									<thead>
-										<tr>
-											<th>First Seen</th>
-											<th>Last Check</th>
-                                            <th>Languages</th>
-										</tr>
-									</thead>
-                                    <tbody>
-										<tr>
-											<td class="panelText">{%if "first_seen" in dict_domain%}{{ dict_domain['first_seen'] }}{%endif%}</td>
-											<td class="panelText">{%if "last_check" in dict_domain%}{{ dict_domain['last_check'] }}{%endif%}</td>
-                                            <td class="panelText">
-                                                {% for languages in dict_domain['languages'] %}
-                                                    {{languages}}
-                                                {%  endfor %}
-                                            </td>
-										</tr>
-									</tbody>
-								</table>
-
-								<div>
-                                    {% include 'modals/edit_tag.html' %}
-									{% call(tag) tag_collection(dict_domain['tags']) %}
-                                        {{ edit_tag_badge(tag, 'domain', '', dict_domain['domain']) }}
-									{% endcall %}
-									<br>
-                                    {% include 'modals/add_tags.html' %}
-                                    <button type="button" class="btn btn-light" data-toggle="modal" data-target="#add_tags_modal">
-                                        <i class="far fa-plus-square"></i>
-                                    </button>
-								</div>
-
-                <table class="table table-sm table-responsive">
-                  <thead>
-                    <tr>
-                        <td></td>
-                        <td>Last Origin:</td>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {% if 'last_origin' in dict_domain %}
-                      {% if dict_domain['last_origin']['item']=='manual' or dict_domain['last_origin']['item']=='auto' %}
-                        <tr>
-                          <td></td>
-                          <td><span class="badge badge-dark">{{ dict_domain['last_origin']['item'] }}</span></td>
-                        </tr>
-                      {%else%}
-                        <tr>
-                          <td><i class="far fa-file"></i></td>
-                          <td>
-                            <a class="badge" target="_blank" href="{{ url_for('objects_item.showItem', id=dict_domain['last_origin']['item']) }}">{{ dict_domain['last_origin']['item'] }}</a>
-                          </td>
-                        </tr>
-                        {% if dict_domain['last_origin']['domain'] %}
-                          <td><i class="fab fa-html5"></i></td>
-                          <td>
-                            <a class="badge" target="_blank" href="{{ url_for('crawler_splash.showDomain', domain=dict_domain['last_origin']['domain']) }}">{{ dict_domain['last_origin']['domain']}}</a>
-                          </td>
-                        {%endif%}
-                      <p>
-                      {%endif%}
-                    {%endif%}
-                  </tbody>
-                </table>
-
-                {% include 'block_domain_redirects.html' %}
-
-                <div class="d-flex flex-row-reverse bd-highlight mt-2">
-                  {% if dict_domain['has_redirects'] %}
-                      <a href="{{ url_for('correlation.show_relationship', type='domain', id=dict_domain['domain'], relationships='redirects-to', filter='domain,item') }}" class="btn btn-info ml-2">
-                          <i class="fas fa-project-diagram"></i> Show Redirect Relationships
-                      </a>
-                  {% endif %}
-                  {% if 'correlation_nb' in dict_domain %}
-                      <hr>
-                      <div>
-                          <a href="{{ url_for('correlation.show_correlation')}}?type=domain&id={{ dict_domain['domain'] }}&correlation_objects=domain" target="_blank" style="font-size: 15px">
-                              <button class="btn btn-info"><i class="fas fa-search"></i> Show Domain Correlations &nbsp;
-                                  <span class="badge badge-warning">{{dict_domain['correlation_nb']}}</span>
-                              </button>
-                          </a>
-                      </div>
-                  {%endif%}
-                  {% with obj_type='domain', obj_id=dict_domain['domain'], obj_subtype=''%}
-                    {% include 'modals/investigations_register_obj.html' %}
-                  {% endwith %}
-                  <div class="mr-2">
-                    <button type="button" class="btn btn-primary" data-toggle="modal" data-target="#investigations_register_obj_modal">
-                      <i class="fas fa-microscope"></i> Investigations
-                    </button>
-                  </div>
-
+<body class="capture-page">
+    {% include 'nav_bar.html' %}
+    <main class="capture-content" id="core_content">
+        <section class="capture-summary capture-surface" aria-labelledby="capture-domain-title">
+            <header class="capture-heading">
+                <div class="capture-heading-title">
+                    <h1 id="capture-domain-title">{{ dict_domain.domain }}</h1>
+                    {{ domain_status(dict_domain.status, redirected=dict_domain.last_redirect) }}
                 </div>
-
-                <div class="mt-2">
-                    {% with obj_type='domain', obj_id=dict_domain['domain'], obj_lvl=0%}
-                        {% include 'import_export/block_add_user_object_to_export.html' %}
+                <div class="capture-actions forum-page" role="group" aria-label="Domain actions">
+                    {% with graph_name='Correlation', relationship_view=false, dict_object=direct_correlations, show_direct_stats_description=false %}
+                        {% include 'correlation/direct_stats.html' %}
                     {% endwith %}
+                    <a class="capture-button" href="{{ url_for('correlation.show_correlation', type='domain', id=dict_domain.domain) }}"><i class="fas fa-project-diagram" aria-hidden="true"></i> Correlations</a>
+                    {{ forum_investigations_menu(investigations, can_annotate) }}
+                    <a class="capture-button" target="_blank" rel="noopener" aria-label="Export to MISP" href="{{ url_for('import_export.add_object_id_to_export', type='domain', id=dict_domain.domain, lvl=0) }}">
+                        <img src="{{ url_for('static', filename='image/misp-logo.png') }}" width="40" alt=""> Export
+                    </a>
                 </div>
+            </header>
+            <dl class="capture-facts">
+                <div><dt>First seen</dt><dd>{{ dict_domain.first_seen|crawler_date }}</dd></div>
+                <div><dt>Last check</dt><dd>{{ dict_domain.last_check|crawler_date }}</dd></div>
+                <div><dt>Languages</dt><dd>{{ dict_domain.languages|sort|join(', ') or 'Unknown' }}</dd></div>
+                {% if dict_domain.last_origin %}
+                    {% set origin = dict_domain.last_origin %}
+                    <div><dt>Last origin</dt><dd>
+                        {% if origin.item in ['manual', 'auto'] %}
+                            {{ origin.item|capitalize }}
+                        {% else %}
+                            <a href="{{ url_for('objects_item.showItem', id=origin.item) }}">{{ origin.item }}</a>
+                            {% if origin.domain %}<a href="{{ url_for('crawler_splash.showDomain', domain=origin.domain) }}">{{ origin.domain }}</a>{% endif %}
+                        {% endif %}
+                    </dd></div>
+                {% endif %}
+            </dl>
+            <section class="capture-tags-row" aria-labelledby="capture-tags-title">
+                <h2 class="capture-tags-label" id="capture-tags-title">Tags</h2>
+                <div class="capture-tags-chips">
+                    {% if dict_domain.tags %}
+                        {{ forum_object_tags(dict_domain.tags, 'domain', dict_domain.domain, '', can_annotate, 'Domain tags') }}
+                    {% else %}
+                        <span class="capture-count">No tags</span>
+                    {% endif %}
                 </div>
-						</div>
+                {% if can_annotate %}
+                    <div class="capture-tags-action forum-page">{{ forum_add_tags_button('domain', label='Add tags') }}</div>
+                {% endif %}
+            </section>
+        </section>
 
-            {% for obj_type in dict_domain['correlations_nb'] %}
-                {% if dict_domain['correlations_nb'][obj_type] %}
-                    {% if obj_type not in ['cryptocurrency', 'decoded', 'pgp', 'screenshot', 'title'] %}
-                        <div class="row">
-                            <div class="col-8">
-                                {{ obj_type }}
+        <section class="capture-archive capture-surface" aria-labelledby="archive-title">
+            <div class="capture-section-head capture-history-heading">
+                <h2 id="archive-title"><i class="fas fa-history" aria-hidden="true"></i> Capture history</h2>
+                {% if capture %}
+                    <div class="capture-history-meta">
+                        <span class="capture-count">{{ '{:,}'.format(dict_domain.capture_count) }} crawl {{ 'check' if dict_domain.capture_count == 1 else 'checks' }}</span>
+                        <div class="capture-legend" id="capture-timeline-legend" hidden><span>Up</span><span class="is-down">Down</span></div>
+                        <button class="capture-button capture-button-primary" id="open-capture-calendar" type="button" aria-haspopup="dialog" aria-controls="capture-calendar" hidden><i class="far fa-calendar" aria-hidden="true"></i> Year calendar</button>
+                    </div>
+                {% endif %}
+            </div>
+            {% if capture %}
+                <div class="capture-timeline" id="capture-timeline">
+                    <div class="capture-field capture-year-field" hidden>
+                        <label for="capture-year">Year</label>
+                        <select id="capture-year">{{ capture_year_options() }}</select>
+                    </div>
+                    <div class="capture-months" role="group" aria-label="Capture month" hidden>
+                        {% for month in ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] %}
+                            <button type="button" class="capture-month" data-month="{{ '%02d'|format(loop.index) }}" aria-pressed="false">
+                                <span class="capture-month-chart" aria-hidden="true"><span class="capture-month-bar"></span></span>{{ month }}
+                            </button>
+                        {% endfor %}
+                    </div>
+                    <div class="capture-field capture-timestamp" hidden>
+                        <div class="capture-timestamp-label">
+                            <label for="capture-epoch">Crawl timestamp (UTC)</label>
+                            <span class="capture-timestamp-position" id="capture-epoch-position" role="status"></span>
+                        </div>
+                        <span class="sr-only" id="capture-epoch-help">Changing the selection opens that capture.</span>
+                        <select id="capture-epoch" aria-describedby="capture-epoch-position capture-epoch-help"></select>
+                    </div>
+                    <noscript>
+                        {% set month_entries = dict_domain.archive[dict_domain.selected_year][dict_domain.selected_month] %}
+                        <details>
+                            <summary>Crawl timestamp (UTC)</summary>
+                            {% if month_entries|selectattr('status')|first is undefined %}<p>No captures this month</p>{% endif %}
+                            <ul>
+                                {% for entry in month_entries|reverse %}
+                                    <li>
+                                        {% if entry.status %}
+                                            <a href="{{ url_for('crawler_splash.showDomain', domain=dict_domain.domain, epoch=entry.epoch) }}" {% if entry.epoch == capture.epoch %}aria-current="true"{% endif %}>{{ entry.date }}</a>
+                                        {% else %}
+                                            {{ entry.date }} · Down
+                                        {% endif %}
+                                    </li>
+                                {% endfor %}
+                            </ul>
+                        </details>
+                    </noscript>
+                </div>
+                <dialog class="capture-calendar-dialog" id="capture-calendar" aria-labelledby="capture-calendar-title">
+                    <header class="capture-section-head">
+                        <h2 id="capture-calendar-title">Year calendar</h2>
+                        <form method="dialog"><button type="submit" class="capture-button">Close</button></form>
+                    </header>
+                    <div class="capture-calendar-controls">
+                        <div class="capture-field capture-year-field">
+                            <label for="capture-calendar-year">Calendar year</label>
+                            <div class="capture-calendar-year-nav" role="group" aria-label="Calendar year navigation">
+                                <button class="capture-button" type="button" data-calendar-year-offset="-1" aria-label="Previous year" disabled><i class="fas fa-chevron-left" aria-hidden="true"></i></button>
+                                <select id="capture-calendar-year">{{ capture_year_options() }}</select>
+                                <button class="capture-button" type="button" data-calendar-year-offset="1" aria-label="Next year" disabled><i class="fas fa-chevron-right" aria-hidden="true"></i></button>
                             </div>
-                            <div class="col-4">
-                                <span class="badge badge-primary">{{ dict_domain['correlations_nb'][obj_type] }}</span>
-                            </div>
+                        </div>
+                        <div class="capture-legend"><span>Up</span><span class="is-mixed">Up and down</span><span class="is-down">Down</span></div>
+                    </div>
+                    <div class="capture-calendar-grid" id="capture-calendar-grid" role="group"></div>
+                    <div class="capture-calendar-selection">
+                        <div aria-live="polite">
+                            <h3 id="capture-calendar-date"></h3>
+                            <p id="capture-calendar-count"></p>
+                        </div>
+                        <div class="capture-calendar-times" id="capture-calendar-times" role="group" aria-label="Checks on the selected day"></div>
+                    </div>
+                </dialog>
+                <script type="application/json" id="capture-archive-data">{{ dict_domain.archive|tojson }}</script>
+            {% else %}
+                <p class="capture-empty">No crawl history is available for this domain.</p>
+            {% endif %}
+        </section>
+
+        {% if capture %}
+            {% set capture_day = capture.date[:10] %}
+            {% set capture_time = capture.date[13:]|replace('.', ':') %}
+            <section class="capture-workspace capture-surface" aria-labelledby="workspace-title">
+                <div class="capture-section-head">
+                    <div class="capture-selection">
+                        <h2 id="workspace-title">{{ 'Selected capture' if capture.status else 'Crawl check' }}</h2>
+                        <time datetime="{{ capture_day|replace('/', '-') }}T{{ capture_time }}Z">{{ capture_day|crawler_date }} · {{ capture_time }} UTC</time>
+                        {{ domain_status(capture.status) }}
+                    </div>
+                    {% if dict_domain.older_capture or dict_domain.newer_capture or items %}
+                        <div class="capture-actions">
+                            {% if dict_domain.older_capture or dict_domain.newer_capture %}
+                                <nav class="capture-selection" aria-label="Adjacent captures">
+                                    {% for neighbor, label, direction in [(dict_domain.older_capture, 'Older', 'left'), (dict_domain.newer_capture, 'Newer', 'right')] %}
+                                        {% set icon %}<i class="fas fa-chevron-{{ direction }}" aria-hidden="true"></i>{% endset %}
+                                        {% set content %}{{ icon if direction == 'left' else '' }}{{ label }}{{ icon if direction == 'right' else '' }}{% endset %}
+                                        {% if neighbor %}
+                                            <a class="capture-button" href="{{ url_for('crawler_splash.showDomain', domain=dict_domain.domain, epoch=neighbor.epoch) }}">{{ content }}</a>
+                                        {% else %}
+                                            <button class="capture-button" type="button" disabled>{{ content }}</button>
+                                        {% endif %}
+                                    {% endfor %}
+                                </nav>
+                            {% endif %}
+                            {% if items %}
+                                <a class="capture-button" href="{{ url_for('crawler_splash.crawlers_domain_download', domain=dict_domain.domain, epoch=capture.epoch) }}"><i class="fas fa-download" aria-hidden="true"></i> Download capture</a>
+                            {% endif %}
                         </div>
                     {% endif %}
+                </div>
+                {% if items %}
+                    <div class="capture-panes">
+                        <section class="capture-url-pane" aria-labelledby="capture-urls-title">
+                            <div class="capture-section-head">
+                                <h3 id="capture-urls-title"><i class="fas fa-link" aria-hidden="true"></i> URLs</h3>
+                                <span class="capture-url-count" id="capture-url-count" role="status" aria-label="URL count">{{ items|length }}</span>
+                                <label class="capture-field capture-search" for="capture-url-search">
+                                    <span class="sr-only">Filter URLs</span>
+                                    <input id="capture-url-search" type="search" placeholder="Filter URLs" autocomplete="off">
+                                </label>
+                            </div>
+                            <div class="capture-list" role="region" aria-label="Captured URLs" tabindex="0">
+                                <ul>
+                                    {% for item in items %}
+                                        {% set crawler = item.crawler %}
+                                        {% set item_href = url_for('objects_item.showItem', id=item.id) %}
+                                        {% set item_tags = item.tags|default([], true)|reject('equalto', 'infoleak:submission="crawler"')|list %}
+                                        <li class="capture-url-row">
+                                            <button type="button" class="capture-url" aria-pressed="{{ 'true' if item.id == initial_item.id else 'false' }}"
+                                                    data-url="{{ crawler.url or item.id }}" data-item-link="{{ item_href }}"
+                                                    data-safe="{{ 'true' if crawler.is_tags_safe else 'false' }}"
+                                                    {% if crawler.screenshot %}data-screenshot="{{ url_for('objects_item.screenshot', filename=crawler.screenshot) }}"{% endif %}>
+                                                <i class="{{ 'far fa-image' if crawler.screenshot else 'far fa-file' }}" aria-hidden="true" title="{{ 'Screenshot available' if crawler.screenshot else 'No screenshot saved' }}"></i>
+                                                <span>{{ crawler.url or item.id }}</span>
+                                            </button>
+                                            <a class="capture-button capture-item-link" href="{{ item_href }}" target="_blank" rel="noopener" aria-label="Open item for {{ crawler.url or item.id }}"><i class="fas fa-external-link-alt" aria-hidden="true"></i> Open item</a>
+                                            {% if item_tags %}
+                                                <div class="capture-item-tags" role="group" aria-label="Item tags">
+                                                    {{ tag_collection(item_tags) }}
+                                                </div>
+                                            {% endif %}
+                                        </li>
+                                    {% endfor %}
+                                </ul>
+                                <p class="capture-empty" id="capture-no-matches" hidden>No URLs match your filter.</p>
+                            </div>
+                        </section>
+                        <section class="capture-preview domain-card-results" aria-labelledby="capture-preview-title" data-screenshot-visibility="0">
+                            <div class="capture-section-head">
+                                <h3 id="capture-preview-title"><i class="far fa-image" aria-hidden="true"></i> Screenshot preview</h3>
+                                <div id="capture-blur-controls" hidden>{{ screenshot_visibility() }}</div>
+                            </div>
+                            <div>
+                                <div class="capture-preview-stage">
+                                    <img id="capture-screenshot" alt="" hidden>
+                                    <p class="capture-empty" id="capture-screenshot-status" role="status"></p>
+                                    <div class="no-screenshot" id="capture-no-screenshot" role="status" hidden>{{ no_screenshot() }}</div>
+                                    <div class="no-screenshot sensitive" id="capture-sensitive-warning" role="status" hidden>{{ sensitive_screenshot('0 0 52 44') }}</div>
+                                </div>
+                                <div class="capture-preview-url" aria-live="polite">
+                                    <a id="capture-preview-link" target="_blank" rel="noopener"></a>
+                                </div>
+                            </div>
+                        </section>
+                    </div>
+                {% elif capture.status %}
+                    <p class="capture-empty">No URLs are available for this capture.</p>
+                {% else %}
+                    <p class="capture-empty">The domain was down during this crawl. No URLs or screenshots were saved.</p>
                 {% endif %}
-            {% endfor %}
+            </section>
+        {% endif %}
 
-            {% if 'decoded' in dict_domain%}
-              <div id="accordiondecoded" class="mt-3">
-                <div class="card">
-                  <div class="card-header" id="headingDecoded">
-                    <div class="row">
-                      <div class="col-11">
-                        <div class="mt-2">
-                          <i class="fas fa-lock-open"></i> Decoded&nbsp;&nbsp;
-                          <div class="badge badge-warning">{{dict_domain['decoded']|length}}</div>
-                        </div>
-                      </div>
-                      <div class="col-1">
-                        <button class="btn btn-link collapsed rotate" data-toggle="collapse" data-target="#collapseDecoded" aria-expanded="false" aria-controls="collapseDecoded">
-                          <i class="fas fa-chevron-circle-down"></i>
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                  <div id="collapseDecoded" class="collapse" aria-labelledby="headingDecoded" data-parent="#accordiondecoded">
-                    <div class="card-body">
-                      <table id="tabledecoded" class="table table-striped">
-                        <thead class="thead-dark">
-                          <tr>
-                           <th>Decoded</th>
-                          </tr>
-                         </thead>
-                        <tbody>
-                          {% for decoded in dict_domain['decoded']%}
-                            <tr>
-                              <td><a target="_blank" href="{{ url_for('correlation.show_correlation') }}?type=decoded&id={{ decoded[1] }}">{{ decoded[1] }}</a></td>
-                            </tr>
-                          {% endfor %}
-                        </tbody>
-                      </table>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            {% endif %}
-
-            {% if dict_domain['pgp']%}
-              <div id="accordionpgp" class="mt-3">
-                <div class="card">
-                  <div class="card-header" id="headingPgp">
-                    <div class="row">
-                      <div class="col-11">
-                        <div class="mt-2">
-                          <i class="fas fa-key"></i> PGP Dumps&nbsp;&nbsp;
-                          <div class="badge badge-warning">{{dict_domain['pgp']|length}}</div>
-                        </div>
-                      </div>
-                      <div class="col-1">
-                        <button class="btn btn-link collapsed rotate" data-toggle="collapse" data-target="#collapsePgp" aria-expanded="false" aria-controls="collapsePgp">
-                          <i class="fas fa-chevron-circle-down"></i>
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                  <div id="collapsePgp" class="collapse" aria-labelledby="headingPgp" data-parent="#accordionpgp">
-                    <div class="card-body">
-                      <table id="tablepgp" class="table table-striped">
-                        <thead class="thead-dark">
-                          <tr>
-                           <th>PGP Type</th>
-                           <th>Key ID</th>
-                          </tr>
-                         </thead>
-                        <tbody>
-                        {% for row in dict_domain['pgp']%}
-                            {% if row[0] != "mail" %}
-                                {% set var_icon = "fas fa-at" %}
-                            {% elif row[0]=="name" %}
-                                {% set var_icon = "fas fa-user-tag" %}
-                            {% else %}
-                                {% set var_icon = "fas fa-key" %}
-                            {% endif %}
-                            <tr>
-                                <td>
-                                    <i class="{{ var_icon }}"></i>&nbsp;&nbsp;{{ row[0] }}
-                                </td>
-                                  <td><a target="_blank" href="{{ url_for('correlation.show_correlation') }}?type=pgp&subtype={{ row[0] }}&id={{ row[1] }}">{{ row[1] }}</a></td>
-                            </tr>
-                        {% endfor %}
-                        </tbody>
-                      </table>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            {% endif %}
-
-            {% if dict_domain['cryptocurrency']%}
-              <div id="accordioncurrency" class="mt-3">
-                <div class="card">
-                  <div class="card-header" id="headingcurrency">
-                    <div class="row">
-                      <div class="col-11">
-                        <div class="mt-2">
-                          <i class="fas fa-coins"></i> Cryptocurrencies&nbsp;&nbsp;
-                          <div class="badge badge-warning">{{dict_domain['cryptocurrency']|length}}</div>
-                        </div>
-                      </div>
-                      <div class="col-1">
-                        <button class="btn btn-link collapsed rotate" data-toggle="collapse" data-target="#collapsecurrency" aria-expanded="false" aria-controls="collapsecurrency">
-                          <i class="fas fa-chevron-circle-down"></i>
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                  <div id="collapsecurrency" class="collapse" aria-labelledby="headingcurrency" data-parent="#accordioncurrency">
-                    <div class="card-body">
-                      <table id="tablecurrency" class="table table-striped">
-                        <thead class="thead-dark">
-                          <tr>
-                           <th>Currency</th>
-                           <th>address</th>
-                          </tr>
-                         </thead>
-                        <tbody>
-                        {% for row in dict_domain['cryptocurrency']%}
-                            {% if dict_key=="bitcoin" %}
-                                {% set var_icon = "fab fa-bitcoin" %}
-                            {% elif dict_key=="monero" %}
-                                {% set var_icon = "fab fa-monero" %}
-                            {% else %}
-                                {% set var_icon = "fas fa-coins" %}
-                            {% endif %}
-                            <tr>
-                                <td>
-                                    <i class="{{ var_icon }}"></i>&nbsp;&nbsp;{{ row[0] }}
-                                </td>
-                                <td>
-                                    <a target="_blank" href="{{ url_for('correlation.show_correlation') }}?type=cryptocurrency&subtype={{ row[0] }}&id={{ row[1] }}">{{ row[1] }}</a>
-                                </td>
-                            </tr>
-                        {% endfor %}
-                        </tbody>
-                      </table>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            {% endif %}
-
-
-            {% if dict_domain['screenshot']%}
-              <div id="accordionscreenshot" class="mt-3">
-                <div class="card">
-                  <div class="card-header" id="headingScreenshot">
-                    <div class="row">
-                      <div class="col-11">
-                        <div class="mt-2">
-                          <i class="far fa-image"></i> Screenshot&nbsp;&nbsp;
-                          <div class="badge badge-warning">{{dict_domain['screenshot']|length}}</div>
-                        </div>
-                      </div>
-                      <div class="col-1">
-                        <button class="btn btn-link collapsed rotate" data-toggle="collapse" data-target="#collapseScreenshot" aria-expanded="false" aria-controls="collapseScreenshot">
-                          <i class="fas fa-chevron-circle-down"></i>
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                  <div id="collapseScreenshot" class="collapse" aria-labelledby="headingScreenshot" data-parent="#accordionscreenshot">
-                    <div class="card-body">
-                      <table id="tablescreenshot" class="table table-striped">
-                        <thead class="thead-dark">
-                          <tr>
-                           <th>Screenshot</th>
-                          </tr>
-                         </thead>
-                        <tbody>
-                          {% for row in dict_domain['screenshot']%}
-                            <tr>
-                              <td><a target="_blank" href="{{ url_for('correlation.show_correlation') }}?type=screenshot&id={{ row[1] }}">{{ row[1] }}</a></td>
-                            </tr>
-                          {% endfor %}
-                        </tbody>
-                      </table>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            {% endif %}
-
-            {% if 'title' in dict_domain%}
-              <div id="accordiontitle" class="mt-3">
-                <div class="card">
-                  <div class="card-header" id="headingtitle">
-                    <div class="row">
-                      <div class="col-11">
-                        <div class="mt-2">
-                          <i class="fas fa-heading"></i> Titles&nbsp;&nbsp;
-                          <div class="badge badge-warning">{{dict_domain['title']|length}}</div>
-                        </div>
-                      </div>
-                      <div class="col-1">
-                        <button class="btn btn-link collapsed rotate" data-toggle="collapse" data-target="#collapsetitle" aria-expanded="false" aria-controls="collapsetitle">
-                          <i class="fas fa-chevron-circle-down"></i>
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                  <div id="collapsetitle" class="collapse" aria-labelledby="headingtitle" data-parent="#accordiontitle">
-                    <div class="card-body">
-                      <table id="tabletitle" class="table table-striped">
-                        <thead class="thead-dark">
-                          <tr>
-                           <th>Title</th>
-                          </tr>
-                         </thead>
-                        <tbody>
-                          {% for title in dict_domain['title']%}
-                            <tr>
-                              <td><a target="_blank" href="{{ url_for('correlation.show_correlation') }}?type=title&id={{ title['id'] }}">{{ title['content'] }}</a></td>
-                            </tr>
-                          {% endfor %}
-                        </tbody>
-                      </table>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            {% endif %}
-
-            {% if dict_domain["history"] %}
-                <hr class="my-4">
-                <div class="card mb-1">
-                    <div class="card-header">
-                        <div class="flex-row-reverse float-right text-secondary">Date:
-                            <span class="badge badge-pill badge-info mt-1">
-                                {{dict_domain["date"]}}
-                            </span>
-                        </div>
-                        <h5>Capture {% if not dict_domain["crawler_history_items"] %}: Domain DOWN{% endif %}</h5>
-                    </div>
-                </div>
-
-            {% if dict_domain["crawler_history_items"] %}
-                <table class="table table-striped table-bordered table-hover" style="word-break: break-all;" id="myTable_1">
-                    <thead class="thead-dark">
-                        <tr>
-                            <th>Urls</th>
-                            <th class="text-center"><i class="fas fa-images"></i></th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {% for item in dict_domain["crawler_history_items"] %}
-                            <tr>
-                                <td>
-                                    <a target="_blank" href="{{ url_for('objects_item.showItem', id=item['id']) }}" class="text-secondary">
-                                        <div style="line-height:0.9;">{{ item['crawler']["url"] }}</div>
-                                    </a>
-                                    <div>
-                                      {% call(tag) tag_collection(item["tags"]|reject('equalto', 'infoleak:submission="crawler"')|list) %}
-                                          {{ tag_badge(tag, href=url_for('tags_ui.get_obj_by_tags', object_type='item', tag=tag), classes='pull-left') }}
-                                      {% endcall %}
-                                    </div>
-                                </td>
-                                {%if item['crawler']["screenshot"]%}
-                                    <td class="text-center icon_img reload-image" title="Show Screenshot"
-                                        data-screenshot="{{ item['crawler']['screenshot'] }}" data-url="{{ item['crawler']['url'] }}" data-item-id="{{ item['id'] }}"
-                                        id="{{ item['crawler']['screenshot'].replace('/', '') }}">
-                                        <span class="">
-                                            <i class="far fa-image"></i>
-                                        </span>
-                                    </td>
-                                {% else %}
-                                    <td></td>
-                                {%endif%}
-
-                            </tr>
-                        {%  endfor %}
-
-                    </tbody>
-                </table>
-
-                <div class="text-center mb-4">
-                  <a href="{{ url_for('crawler_splash.crawlers_domain_download') }}?domain={{dict_domain['domain']}}{% if dict_domain['epoch'] %}&epoch={{dict_domain['epoch']}}{% endif %}" target="blank" style="font-size: 15px">
-                      <button class="btn btn-info"><i class="fas fa-download"></i> Download Domain Content</button>
-                  </a>
-                </div>
-              {%endif%}
-						{%endif%}
-
-            {% if dict_domain["history"] %}
-                <table class="table table-hover mt-2" id="myTable_2">
-                    <thead>
-                    <tr>
-                        <th><i class="fas fa-history"></i> Domain History</th>
-                    </tr>
-                    </thead>
-                    <tbody>
-                    {% for dom_history in dict_domain["history"] %}
-                        <tr>
-                            <td class="{% if dom_history["epoch"]==dict_domain["epoch"] %}text-dark table-info{% endif %}">
-                                <a href="{{ url_for('crawler_splash.showDomain') }}?domain={{dict_domain["domain"]}}&epoch={{dom_history["epoch"]}}" class="text-secondary">
-                                    <div class="d-flex justify-content-around" style="line-height:0.9;">
-                                        <div>{{dict_domain["domain"]}}</div>
-                                        {% if dom_history["status"] %}
-                                            <div style="color:Green;"><i class="fas fa-check-circle"></i> UP</div>
-                                        {% else %}
-                                            <div style="color:Red;"><i class="fas fa-times-circle"></i>	DOWN</div>
-                                        {% endif %}
-                                            <div>{{ dom_history["date"] }}</div>
-                                    </div>
-                                </a>
-                        </tr>
-                    {%  endfor %}
-                    </tbody>
-                </table>
-            {%endif%}
-
-            {% with ollama_description=dict_domain['description'], domain_id=dict_domain['domain'] %}
+        <div class="capture-recap">
+            {% with ollama_description=dict_domain.description, domain_id=dict_domain.domain, domain_epoch=capture.epoch if capture else none %}
                 {% include 'block_domain_ollama.html' %}
             {% endwith %}
-
+            {% if dict_domain.redirect_domains or dict_domain.has_redirects %}
+                <div>
+                    {% include 'block_domain_redirects.html' %}
+                    {% if dict_domain.has_redirects %}
+                        <a class="capture-button mt-2" href="{{ url_for('correlation.show_relationship', type='domain', id=dict_domain.domain, relationships='redirects-to', filter='domain,item') }}">Open redirect relationships</a>
+                    {% endif %}
                 </div>
+            {% endif %}
+        </div>
+    </main>
+    {% if can_annotate %}
+        {% with obj_type='domain', obj_id=dict_domain.domain, obj_subtype='', show_object_investigations=false %}
+            {% include 'modals/investigations_register_obj.html' %}
+        {% endwith %}
+        {% include 'modals/edit_tag.html' %}
+        {% include 'modals/add_tags.html' %}
+    {% endif %}
+    <script>
+        $('#page-Crawler').addClass('active');
 
-					<div class="col-12 col-xl-6">
-{#            button usafe if not tag safe          <i class="fas fa-exclamation-triangle"></i>                      #}
+        {% if capture %}
+            const archive = JSON.parse(document.getElementById('capture-archive-data').textContent);
+            const yearPicker = document.getElementById('capture-year');
+            const epochPicker = document.getElementById('capture-epoch');
+            const capturePosition = document.getElementById('capture-epoch-position');
+            const domainCaptureURL = {{ url_for('crawler_splash.showDomain', domain=dict_domain.domain)|tojson }};
+            const monthTimeline = document.querySelector('.capture-months');
+            const months = monthTimeline.querySelectorAll('.capture-month');
+            const currentYear = {{ dict_domain.selected_year|tojson }};
+            const currentMonth = {{ dict_domain.selected_month|tojson }};
+            const currentEpoch = {{ capture.epoch|tojson }};
+            let month = currentMonth;
 
-						<div class="mt-2">
-                            {% include 'objects/image/block_blur_img_slider.html' %}
-                        </div>
-							<span><img class="object_image mb-1" style="width: 100%;" alt="" id="domain_screenshot"
-                                {% if dict_domain.get('random_item') and dict_domain['random_item']['crawler']['screenshot'] %}
-                                    data-screenshot="{{ dict_domain['random_item']['crawler']['screenshot'] }}"
-                                    data-url="{{ dict_domain['random_item']['crawler']['url'] }}"
-                                    data-item-id="{{ dict_domain['random_item']['id'] }}"
-                                {% endif %}></span>
-						<div class="text-center">
-							<small class="text-info" style="line-height:0.9;">
-								<a target="_blank" href="" id="screenshot_link"></a>
-							</small>
-						</div>
-					</div>
+            function updateCapturePosition() {
+                const captures = Array.from(epochPicker.options).filter(option => !option.disabled);
+                const position = captures.indexOf(epochPicker.selectedOptions[0]) + 1;
+                capturePosition.textContent = position ? `${position}/${captures.length}` : `${captures.length} ${captures.length === 1 ? 'capture' : 'captures'}`;
+            }
 
-				</div>
-			</div>
-		</div>
-	</div>
+            function renderTimeline() {
+                const year = archive[yearPicker.value];
+                const peak = Math.max(...Object.values(year).map(entries => entries.length));
+                months.forEach(button => {
+                    const entries = year[button.dataset.month] || [];
+                    const count = entries.length;
+                    const up = entries.filter(entry => entry.status).length;
+                    button.disabled = !count;
+                    button.setAttribute('aria-pressed', button.dataset.month === month);
+                    button.title = count ? up + ' up, ' + (count - up) + ' down' : 'No crawl checks';
+                    button.setAttribute('aria-label', button.textContent.trim() + ', ' + button.title);
+                    button.style.setProperty('--capture-height', count ? (4 + 16 * count / peak) + 'px' : '2px');
+                    button.style.setProperty('--capture-up-share', count ? (100 * up / count) + '%' : '100%');
+                });
 
+                const options = document.createDocumentFragment();
+                const entries = [...year[month]].reverse();
+                const current = entries.find(entry => entry.status && entry.epoch === currentEpoch);
+                if (!current) {
+                    const hasCaptures = entries.some(entry => entry.status);
+                    const empty = new Option(hasCaptures ? 'Select a capture' : 'No captures this month', '', false, true);
+                    empty.disabled = true;
+                    options.append(empty);
+                }
+                entries.forEach(entry => {
+                    const label = entry.status ? entry.date : `${entry.date} · Down`;
+                    const option = new Option(label, entry.epoch, entry === current, entry === current);
+                    option.disabled = !entry.status;
+                    options.append(option);
+                });
+                epochPicker.replaceChildren(options);
+                updateCapturePosition();
+            }
+
+            epochPicker.addEventListener('change', () => {
+                updateCapturePosition();
+                if (epochPicker.value && Number(epochPicker.value) !== currentEpoch) {
+                    window.location.assign(captureURL(epochPicker.value));
+                }
+            });
+
+            yearPicker.addEventListener('change', () => {
+                month = yearPicker.value === currentYear ? currentMonth : Object.keys(archive[yearPicker.value]).sort().pop();
+                renderTimeline();
+            });
+
+            months.forEach(button => {
+                button.addEventListener('click', () => {
+                    month = button.dataset.month;
+                    renderTimeline();
+                });
+            });
+
+            const openCalendar = document.getElementById('open-capture-calendar');
+            const calendar = document.getElementById('capture-calendar');
+            const calendarYear = document.getElementById('capture-calendar-year');
+            const calendarYearButtons = calendar.querySelectorAll('[data-calendar-year-offset]');
+            const calendarYears = Object.keys(archive).sort();
+            const calendarGrid = document.getElementById('capture-calendar-grid');
+            const calendarDate = document.getElementById('capture-calendar-date');
+            const calendarCount = document.getElementById('capture-calendar-count');
+            const calendarTimes = document.getElementById('capture-calendar-times');
+            const dates = new Map();
+            const dayFormat = new Intl.DateTimeFormat('en-GB', { dateStyle: 'long', timeZone: 'UTC' });
+            const monthFormat = new Intl.DateTimeFormat('en-GB', { month: 'long', timeZone: 'UTC' });
+            const weekdays = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+
+            function dateKey(epoch) {
+                return new Date(epoch * 1000).toISOString().slice(0, 10);
+            }
+
+            function captureURL(epoch) {
+                const url = new URL(domainCaptureURL, window.location.href);
+                url.searchParams.set('epoch', epoch);
+                return url.href;
+            }
+
+            function selectCalendarDate(key) {
+                const entries = [...dates.get(key)].sort((first, second) => first.epoch - second.epoch);
+                const date = dayFormat.format(new Date(key + 'T00:00:00Z'));
+                calendarDate.textContent = date;
+                calendarCount.textContent = entries.length + (entries.length === 1 ? ' crawl check' : ' crawl checks') + ' · UTC';
+                calendarGrid.querySelectorAll('button[data-date]').forEach(button => {
+                    button.setAttribute('aria-pressed', button.dataset.date === key);
+                });
+                calendarGrid.querySelectorAll('.capture-calendar-month').forEach(card => {
+                    card.classList.toggle('is-selected', card.dataset.month === key.slice(0, 7));
+                });
+
+                const checks = document.createDocumentFragment();
+                entries.forEach(entry => {
+                    const time = entry.date.slice(13).replace('.', ':');
+                    const status = entry.status ? 'Up' : 'Down';
+                    const check = document.createElement(entry.status ? 'a' : 'span');
+                    const label = document.createElement('time');
+                    const badge = document.createElement('span');
+                    check.className = entry.status ? 'capture-button' : 'capture-calendar-check';
+                    if (entry.status) {
+                        check.href = captureURL(entry.epoch);
+                        check.setAttribute('aria-label', 'Open capture at ' + time + ' UTC, Up');
+                        if (entry.epoch === currentEpoch) {
+                            check.setAttribute('aria-current', 'true');
+                        }
+                    }
+                    label.dateTime = new Date(entry.epoch * 1000).toISOString();
+                    label.textContent = time;
+                    badge.className = 'capture-state ' + (entry.status ? 'is-up' : 'is-down');
+                    badge.textContent = status;
+                    check.append(label, badge);
+                    checks.append(check);
+                });
+                calendarTimes.replaceChildren(checks);
+            }
+
+            function buildCalendarMonth(year, index) {
+                const first = new Date(Date.UTC(Number(year), index, 1));
+                const totalDays = new Date(Date.UTC(Number(year), index + 1, 0)).getUTCDate();
+                const offset = (first.getUTCDay() + 6) % 7;
+                const key = first.toISOString().slice(0, 7);
+                const name = monthFormat.format(first);
+                const card = document.createElement('section');
+                const title = document.createElement('h3');
+                const cells = document.createElement('div');
+                card.className = 'capture-calendar-month';
+                card.dataset.month = key;
+                card.setAttribute('aria-label', name + ' ' + year);
+                title.textContent = name;
+                cells.className = 'capture-calendar-days';
+
+                weekdays.forEach(weekday => {
+                    const heading = document.createElement('abbr');
+                    heading.title = weekday;
+                    heading.textContent = weekday[0];
+                    heading.setAttribute('aria-hidden', 'true');
+                    cells.append(heading);
+                });
+                for (let position = 0; position < 42; position++) {
+                    const day = position - offset + 1;
+                    const dayKey = key + '-' + String(day).padStart(2, '0');
+                    const entries = dates.get(dayKey);
+                    const up = entries ? entries.filter(entry => entry.status).length : 0;
+                    const cell = document.createElement(up ? 'button' : 'span');
+                    cell.className = 'capture-calendar-day';
+                    if (day > 0 && day <= totalDays) {
+                        cell.textContent = day;
+                    }
+                    if (entries) {
+                        cell.title = dayFormat.format(new Date(dayKey + 'T00:00:00Z')) + ', ' + up + ' up, ' + (entries.length - up) + ' down';
+                        cell.setAttribute('aria-label', cell.title);
+                        if (up) {
+                            cell.type = 'button';
+                            cell.dataset.date = dayKey;
+                            cell.classList.toggle('is-mixed', up < entries.length);
+                        } else {
+                            cell.classList.add('is-down');
+                            cell.setAttribute('role', 'img');
+                        }
+                    } else {
+                        cell.setAttribute('aria-hidden', 'true');
+                    }
+                    cells.append(cell);
+                }
+                card.append(title, cells);
+                return card;
+            }
+
+            function renderCalendar(year, key) {
+                calendarYear.value = year;
+                const yearIndex = calendarYears.indexOf(year);
+                calendarYearButtons.forEach(button => {
+                    const targetYear = calendarYears[yearIndex + Number(button.dataset.calendarYearOffset)];
+                    button.disabled = !targetYear;
+                    button.value = targetYear || '';
+                    button.title = targetYear ? `${button.getAttribute('aria-label')} (${targetYear})` : '';
+                });
+                const yearEntries = archive[year];
+                dates.clear();
+                Object.values(yearEntries).forEach(entries => {
+                    entries.forEach(entry => {
+                        const day = dateKey(entry.epoch);
+                        if (!dates.has(day)) {
+                            dates.set(day, []);
+                        }
+                        dates.get(day).push(entry);
+                    });
+                });
+                calendarGrid.setAttribute('aria-label', year + ' calendar');
+                calendarGrid.replaceChildren(...Array.from({ length: 12 }, (_, index) => buildCalendarMonth(year, index)));
+                selectCalendarDate(key);
+                calendar.scrollTop = 0;
+            }
+
+            function changeCalendarYear(year) {
+                const latestMonth = Object.keys(archive[year]).sort().pop();
+                const epoch = year === currentYear ? currentEpoch : archive[year][latestMonth][0].epoch;
+                renderCalendar(year, dateKey(epoch));
+            }
+
+            if (typeof calendar.showModal === 'function') {
+                openCalendar.addEventListener('click', () => {
+                    const year = yearPicker.value;
+                    const entries = archive[year][month];
+                    const defaultEntry = entries.find(entry => entry.status) || entries[0];
+                    const epoch = epochPicker.value ? Number(epochPicker.value) : defaultEntry.epoch;
+                    calendar.showModal();
+                    renderCalendar(year, dateKey(epoch));
+                });
+                calendarYear.addEventListener('change', () => {
+                    changeCalendarYear(calendarYear.value);
+                });
+                calendarYearButtons.forEach(button => {
+                    button.addEventListener('click', () => {
+                        changeCalendarYear(button.value);
+                        if (button.disabled) {
+                            calendarYear.focus({ preventScroll: true });
+                        }
+                    });
+                });
+                calendarGrid.addEventListener('click', event => {
+                    const day = event.target.closest('button[data-date]');
+                    if (day) {
+                        selectCalendarDate(day.dataset.date);
+                        calendarTimes.firstElementChild.scrollIntoView({ block: 'nearest' });
+                    }
+                });
+                openCalendar.hidden = false;
+            }
+
+            renderTimeline();
+            window.addEventListener('pageshow', event => {
+                if (event.persisted) {
+                    yearPicker.value = currentYear;
+                    month = currentMonth;
+                    renderTimeline();
+                }
+            });
+            yearPicker.parentElement.hidden = false;
+            monthTimeline.hidden = false;
+            epochPicker.parentElement.hidden = false;
+            document.getElementById('capture-timeline').classList.add('is-ready');
+            document.getElementById('capture-timeline-legend').hidden = false;
+        {% endif %}
+
+        {% if items %}
+            const screenshot = document.getElementById('capture-screenshot');
+            const screenshotStatus = document.getElementById('capture-screenshot-status');
+            const missingScreenshot = document.getElementById('capture-no-screenshot');
+            const preview = screenshot.closest('.capture-preview');
+            const sensitiveWarning = document.getElementById('capture-sensitive-warning');
+            const previewLink = document.getElementById('capture-preview-link');
+            const blurControls = document.getElementById('capture-blur-controls');
+            const urlRows = document.querySelectorAll('.capture-url-row');
+            const search = document.getElementById('capture-url-search');
+            const count = document.getElementById('capture-url-count');
+            const noMatches = document.getElementById('capture-no-matches');
+            let activeUrl;
+            let scrollWhenReady = false;
+
+            function scrollToSelectedPreview() {
+                if (scrollWhenReady) {
+                    scrollWhenReady = false;
+                    preview.scrollIntoView({ block: 'start' });
+                }
+            }
+
+            function selectURL(button, requestScroll = false) {
+                scrollWhenReady = requestScroll;
+                if (activeUrl === button) {
+                    if (screenshot.complete) {
+                        scrollToSelectedPreview();
+                    }
+                    return;
+                }
+                if (activeUrl) {
+                    activeUrl.setAttribute('aria-pressed', 'false');
+                }
+                activeUrl = button;
+                button.setAttribute('aria-pressed', 'true');
+                previewLink.textContent = button.dataset.url;
+                previewLink.href = button.dataset.itemLink;
+
+                screenshot.hidden = true;
+                blurControls.hidden = true;
+                const src = button.dataset.screenshot;
+                const sensitive = Boolean(src) && button.dataset.safe !== 'true';
+                preview.dataset.screenshotSensitive = String(sensitive);
+                preview.dispatchEvent(new Event('screenshotselectionchange'));
+                sensitiveWarning.hidden = !sensitive;
+                screenshotStatus.hidden = sensitive || !src;
+                missingScreenshot.hidden = Boolean(src);
+                if (src) {
+                    screenshotStatus.textContent = 'Loading screenshot…';
+                    screenshot.alt = 'Screenshot of ' + button.dataset.url;
+                    screenshot.src = src;
+                } else {
+                    screenshot.removeAttribute('src');
+                    scrollToSelectedPreview();
+                }
+            }
+
+            screenshot.addEventListener('load', () => {
+                screenshot.hidden = false;
+                screenshotStatus.hidden = true;
+                blurControls.hidden = false;
+                scrollToSelectedPreview();
+            });
+
+            screenshot.addEventListener('error', () => {
+                if (screenshot.hasAttribute('src')) {
+                    sensitiveWarning.hidden = true;
+                    screenshotStatus.hidden = false;
+                    screenshotStatus.textContent = 'The saved screenshot could not be loaded.';
+                    scrollToSelectedPreview();
+                }
+            });
+
+            const visibilitySlider = blurControls.querySelector('[data-screenshot-slider]');
+            blurControls.querySelector(`[data-blur="${visibilitySlider.max}"]`).addEventListener('click', () => {
+                preview.scrollIntoView({ block: 'start' });
+            });
+
+            urlRows.forEach(row => {
+                const button = row.querySelector('.capture-url');
+                row.addEventListener('click', event => {
+                    if (!event.target.closest('.capture-item-link')) {
+                        selectURL(button, true);
+                    }
+                });
+            });
+            selectURL(document.querySelector('.capture-url[aria-pressed="true"]'));
+
+            search.addEventListener('input', () => {
+                const filter = search.value.trim().toLowerCase();
+                let visible = 0;
+                urlRows.forEach(row => {
+                    row.hidden = !row.querySelector('.capture-url').dataset.url.toLowerCase().includes(filter);
+                    visible += Number(!row.hidden);
+                });
+                count.textContent = filter ? visible + ' of ' + urlRows.length : urlRows.length;
+                noMatches.hidden = visible > 0;
+            });
+        {% endif %}
+    </script>
 </body>
-
-
-<script>
-	var table;
-  $(document).ready(function(){
-    $('#page-Crawler').addClass('active');
-    {% if 'decoded' in dict_domain%}
-      $('#tabledecoded').DataTable();
-    {% endif %}
-    {% if 'screenshot' in dict_domain%}
-      $('#tablescreenshot').DataTable();
-    {% endif %}
-    {% if 'pgp' in dict_domain%}
-      $('#tablepgp').DataTable();
-    {% endif %}
-    {% if 'cryptocurrency' in dict_domain%}
-      $('#tablecurrency').DataTable({});
-    {% endif %}
-    {% if 'title' in dict_domain%}
-      $('#tabletitle').DataTable({});
-    {% endif %}
-  	table = $('#myTable_1').DataTable(
-  	{
-  		//"aLengthMenu": [[5, 10, 15, 20, -1], [5, 10, 15, 20, "All"]],
-  		//"iDisplayLength": 5,
-  		//"order": [[ 0, "desc" ]]
-  	});
-  });
-
-</script>
-
-<script>
-{% if not dict_domain['tags_safe'] %}
-    blur_unsafe();
-{% else %}
-    blur_images();
-{% endif %}
-
-
-
-const base_url = "{{ url_for('objects_item.screenshot', filename="") }}";
-const screenshot_href = "{{ url_for('objects_item.showItem') }}?id=";
-const domain_screenshot = document.getElementById('domain_screenshot');
-let screenshot = domain_screenshot.dataset.screenshot || "";
-const screenshot_link = $("#screenshot_link");
-
-domain_screenshot.addEventListener('error', function() {
-    domain_screenshot.src = "{{ url_for('static', filename='image/AIL.png') }}";
-});
-
-if (screenshot) {
-    const selected_icon = $("#" + screenshot.replace(/\//g, ""));
-    selected_icon.addClass("icon_selected");
-    selected_icon.removeClass("icon_img");
-    screenshot_link.attr("href", screenshot_href + encodeURIComponent(domain_screenshot.dataset.itemId));
-    screenshot_link.text(domain_screenshot.dataset.url);
-}
-domain_screenshot.src = base_url + screenshot;
-
-function reload_image(element) {
-    if (screenshot) {
-        $("#" + screenshot.replace(/\//g, "")).removeClass("icon_selected").addClass("icon_img");
-    }
-    screenshot = element.dataset.screenshot;
-
-    domain_screenshot.src = base_url + screenshot;
-    const selected_icon = $("#" + screenshot.replace(/\//g, ""));
-    selected_icon.addClass("icon_selected");
-    selected_icon.removeClass("icon_img");
-
-    screenshot_link.attr("href", screenshot_href + encodeURIComponent(element.dataset.itemId));
-    screenshot_link.text(element.dataset.url);
-}
-
-document.querySelectorAll('.reload-image').forEach(function(element) {
-    element.addEventListener('click', function() {
-        reload_image(element);
-    });
-});
-
-</script>
-
 </html>

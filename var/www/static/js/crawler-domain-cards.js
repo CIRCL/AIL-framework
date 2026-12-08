@@ -1,21 +1,24 @@
 (function () {
-    const results = document.querySelector('[data-screenshot-storage]');
-    const slider = results?.querySelector('[data-screenshot-slider]');
+    const slider = document.querySelector('.domain-card-results [data-screenshot-slider]');
     if (!slider) {
         return;
     }
 
+    const results = slider.closest('.domain-card-results');
     const maxVisibility = Number(slider.max);
     const storageKey = results.dataset.screenshotStorage;
     const buttons = results.querySelectorAll('[data-blur]');
-    try {
-        const saved = sessionStorage.getItem(storageKey);
-        if (saved && saved.trim() && Number(saved) >= 0 && Number(saved) <= maxVisibility) {
-            slider.value = saved;
+    if (storageKey) {
+        try {
+            const saved = sessionStorage.getItem(storageKey);
+            if (saved && saved.trim() && Number(saved) >= 0 && Number(saved) <= maxVisibility) {
+                slider.value = saved;
+            }
+        } catch (error) {
+            // Keep the default blur when browser storage is unavailable.
         }
-    } catch (error) {
-        // Keep the default blur when browser storage is unavailable.
     }
+    let safeVisibility = slider.value;
 
     function updateVisibility() {
         results.dataset.screenshotVisibility = slider.value;
@@ -27,11 +30,23 @@
 
     function saveVisibility() {
         updateVisibility();
+        if (results.dataset.screenshotSensitive === 'true') {
+            return;
+        }
+        safeVisibility = slider.value;
+        if (!storageKey) {
+            return;
+        }
         try {
             sessionStorage.setItem(storageKey, slider.value);
         } catch (error) {
             // Blur controls still work when browser storage is unavailable.
         }
+    }
+
+    function resetSelectionVisibility() {
+        slider.value = results.dataset.screenshotSensitive === 'true' ? slider.min : safeVisibility;
+        updateVisibility();
     }
 
     buttons.forEach(function (button) {
@@ -41,7 +56,8 @@
         });
     });
     slider.addEventListener('input', saveVisibility);
-    updateVisibility();
+    results.addEventListener('screenshotselectionchange', resetSelectionVisibility);
+    resetSelectionVisibility();
 
     results.querySelectorAll('[data-screenshot]').forEach(function (image) {
         function showMissingScreenshot() {

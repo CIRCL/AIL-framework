@@ -237,13 +237,9 @@ def image_describe():
 @login_read_only
 def domain_describe():
     domain_id = request.args.get('id')
+    if not domain_id:
+        abort(404)
     r = images_engine.get_domain_description(domain_id)
     if r[1] != 200:
         return create_json_response(r[0], r[1])
-    else:
-        if request.referrer:
-            return redirect(request.referrer)
-        else:
-            # TODO
-            return 'NO REFERER:'
-            return redirect(url_for('chats_explorer.objects_message', id=message_id, target=target))
+    return redirect(url_for('crawler_splash.showDomain', domain=domain_id, epoch=request.args.get('epoch', type=int), _anchor='domain-image-description'))

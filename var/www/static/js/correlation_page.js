@@ -80,19 +80,6 @@
                 if (action && !action.disabled) {
                     this.actions[action.dataset.correlationAction]?.();
                 }
-                document.querySelectorAll('[data-correlation-popover][open]').forEach(details => {
-                    if (!details.contains(event.target)) {
-                        details.open = false;
-                    }
-                });
-            });
-            document.addEventListener('keydown', event => {
-                if (event.key === 'Escape') {
-                    document.querySelectorAll('[data-correlation-popover][open]').forEach(details => {
-                        details.open = false;
-                        details.querySelector('summary').focus();
-                    });
-                }
             });
             document.getElementById('correlation-type-picker').addEventListener('toggle', event => {
                 if (event.target.open) {
