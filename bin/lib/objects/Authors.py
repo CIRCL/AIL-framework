@@ -134,19 +134,10 @@ class Authors(AbstractDaterangeObjects):
 
     def get_link(self, flask_context=False):
         if flask_context:
-            url = url_for('objects_author.objects_authors')
+            url = url_for('objects_browse.browse', obj_type='author')
         else:
             url = f'{baseurl}/objects/authors'
         return url
 
     def sanitize_id_to_search(self, name_to_search):
         return name_to_search  # TODO
-
-
-#### API ####
-def api_get_author(obj_id):
-    obj = Author(obj_id)
-    if not obj.exists():
-        return {"status": "error", "reason": "Unknown author"}, 404
-    meta = obj.get_meta({'content', 'svg_icon', 'link'})
-    return meta, 200

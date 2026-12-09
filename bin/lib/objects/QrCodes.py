@@ -141,19 +141,10 @@ class Qrcodes(AbstractDaterangeObjects):
 
     def get_link(self, flask_context=False):
         if flask_context:
-            url = url_for('objects_qrcode.objects_qrcodes')
+            url = url_for('objects_browse.browse', obj_type='qrcode')
         else:
             url = f'{baseurl}/objects/qrcodes'
         return url
 
     def sanitize_id_to_search(self, name_to_search):
         return name_to_search  # TODO
-
-
-#### API ####
-def api_get_qrcode(obj_id):
-    obj = Qrcode(obj_id)
-    if not obj.exists():
-        return {"status": "error", "reason": "Unknown qrcode"}, 404
-    meta = obj.get_meta({'content', 'icon', 'link'})
-    return meta, 200

@@ -87,7 +87,7 @@
                   </a>
               </li>
               <li class="nav-item">
-                  <a class="nav-link" href="{{url_for('objects_author.objects_authors')}}" id="nav_author">
+                  <a class="nav-link" href="{{url_for('objects_browse.browse', obj_type='author')}}" id="nav_author">
                       <i class="fas fa-user-pen"></i>
                       <span>Author</span>
                   </a>
@@ -115,13 +115,13 @@
                   </a>
               </li>
               <li class="nav-item">
-                  <a class="nav-link" href="{{url_for('objects_barcode.objects_barcodes')}}" id="nav_barcode">
+                  <a class="nav-link" href="{{url_for('objects_browse.browse', obj_type='barcode')}}" id="nav_barcode">
                       <i class="fas fa-barcode"></i>
                       <span>Barcode</span>
                   </a>
               </li>
               <li class="nav-item">
-                  <a class="nav-link" href="{{url_for('objects_qrcode.objects_qrcodes')}}" id="nav_qrcode">
+                  <a class="nav-link" href="{{url_for('objects_browse.browse', obj_type='qrcode')}}" id="nav_qrcode">
                       <i class="fas fa-qrcode"></i>
                       <span>Qrcode</span>
                   </a>

@@ -132,12 +132,15 @@ def browse_objects(obj_type):
 
 
 # ============= ROUTES ==============
+@objects_browse.route('/objects/authors', defaults={'obj_type': 'author'})
+@objects_browse.route('/objects/barcodes', defaults={'obj_type': 'barcode'})
 @objects_browse.route('/objects/cookie-names', defaults={'obj_type': 'cookie-name'})
 @objects_browse.route('/objects/dom-hashs', defaults={'obj_type': 'dom-hash'})
 @objects_browse.route('/objects/etags', defaults={'obj_type': 'etag'})
 @objects_browse.route('/objects/file-names', defaults={'obj_type': 'file-name'})
 @objects_browse.route('/objects/hhhashs', defaults={'obj_type': 'hhhash'})
 @objects_browse.route('/objects/ips', defaults={'obj_type': 'ip'})
+@objects_browse.route('/objects/qrcodes', defaults={'obj_type': 'qrcode'})
 @objects_browse.route('/objects/ssh_keys', defaults={'obj_type': 'ssh-key'})
 @objects_browse.route('/objects/titles', defaults={'obj_type': 'title'})
 @login_required

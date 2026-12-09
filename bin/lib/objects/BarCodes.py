@@ -141,19 +141,10 @@ class Barcodes(AbstractDaterangeObjects):
 
     def get_link(self, flask_context=False):
         if flask_context:
-            url = url_for('objects_barcode.objects_barcodes')
+            url = url_for('objects_browse.browse', obj_type='barcode')
         else:
             url = f'{baseurl}/objects/barcodes'
         return url
 
     def sanitize_id_to_search(self, name_to_search):
         return name_to_search  # TODO
-
-
-#### API ####
-def api_get_barcode(obj_id):
-    obj = Barcode(obj_id)
-    if not obj.exists():
-        return {"status": "error", "reason": "Unknown barcode"}, 404
-    meta = obj.get_meta({'content', 'icon', 'link'})
-    return meta, 200
