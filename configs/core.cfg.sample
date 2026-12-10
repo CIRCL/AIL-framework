@@ -330,11 +330,17 @@ libretranslate =
 #networks = 192.168.34.0/24,10.0.0.0/8,192.168.33.0/24
 networks =
 
-[SubmitPaste]
+[SubmissionWorker]
 # 1 Mb Max text paste size for text submission
 TEXT_MAX_SIZE = 1000000
 # 1 Gb Max file size for file submission
 FILE_MAX_SIZE = 1000000000
-# Managed file extenions for file submission, comma separated
-# TODO add zip, gz and tar.gz
+# UTF-8 text file extensions accepted by Submit, comma separated.
+# Submit also accepts PDF, JPEG, PNG and WebP with their respective type and size checks.
 FILE_ALLOWED_EXTENSIONS = txt,sh,pdf,html,json
+
+[EXECUTABLES]
+# PDF submission tools. Use a command on the worker's PATH or an absolute executable path.
+qpdf_cmd = qpdf
+ghostscript_cmd = gs
+exiftool_cmd = exiftool

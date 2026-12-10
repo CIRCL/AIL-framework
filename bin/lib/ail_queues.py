@@ -9,6 +9,7 @@ import sys
 import datetime
 import tempfile
 import time
+import uuid
 from pathlib import Path
 
 import xxhash
@@ -24,11 +25,29 @@ from lib import ail_core
 config_loader = ConfigLoader()
 r_queues = config_loader.get_redis_conn("Redis_Queues")
 r_obj_process = config_loader.get_redis_conn("Redis_Process")
+r_cache = config_loader.get_redis_conn("Redis_Cache")
 r_db = config_loader.get_db_conn('Kvrocks_DB')
 timeout_queue_obj = 172800
+submission_progress_ttl = 2 * timeout_queue_obj  # Allow the dispatcher to report a timeout before expiry.
 config_loader = None
 
 MODULES_FILE = os.path.join(os.environ['AIL_HOME'], 'configs', 'modules.cfg')
+# Passive DNS runs independently of object analysis.
+UNTRACKED_MODULES = frozenset({'DomClassifier', 'D4Client'})
+
+
+def update_submission_progress(job_id, field=None, value=None, *, remove=None):
+    key = f'submit:progress:{job_id}'
+    # Only the dispatcher sets 'updated'. An update racing eviction cannot restore that marker.
+    if not r_cache.hexists(key, 'updated'):
+        return
+    fields = {'last_activity': time.time()}
+    if field is not None:
+        fields[field] = value
+    r_cache.hset(key, mapping=fields)
+    if remove is not None:
+        r_cache.hdel(key, remove)
+    r_cache.expire(key, submission_progress_ttl)
 
 # # # # # # # #
 #             #
@@ -41,6 +60,8 @@ class AILQueue:
     def __init__(self, module_name, module_pid):
         self.name = module_name
         self.pid = module_pid
+        self.submission_id = None
+        self.delivery_id = None
         self._set_subscriber()
         # Update queue stat
         r_queues.hset('queues', self.name, self.get_nb_messages())
@@ -84,13 +105,24 @@ class AILQueue:
         if not message:
             return None
         else:
+            m_hash = xxhash.xxh3_64_hexdigest(message.encode())
+            if message.startswith('@submit;'):
+                _, submission_id, delivery_id, parent, message = message.split(';', 4)
+                if self.name not in UNTRACKED_MODULES:
+                    self.submission_id = submission_id
+                    self.delivery_id = delivery_id
+                    running = json.dumps([parent, self.name, 'Running', self.pid])
+                    update_submission_progress(submission_id, f'work:{delivery_id}', running)
             row_mess = message.split(';', 1)
             if len(row_mess) != 2:
                 return None, None, message
                 # raise Exception(f'Error: queue {self.name}, no AIL object provided')
             else:
                 obj_global_id, mess = row_mess
-                m_hash = xxhash.xxh3_64_hexdigest(message.encode())
+                if self.name in UNTRACKED_MODULES:
+                    # A message queued before the exclusion can still have a tracking entry.
+                    end_processed_obj(obj_global_id, m_hash, queue=self.name)
+                    return obj_global_id, None, mess
                 add_processed_obj(obj_global_id, m_hash, module=self.name)
                 return obj_global_id, m_hash, mess
 
@@ -105,14 +137,13 @@ class AILQueue:
         # TODO EDIT meta
 
     def send_back_message_to_queue(self, obj_gid, sha256_mess, message=''):
-        self.end_message(obj_gid, sha256_mess, resend=True)
-
         message = f'{obj_gid};{message}'
         if obj_gid != '::':
             m_hash = xxhash.xxh3_64_hexdigest(message.encode())
         else:
             m_hash = None
-        self._send_message_to_module(self.name, obj_gid, m_hash, message)
+        self._send_message_to_module(self.name, obj_gid, m_hash, message, self.submission_id)
+        self.end_message(obj_gid, sha256_mess, resend=True)
 
         # Update queues stats
         r_queues.hset('queues', self.name, self.get_nb_messages())
@@ -120,13 +151,36 @@ class AILQueue:
 
 
     def end_message(self, obj_global_id, m_hash, resend=False):
-        end_processed_obj(obj_global_id, m_hash, module=self.name, resend=resend)
-
-    def _send_message_to_module(self, module_name, obj_gid, m_hash, message):
         if m_hash:
-            add_processed_obj(obj_gid, m_hash, queue=module_name)
+            end_processed_obj(obj_global_id, m_hash, module=self.name, resend=resend)
+        if self.delivery_id:
+            update_submission_progress(self.submission_id, f'checked:{self.name}', 1, remove=f'work:{self.delivery_id}')
+            self.submission_id = None
+            self.delivery_id = None
 
-        r_queues.rpush(f'queue:{module_name}:in', message)
+    def record_submission_error(self):
+        if self.delivery_id:
+            # Commit the error before removing the last outstanding delivery.
+            r_db.hset(f'submit:job:{self.submission_id}', f'error:{self.name}', 'Processing failed in this module.')
+            update_submission_progress(self.submission_id, remove=f'work:{self.delivery_id}')
+
+    def _send_message_to_module(self, module_name, obj_gid, m_hash, message, submission_id=None):
+        if module_name in UNTRACKED_MODULES:
+            m_hash = None
+            submission_id = None
+        if submission_id:
+            delivery_id = uuid.uuid4().hex
+            message = f'@submit;{submission_id};{delivery_id};{self.name};{message}'
+            m_hash = xxhash.xxh3_64_hexdigest(message.encode())
+            update_submission_progress(submission_id, f'work:{delivery_id}', json.dumps([self.name, module_name, 'Queued']))
+        try:
+            if m_hash:
+                add_processed_obj(obj_gid, m_hash, queue=module_name)
+            r_queues.rpush(f'queue:{module_name}:in', message)
+        except Exception:
+            if submission_id:
+                update_submission_progress(submission_id, remove=f'work:{delivery_id}')
+            raise
         # stats
         nb_mess = r_queues.llen(f'queue:{module_name}:in')
         r_queues.hset('queues', module_name, nb_mess)
@@ -149,8 +203,10 @@ class AILQueue:
             m_hash = None
 
         # Add message to all modules
+        # Downstream exports run independently of the submitted object's analysis.
+        submission_id = self.submission_id if m_hash and queue_name not in {'Tag_feed', 'D4_client'} else None
         for module_name in self.subscribers_modules[queue_name]:
-            self._send_message_to_module(module_name, obj_global_id, m_hash, message)
+            self._send_message_to_module(module_name, obj_global_id, m_hash, message, submission_id)
 
     def start(self):
         r_queues.hset(f'module:start:{self.name}', self.pid, int(time.time()))
@@ -291,18 +347,20 @@ def add_processed_obj(obj_global_id, m_hash, module=None, queue=None):
 
 def end_processed_obj(obj_global_id, m_hash, module=None, queue=None, resend=False):
     if queue:
-        r_obj_process.zrem(f'obj:queues:{obj_global_id}', f'{queue}:{m_hash}')
+        removed = r_obj_process.zrem(f'obj:queues:{obj_global_id}', f'{queue}:{m_hash}')
     if module:
         r_obj_process.zrem(f'obj:modules:{obj_global_id}', f'{module}:{m_hash}')
+    elif not queue or not removed:
+        return
 
-        # TODO HANDLE QUEUE DELETE
-        # process completed
-        if not is_processed_obj(obj_global_id) and not resend:
-            obj_type = obj_global_id.split(':', 1)[0]
-            r_obj_process.zrem(f'objs:process:{obj_type}', obj_global_id)
-            r_obj_process.srem(f'objs:process', obj_global_id)
+    # TODO HANDLE QUEUE DELETE
+    # process completed
+    if not resend and not is_processed_obj(obj_global_id):
+        obj_type = obj_global_id.split(':', 1)[0]
+        r_obj_process.zrem(f'objs:process:{obj_type}', obj_global_id)
+        r_obj_process.srem(f'objs:process', obj_global_id)
 
-            r_obj_process.sadd(f'objs:processed', obj_global_id)   # TODO use list ??????
+        r_obj_process.sadd(f'objs:processed', obj_global_id)   # TODO use list ??????
 
 def rename_processed_obj(new_id, old_id):
     module = get_processed_obj_modules(old_id)

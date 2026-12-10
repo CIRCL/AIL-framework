@@ -1,11 +1,7 @@
 #!/usr/bin/env python3
 # -*-coding:UTF-8 -*
 
-"""
-The Submit paste module
-================
-
-"""
+"""Process pending AIL submissions."""
 
 ##################################
 # Import External packages
@@ -25,27 +21,24 @@ sys.path.append(os.environ['AIL_BIN'])
 from modules.abstract_module import AbstractModule
 from lib.objects.Items import ITEMS_FOLDER
 from lib import ConfigLoader
-from lib import Tag
+from lib import Tag, submissions
 from lib.objects.Items import Item
 
-class SubmitPaste(AbstractModule):
-    """
-    SubmitPaste module for AIL framework
-    """
+class SubmissionWorker(AbstractModule):
 
     expire_time = 120
     # Text max size
-    TEXT_MAX_SIZE = ConfigLoader.ConfigLoader().get_config_int("SubmitPaste", "TEXT_MAX_SIZE")
+    TEXT_MAX_SIZE = ConfigLoader.ConfigLoader().get_config_int("SubmissionWorker", "TEXT_MAX_SIZE")
     # File max size
-    FILE_MAX_SIZE = ConfigLoader.ConfigLoader().get_config_int("SubmitPaste", "FILE_MAX_SIZE")
+    FILE_MAX_SIZE = ConfigLoader.ConfigLoader().get_config_int("SubmissionWorker", "FILE_MAX_SIZE")
     # Allowed file type
-    ALLOWED_EXTENSIONS = ConfigLoader.ConfigLoader().get_config_str("SubmitPaste", "FILE_ALLOWED_EXTENSIONS").split(',')
+    ALLOWED_EXTENSIONS = ConfigLoader.ConfigLoader().get_config_str("SubmissionWorker", "FILE_ALLOWED_EXTENSIONS").split(',')
 
     def __init__(self):
         """
         init
         """
-        super(SubmitPaste, self).__init__()
+        super().__init__()
 
         self.r_serv_db = ConfigLoader.ConfigLoader().get_db_conn("Kvrocks_DB")
         self.r_serv_log_submit = ConfigLoader.ConfigLoader().get_redis_conn("Redis_Log_submit")
@@ -101,38 +94,25 @@ class SubmitPaste(AbstractModule):
         Run Module endless process
         """
 
-        # Endless loop processing messages from the input queue
         while self.proceed:
-            # Get one message (paste) from the QueueIn (copy of Redis_Global publish)
-            nb_submit = self.r_serv_db.scard('submitted:uuid')
-
-            if nb_submit > 0:
+            for job_id in submissions.get_pending_ids():
                 try:
-                    uuid = self.r_serv_db.srandmember('submitted:uuid')
-                    if isinstance(uuid, list):
-                        uuid = uuid[0]
-                    # Module processing with the message from the queue
-                    self.logger.debug(uuid)
-                    self.compute(uuid)
-                except Exception as err:
-                    self.logger.critical(err)
-                    # Remove uuid ref
-                    self.remove_submit_uuid(uuid)
-            else:
-                # Wait before next process
-                self.logger.debug(f'{self.module_name}, waiting for new message, Idling {self.pending_seconds}s')
-                time.sleep(self.pending_seconds)
+                    if not submissions.process(job_id, self.queue):
+                        self.compute(job_id)
+                except Exception:
+                    self.logger.exception('Error processing submission %s', job_id)
+            time.sleep(self.pending_seconds)
 
     def _manage_text(self, uuid, paste_content, ltags, ltagsgalaxies, source):
         """
         Create a paste for given text
         """
-        if sys.getsizeof(paste_content) < SubmitPaste.TEXT_MAX_SIZE:
+        if sys.getsizeof(paste_content) < self.TEXT_MAX_SIZE:
             self.r_serv_log_submit.set(f'{uuid}:nb_total', 1)
             self.create_paste(uuid, paste_content.encode(), ltags, ltagsgalaxies, uuid, source)
             time.sleep(0.5)
         else:
-            self.abord_file_submission(uuid, f'Text size is over {SubmitPaste.TEXT_MAX_SIZE} bytes')
+            self.abord_file_submission(uuid, f'Text size is over {self.TEXT_MAX_SIZE} bytes')
 
     def _manage_file(self, uuid, file_full_path, ltags, ltagsgalaxies, source):
         """
@@ -145,7 +125,7 @@ class SubmitPaste(AbstractModule):
             file_size = os.stat(file_full_path).st_size
             self.logger.debug(f'file size {file_size}')
             # Verify file length
-            if file_size < SubmitPaste.FILE_MAX_SIZE:
+            if file_size < self.FILE_MAX_SIZE:
                 # TODO sanitize filename
                 filename = file_full_path.split('/')[-1]
                 self.logger.debug(f'sanitize filename {filename}')
@@ -167,7 +147,7 @@ class SubmitPaste(AbstractModule):
                     file_type = file_type.lower()
                     self.logger.debug(f'file ext {file_type}')
 
-                    if file_type in SubmitPaste.ALLOWED_EXTENSIONS:
+                    if file_type in self.ALLOWED_EXTENSIONS:
                         self.logger.debug('Extension allowed')
                         # TODO enum of possible file extension ?
                         # TODO verify file hash with virus total ?
@@ -217,7 +197,7 @@ class SubmitPaste(AbstractModule):
                             #     self.addError(uuid, 'File not found: {}'.format(file_full_path), uuid )
 
             else:
-                self.abord_file_submission(uuid, f'File :{file_full_path} too large, over {SubmitPaste.FILE_MAX_SIZE} bytes')
+                self.abord_file_submission(uuid, f'File :{file_full_path} too large, over {self.FILE_MAX_SIZE} bytes')
         else:
             self.abord_file_submission(uuid, "Server Error, the archive can't be found")
 
@@ -238,13 +218,13 @@ class SubmitPaste(AbstractModule):
         self.r_serv_db.delete(f'{uuid}:password')
         self.r_serv_db.delete(f'{uuid}:source')
 
-        self.r_serv_log_submit.expire(f'{uuid}:end', SubmitPaste.expire_time)
-        self.r_serv_log_submit.expire(f'{uuid}:processing', SubmitPaste.expire_time)
-        self.r_serv_log_submit.expire(f'{uuid}:nb_total', SubmitPaste.expire_time)
-        self.r_serv_log_submit.expire(f'{uuid}:nb_sucess', SubmitPaste.expire_time)
-        self.r_serv_log_submit.expire(f'{uuid}:nb_end', SubmitPaste.expire_time)
-        self.r_serv_log_submit.expire(f'{uuid}:error', SubmitPaste.expire_time)
-        self.r_serv_log_submit.expire(f'{uuid}:paste_submit_link', SubmitPaste.expire_time)
+        self.r_serv_log_submit.expire(f'{uuid}:end', self.expire_time)
+        self.r_serv_log_submit.expire(f'{uuid}:processing', self.expire_time)
+        self.r_serv_log_submit.expire(f'{uuid}:nb_total', self.expire_time)
+        self.r_serv_log_submit.expire(f'{uuid}:nb_sucess', self.expire_time)
+        self.r_serv_log_submit.expire(f'{uuid}:nb_end', self.expire_time)
+        self.r_serv_log_submit.expire(f'{uuid}:error', self.expire_time)
+        self.r_serv_log_submit.expire(f'{uuid}:paste_submit_link', self.expire_time)
 
         # delete uuid
         self.r_serv_db.srem('submitted:uuid', uuid)
@@ -346,12 +326,12 @@ class SubmitPaste(AbstractModule):
             file_type = filename.rsplit('.', 1)[1]
 
             # txt file
-            if file_type in SubmitPaste.ALLOWED_EXTENSIONS:
+            if file_type in self.ALLOWED_EXTENSIONS:
                 return True
             else:
                 return False
 
 
 if __name__ == '__main__':
-    module = SubmitPaste()
+    module = SubmissionWorker()
     module.run()

@@ -29,11 +29,11 @@ logger = logging.getLogger()
 # r_cache = config_loader.get_redis_conn("Redis_Log_submit")
 #
 # # Text max size
-# TEXT_MAX_SIZE = ConfigLoader.ConfigLoader().get_config_int("SubmitPaste", "TEXT_MAX_SIZE")
+# TEXT_MAX_SIZE = ConfigLoader.ConfigLoader().get_config_int("SubmissionWorker", "TEXT_MAX_SIZE")
 # # File max size
-# FILE_MAX_SIZE = ConfigLoader.ConfigLoader().get_config_int("SubmitPaste", "FILE_MAX_SIZE")
+# FILE_MAX_SIZE = ConfigLoader.ConfigLoader().get_config_int("SubmissionWorker", "FILE_MAX_SIZE")
 # # Allowed file type
-# ALLOWED_EXTENSIONS = ConfigLoader.ConfigLoader().get_config_str("SubmitPaste", "FILE_ALLOWED_EXTENSIONS").split(',')
+# ALLOWED_EXTENSIONS = ConfigLoader.ConfigLoader().get_config_str("SubmissionWorker", "FILE_ALLOWED_EXTENSIONS").split(',')
 # config_loader = None
 #
 # # TODO generate UUID

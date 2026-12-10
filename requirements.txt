@@ -38,6 +38,7 @@ beautifulsoup4>4.8.2
 # PDF
 pymupdf
 pymupdf4llm
+Pillow
 
 # Crawler
 scrapy>2.0.0

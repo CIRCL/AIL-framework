@@ -175,6 +175,7 @@ class AbstractModule(ABC):
                     # Module processing with the message from the queue
                     self.compute(message)
                 except Exception as err:
+                    self.queue.record_submission_error()
                     if self.debug:
                         self.queue.error()
                         raise err

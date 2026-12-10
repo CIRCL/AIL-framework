@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% block title %}Submit{% endblock %} · AIL</title>
+    <link rel="icon" href="{{ url_for('static', filename='image/ail-icon.png') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/bootstrap4.min.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/font-awesome.min.css') }}">
+    <script src="{{ url_for('static', filename='js/jquery.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/popper.min.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/bootstrap4.min.js') }}"></script>
+    <style>
+        body {background: #f5f7f9; color: #233344}
+        main.submit {max-width: 1080px; margin: 2rem auto; padding: 0 1.25rem}
+        .submit h1 {font-size: 1.85rem; overflow-wrap: anywhere}
+        .submit h2 {font-size: 1.22rem}
+        .submit-panel {background: white; border: 1px solid #d6dfe7; border-radius: .55rem; padding: 1.4rem; margin-bottom: 1.25rem}
+        .submit-state {display: inline-block; font-size: .84rem; font-weight: 600; padding: .2rem .65rem; border-radius: 1rem; background: #e8edf2; color: #35485b}
+        .submit-state.Ready {background: #d9f3e5; color: #14583e}
+        .submit-state.Analyzing {background: #e2effd; color: #174e82}
+        .submit-state.Failed {background: #fbe6e6; color: #862b32}
+        .submit td {vertical-align: middle; overflow-wrap: anywhere}
+        .submit time {white-space: nowrap}
+    </style>
+    {% block head %}{% endblock %}
+</head>
+<body>
+    {% include 'nav_bar.html' %}
+    <main class="submit">{% block content %}{% endblock %}</main>
+    <script>document.getElementById('page-items-submit')?.classList.add('active');</script>
+</body>
+</html>

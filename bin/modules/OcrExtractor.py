@@ -106,6 +106,8 @@ class OcrExtractor(AbstractModule):
                 texts = Ocrs.extract_text(path, languages)
             except (OSError, ValueError, cv2.error) as e:
                 self.logger.warning(e)
+                if self.queue.submission_id:
+                    raise
                 self.obj.add_tag('infoleak:confirmed="false-positive"')
                 texts = None
             if texts:

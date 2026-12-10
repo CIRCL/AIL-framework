@@ -24,6 +24,7 @@
     - build-essential
     - cmake
     - g++
+    - ghostscript
     - git
     - graphviz
     - libadns1
@@ -33,6 +34,7 @@
     - libfreetype6-dev
     - libfuzzy-dev
     - libgmp-dev
+    - libimage-exiftool-perl
     - libsnappy-dev
     - libssl-dev
     - libtool
@@ -46,6 +48,7 @@
     - python-virtualenv
     - python3-magic
     - python3-pip
+    - qpdf
     - rsync
     - sudo
     - unzip

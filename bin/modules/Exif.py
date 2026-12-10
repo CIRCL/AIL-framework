@@ -54,7 +54,6 @@ class Exif(AbstractModule):
                     else:
                         print(f'{key}:{val}')
                         self.logger.critical(f'{key}:{val}')
-                sys.exit(0)
         except UnidentifiedImageError:
             self.logger.info(f'Invalid image: {image.get_filepath()}')
 

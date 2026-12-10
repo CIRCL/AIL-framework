@@ -1,0 +1,49 @@
+{% extends 'submission_layout.html' %}
+{% block title %}Submission result{% endblock %}
+{% block head %}
+<style>
+    .module-route {display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; padding: .45rem 0}
+    .module-route + .module-route {border-top: 1px solid #e8edf2}
+    .module-branches {display: flex; flex-wrap: wrap; gap: .45rem; flex: 1; min-width: 10rem}
+    .module-node {border: 1px solid #ccd7e1; border-radius: .4rem; padding: .2rem .55rem; font-size: .84rem}
+    .module-node.Running {border-color: #3a85bd; background: #ecf5ff}
+    .module-node.Running::before {content: ''; width: .48rem; height: .48rem; display: inline-block; border-radius: 50%; background: #2672ac; margin-right: .4rem; animation: pulse 1.4s ease-in-out infinite alternate}
+    @keyframes pulse {to {opacity: .3}}
+    @media (prefers-reduced-motion: reduce) {.module-node.Running::before {animation: none}}
+    .submit pre {white-space: pre-wrap; overflow-wrap: anywhere; max-height: 24rem; background: #f6f8fa; padding: 1rem}
+    .findings-list {max-height: 24rem; overflow: auto; overflow-wrap: anywhere}
+</style>
+{% endblock %}
+{% block content %}
+<a href="{{ url_for('.PasteSubmit_page') }}">My submissions</a>
+{% if current_user.is_admin() %}<span aria-hidden="true"> / </span><a href="{{ url_for('.all_submissions') }}">All submissions</a>{% endif %}
+<h1 class="mt-3">{{ job.name }}</h1>
+<p class="text-muted">{{ 'PDF' if job.kind == 'pdf' else job.kind|capitalize }} · {{ job.owner }} · <time>{{ job.created|submission_time }}</time></p>
+<div id="submission-findings">{% include 'submission_findings.html' %}</div>
+<p role="status" id="refresh-message" class="small text-muted"></p>
+<script>
+    const findings = document.getElementById('submission-findings');
+    const refreshMessage = document.getElementById('refresh-message');
+    const resultURL = {{ url_for('.result', job_id=job.uuid, fragment=1)|tojson }};
+    let previous = '';
+    function pending() {
+        return ['Queued', 'Analyzing'].includes(findings.querySelector('[data-state]').dataset.state);
+    }
+    async function refresh() {
+        try {
+            const response = await fetch(resultURL, {cache: 'no-store'});
+            if (!response.ok || response.redirected) throw new Error();
+            const fragment = await response.text();
+            if (fragment !== previous) {
+                findings.innerHTML = fragment;
+                previous = fragment;
+            }
+            refreshMessage.textContent = '';
+        } catch {
+            refreshMessage.textContent = 'Waiting to reconnect for updates.';
+        }
+        if (pending()) window.setTimeout(refresh, refreshMessage.textContent ? 5000 : 1500);
+    }
+    if (pending()) window.setTimeout(refresh, 1500);
+</script>
+{% endblock %}

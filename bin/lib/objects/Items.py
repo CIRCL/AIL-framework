@@ -193,8 +193,7 @@ class Item(AbstractObject):
         # # TODO: # FIXME: raise Exception id filename is None ######
         filename = self.get_filename()
         dirname = os.path.dirname(filename)
-        if not os.path.exists(dirname):
-            os.makedirs(dirname)
+        os.makedirs(dirname, exist_ok=True)
         with open(filename, 'wb') as f:
             f.write(content)
 

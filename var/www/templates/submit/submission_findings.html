@@ -1,0 +1,46 @@
+<section class="submit-panel" data-state="{{ job.status }}">
+    <div class="d-flex align-items-center justify-content-between">
+        <h2 class="mb-0">Analysis</h2>
+        <span class="submit-state {{ job.status }}" role="status">{{ job.status }}</span>
+    </div>
+    {% if job.status == 'Queued' %}<p class="mt-3 mb-0">Waiting for the submission worker.</p>{% endif %}
+    {% if job.status == 'Analyzing' %}
+        {% if job.activity_scope == 'object' %}<p class="mt-3 mb-0">Submission tracking is unavailable. Showing any activity visible for the linked objects.</p>{% endif %}
+        {% if job.activity %}
+        <div class="mt-3" aria-label="Live module activity">
+            {% for parent, branches in job.activity|groupby(0) %}
+                <div class="module-route">
+                    <strong class="text-break">{{ parent }}</strong><span aria-label="{{ 'processed by' if job.activity_scope == 'object' else 'sends work to' }}">→</span>
+                    <div class="module-branches">{% for origin, module, state in branches %}
+                        <span class="module-node {{ state }}">{{ module }} · {{ state }}</span>
+                    {% endfor %}</div>
+                </div>
+            {% endfor %}
+        </div>
+        {% elif job.activity_scope != 'object' %}
+            <p class="mt-3 mb-0">{{ 'Converting the upload to PDF/A.' if job.kind == 'pdf' and not job.root and not job.errors else 'Processing the submission.' }}</p>
+        {% endif %}
+    {% endif %}
+    {% for error in job.errors %}<p class="alert alert-danger mt-3 mb-0">{{ error }}</p>{% endfor %}
+    {% if job.note %}<p class="mt-3 mb-0">{{ job.note }}</p>{% endif %}
+    {% if job.known %}<p class="mt-3 mb-0">This object was already in AIL when you submitted it.</p>{% endif %}
+    {% if job.root_url %}<a class="d-inline-block mt-3" href="{{ job.root_url }}">{{ 'Open PDF/A' if job.kind == 'pdf' else 'Open original ' ~ job.kind ~ ' object' }}</a>{% endif %}
+</section>
+<section class="submit-panel">
+    <h2>{{ 'Findings so far' if job.status in ['Queued', 'Analyzing'] else 'Findings' }}</h2>
+    {% if job.tags %}<h3 class="h6 mt-3">Tags</h3>
+        {% from 'tags/chip.html' import tag_collection %}
+        {{ tag_collection(job.tags) }}
+    {% endif %}
+    {% if job.text %}<h3 class="h6 mt-3">Text preview</h3><pre>{{ job.text }}</pre>{% endif %}
+    {% if job.objects %}
+        <h3 class="h6 mt-3">Related objects</h3>
+        <ul class="findings-list">{% for obj in job.objects %}<li>{{ obj.type }} · <a href="{{ obj.url }}">{{ obj.id }}</a></li>{% endfor %}</ul>
+    {% endif %}
+    {% if job.similar is not none %}
+        <h3 class="h6 mt-3">Similar images</h3>
+        {% if job.similar %}<ul class="findings-list">{% for image in job.similar %}<li><a href="{{ image.url }}">{{ image.id }}</a></li>{% endfor %}</ul>
+        {% else %}<p>No similar images found.</p>{% endif %}
+    {% endif %}
+    {% if not (job.tags or job.text or job.objects) and job.similar is none %}<p class="mb-0 text-muted">{{ 'Waiting for findings.' if job.status in ['Queued', 'Analyzing'] else 'No findings available.' }}</p>{% endif %}
+</section>

@@ -26,6 +26,9 @@ sudo apt-get install protobuf-compiler libprotobuf-dev -qq
 sudo apt-get install python3-opencv -y
 sudo apt-get install libzbar0 -y
 
+# Submitted PDF to PDF/A conversion
+sudo apt-get install libimage-exiftool-perl qpdf ghostscript -y
+
 # DNS deps
 sudo apt-get install libadns1 libadns1-dev -qq
 

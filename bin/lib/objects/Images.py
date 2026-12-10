@@ -157,11 +157,10 @@ class Image(AbstractDaterangeObject):
     def create(self, content):
         filepath = self.get_filepath()
         dirname = os.path.dirname(filepath)
-        if not os.path.exists(dirname):
-            os.makedirs(dirname)
+        os.makedirs(dirname, exist_ok=True)
         with open(filepath, 'wb') as f:
             f.write(content)
-        # self._create()  TODO ??? NEEDED FOR NB IMAGES
+        # self._add_create()  TODO ??? NEEDED FOR NB IMAGES
 
 def get_screenshot_dir():
     return IMAGE_FOLDER

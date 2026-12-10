@@ -4,6 +4,7 @@ set -e
 sudo yum update
 sudo yum -y -q install epel-release python3-pip virtualenv python3-devel python3-tkinter freetype-devel
 sudo yum -y -q install screen
+sudo yum -y -q install perl-Image-ExifTool qpdf ghostscript
 sudo yum -y -q install freetype-devel gcc gcc-c++ gcc-toolset-9-toolchain tk-devel unzip cmake
 sudo yum -y -q --enablerepo=powertools install snappy-devel
 

@@ -1,315 +1,54 @@
-<!DOCTYPE html>
-{% from 'tags/picker_fields.html' import picker_fields %}
-<html>
-
-<head>
-	<title>AIL-Framework</title>
-	<link rel="icon" href="{{ url_for('static', filename='image/ail-icon.png')}}">
-
-	<!-- Core CSS -->
-	<link href="{{ url_for('static', filename='css/bootstrap4.min.css') }}" rel="stylesheet">
-	<link href="{{ url_for('static', filename='css/font-awesome.min.css') }}" rel="stylesheet">
-	<link href="{{ url_for('static', filename='css/tags.css') }}" rel="stylesheet" type="text/css" />
-
-	<!-- JS -->
-	<script src="{{ url_for('static', filename='js/jquery.js')}}"></script>
-	<script src="{{ url_for('static', filename='js/popper.min.js')}}"></script>
-	<script src="{{ url_for('static', filename='js/bootstrap4.min.js')}}"></script>
-	<script src="{{ url_for('static', filename='js/tags.js') }}"></script>
-
-</head>
-
-<body>
-
-	{% if UUID %}
-	<div id="modalsubmit" class="modal fade" role="dialog">
-		<div class="modal-dialog modal-lg">
-
-			<div id="mymodalcontent" class="modal-content">
-				<div class="modal-header"
-					style="border-bottom: 4px solid #cccccc; background-color: #cccccc; color: #ffffff;">
-					<p class="heading">
-					<h1>Submitting Items ...</h1>
-					</p>
-
-				</div>
-
-				<div class="modal-body">
-
-					<div class="progress mt-1" id="pr" hidden>
-						<div class="progress-bar progress-bar-striped progress-bar-animated" role="progressbar"
-							aria-valuenow="0" aria-valuemin="0" aria-valuemax="100" style="width:0%" id="progress-bar">
-							0%
-						</div>
-					</div>
-					<span class="btn btn-info mt-2" id="files_submitted_btn" hidden>
-						Files Submitted <span class="badge badge-light" id="files_submitted">1 / 1</span>
-					</span>
-
-					<button class="btn btn-lg btn-warning" style="margin: auto;" id="loading_button">
-						<i class="fas fa-sync-alt fa-spin"></i>
-						&nbsp;&nbsp;&nbsp;&nbsp;Loading&nbsp;.&nbsp;.&nbsp;.
-					</button>
-
-					<br></br>
-
-					<div class="card border-danger" id="panel_error" hidden>
-						<div class="card-header bg-danger text-white">ERROR</div>
-						<div class="card-body">
-							<p id="error_message">error</p>
-						</div>
-					</div>
-
-					<div class="list-group" id="submit_pastes" hidden>
-						<li class="list-group-item bg-dark text-white">Submitted Items</li>
-					</div>
-
-				</div>
-
-				<div class="modal-footer">
-					<a class="btn btn-light text-secondary"
-						href="{{ url_for('tags_ui.get_obj_by_tags') }}?object_type=item&ltags=infoleak:submission=&quot;manual&quot;"
-						target="_blank" id="submit_result" hidden>
-						<i class="fas fa-paper-plane fa-2x"></i>
-						<span class="label-icon">Submitted Items </span>
-					</a>
-					<button class="btn btn-success btn-tags ml-auto" data-dismiss="modal" id="success_submit_button"
-						hidden>
-						<span class="label-icon">Success </span>
-						<i class="fas fa-check"></i>
-					</button>
-					<button class="btn btn-danger btn-tags ml-auto" data-dismiss="modal" id="error_submit_button"
-						hidden>
-						<span class="label-icon">ERROR </span>
-						<i class="fas fa-times"></i>
-					</button>
-
-				</div>
-			</div>
-		</div>
-	</div>
-	{% endif %}
-
-
-	{% include 'nav_bar.html' %}
-
-	<div class="container-fluid">
-		<div class="row">
-
-			{% include 'item_submit/menu_sidebar.html' %}
-
-			<div class="col-12 col-lg-10" id="core_content">
-
-				{% if message %}
-					<p>{{ message }}</p>
-				{% endif %}
-
-				<form action="{{ url_for('PasteSubmit.submit') }}" id="pasteSubmitForm" method="post"
-					enctype=multipart/form-data onsubmit="submitPaste()">
-
-					<input type="hidden" id="tags_taxonomies" name="tags_taxonomies" value="test">
-					<input type="hidden" id="tags_galaxies" name="tags_galaxies" value="test">
-
-
-					<div class="card mt-2 mb-4">
-						<div class="card-header py-3 d-flex flex-row align-items-center justify-content-between">
-							<h6 class="m-0 font-weight-bold text-primary">Submit Item</h6>
-						</div>
-						<div class="card-body">
-
-							<div class="row mb-3">
-								<div class="form-check form-check-inline">
-									<input class="form-check-input" type="radio" id="radioimportfile" name="radioimport"
-										value="file" checked />
-									<label class="form-check-label" for="radioimportfile"> Submit a file </label>
-								</div>
-								<div class="form-check form-check-inline">
-									<input class="form-check-input" type="radio" type="radio" id="radioimporttext"
-										name="radioimport" value="text" />
-									<label class="form-check-label" for="radioimporttext"> Submit a text </label>
-								</div>
-							</div>
-
-							{{ picker_fields({'active_taxonomies': active_taxonomies, 'active_galaxies': active_galaxies}) }}
-						</div>
-
-
-						<!-- Card Import File -->
-						<div class="input-group mt-2 mb-2" id="cardimportfile">
-							<div class="card-body">
-								<div class="form-group">
-									<label for="file">Submit a file, format allowed: {{allowed_extensions}}, max size
-										{{file_max_size}} Gb</label>
-									<input type="file" class="form-control-file" id="file" name="file">
-								</div>
-								<!-- TODO reactivate while zipped format are enabled -->
-								<div class="form-group d-none">
-									<label for="paste_name">Archive Password</label>
-									<input type="text" class="form-control" id="archive_pass" name="archive_pass"
-										placeholder="Optional">
-								</div>
-							</div>
-						</div>
-
-						<!-- Card Import Text -->
-						<div class="input-group mb-4 mb-2" id="cardimporttext">
-							<div class="card-body">
-								<div class="form-group">
-									<label for="paste_source">Submit a text, max size {{text_max_size}} Mb</label>
-									<input id="paste_source" type="text" name="paste_source"
-										class="form-control bg-light border-0 small" placeholder="Source"
-										aria-label="Source" aria-describedby="basic-addon2">
-								</div>
-								<div class="form-group mt-3">
-									<textarea class="form-control" id="paste_content" name="paste_content"
-										rows="20"></textarea>
-								</div>
-							</div>
-						</div>
-
-						<div class="form-group">
-							<button class="btn btn-primary btn-lg btn-block" name="submit" type="submit">Submit
-								Item</button>
-						</div>
-
-					</div>
-
-				</form>
-
-			</div>
-
-		</div>
-	</div>
-
-
-</body>
-
-<!-- Toggle import div related to radio button selected -->
-<script>
-	$(document).ready(function () {
-		$("#cardimporttext").hide();
-
-		$('input[type="radio"]').click(function () {
-			var inputValue = $(this).attr("value");
-			$("#cardimportfile").hide();
-			$("#cardimporttext").hide();
-			var targetBox = $("#cardimport" + inputValue);
-			$(targetBox).show();
-		});
-	});
-</script>
-
-<script>
-	var ltags
-	var ltagsgalaxies
-
-	$(document).ready(function () {
-		$("#page-items-submit").addClass("active");
-
-		ltags = AILTagChips.scopedPicker('ltags-search', 'ltags');
-		ltagsgalaxies = AILTagChips.scopedPicker('ltagsgalaxies-search', 'ltagsgalaxies');
-
-		$('#modalsubmit').modal({ backdrop: 'static' })
-	});
-
-	function toggle_sidebar() {
-		if ($('#nav_menu').is(':visible')) {
-			$('#nav_menu').hide();
-			$('#side_menu').removeClass('border-right')
-			$('#side_menu').removeClass('col-lg-2')
-			$('#core_content').removeClass('col-lg-10')
-		} else {
-			$('#nav_menu').show();
-			$('#side_menu').addClass('border-right')
-			$('#side_menu').addClass('col-lg-2')
-			$('#core_content').addClass('col-lg-10')
-		}
-	}
-</script>
-
-<script>
-	function submitPaste() {
-		document.getElementById("tags_taxonomies").value = ltags.getValue();
-		document.getElementById("tags_galaxies").value = ltagsgalaxies.getValue();
-	}
-</script>
-
-<script type="text/javascript">
-	var i = 0;
-	var err = 0;
-	$(".progress-bar").css("width", i + "%").text(i + " %");
-	function makeProgress() {
-
-		$.getJSON("{{ url_for('PasteSubmit.submit_status') }}?UUID={{ UUID }}",
-			function (data) {
-
-				var end = data.end;
-				var prog = data.prog;
-				var in_progress = data.in_progress;
-				var processing = data.processing;
-				var isError = data.isError;
-				var error = data.error;
-
-				if (processing) {
-					$("#loading_button").hide();
-					$("#pr").prop('hidden', false);
-					$("#files_submitted_btn").prop('hidden', false);
-				}
-
-				if (i < 100) {
-					$(".progress-bar").css("width", prog + "%").text(prog + " %");
-				}
-
-				if (!end) {
-
-					document.getElementById('files_submitted').innerHTML = in_progress;
-
-					//error handler
-					if (isError) {
-						document.getElementById('error_message').innerHTML = error;
-						$("#panel_error").prop('hidden', false);
-						$("#error_submit_button").prop('hidden', false);
-						err = err + 1;
-					}
-
-					// Wait for sometime before running this script again
-					if (err < 100) {
-						setTimeout("makeProgress()", 100);
-					}
-				} else {
-					document.getElementById('files_submitted').innerHTML = in_progress;
-					$("#progress-bar").removeClass('progress-bar-animated');
-					$("#submit_result").prop('hidden', false);
-
-					if (isError) {
-						document.getElementById('error_message').innerHTML = error;
-						$("#panel_error").prop('hidden', false);
-						$("#error_submit_button").prop('hidden', false);
-
-					} else {
-						$("#success_submit_button").prop('hidden', false);
-					}
-
-					if (in_progress == '0 / ') {
-						document.getElementById('files_submitted').innerHTML = '0 / 0'
-						$(".progress-bar").css("width", "100%").text("100 %");
-						$("#progress-bar").addClass('bg-danger')
-					} else {
-						var link = data.link;
-						$("#submit_pastes").append(link);
-						$("#submit_pastes").prop('hidden', false);
-					}
-
-
-				}
-
-			}
-
-		);
-
-	}
-	makeProgress();
-</script>
-
-
-</html>
+{% extends 'submission_layout.html' %}
+{% block content %}
+<header class="d-flex align-items-center justify-content-between mb-3">
+    <h1 class="mb-0">{{ 'All submissions' if all_users else 'Submit for analysis' }}</h1>
+    {% if current_user.is_admin() %}
+        <a href="{{ url_for('.PasteSubmit_page' if all_users else '.all_submissions') }}">
+            {{ 'My submissions' if all_users else 'All submissions' }}
+        </a>
+    {% endif %}
+</header>
+{% if not all_users %}
+<section class="submit-panel">
+    <form method="post" action="{{ url_for('.submit') }}" enctype="multipart/form-data">
+        <input type="hidden" name="csrf_token" value="{{ csrf }}">
+        {% if error %}<p role="alert" class="alert alert-danger">{{ error }}</p>{% endif %}
+        <label for="paste-content" class="font-weight-bold">Paste text</label>
+        <textarea id="paste-content" name="paste_content" class="form-control mb-3" rows="4" aria-describedby="upload-help"></textarea>
+        <label for="upload" class="font-weight-bold">Or upload a file</label>
+        <input type="file" id="upload" name="file" class="form-control-file" accept="{{ (text_formats + ['.pdf', '.png', '.jpg', '.jpeg', '.webp'])|join(',') }}" aria-describedby="upload-help">
+        <small id="upload-help" class="form-text text-muted mt-2">
+            UTF-8 text{% if text_formats %} ({{ text_formats|join(', ') }}){% endif %} up to {{ text_limit|filesizeformat }} ·
+            Still PNG, JPEG or WebP up to {{ image_limit|filesizeformat }} and 25 MP · PDF up to {{ pdf_limit|filesizeformat }}. AIL converts new PDFs to PDF/A before analysis.
+        </small>
+        <p class="small text-muted mt-3 mb-2">You and AIL admins can view this submission. Uploaded objects enter the shared AIL dataset.</p>
+        <button type="submit" class="btn btn-primary">Submit for analysis</button>
+    </form>
+</section>
+{% endif %}
+<section class="submit-panel">
+    {% if not all_users %}<h2 class="mb-3">My submissions</h2>{% endif %}
+    {% if rows %}
+    <div class="table-responsive">
+        <table class="table table-hover mb-0">
+            <thead><tr><th>Input</th><th>Type</th>{% if all_users %}<th>Submitted by</th>{% endif %}<th>Submitted</th><th>Status</th></tr></thead>
+            <tbody>{% for row in rows %}
+                <tr>
+                    <td><a href="{{ url_for('.result', job_id=row.uuid) }}">{{ row.name }}</a></td>
+                    <td>{{ 'PDF' if row.kind == 'pdf' else row.kind|capitalize }}</td>
+                    {% if all_users %}<td>{{ row.owner }}</td>{% endif %}
+                    <td><time>{{ row.created|submission_time }}</time></td>
+                    <td><span class="submit-state {{ row.status }}">{{ row.status }}</span></td>
+                </tr>
+            {% endfor %}</tbody>
+        </table>
+    </div>
+    {% else %}<p class="text-muted mb-0">No submissions on this page.</p>{% endif %}
+    {% if page > 1 or more %}
+    <nav aria-label="Submission history pages" class="d-flex justify-content-between mt-3">
+        {% if page > 1 %}<a href="{{ url_for(request.endpoint, page=page-1) }}">Newer submissions</a>{% endif %}
+        {% if more %}<a class="ml-auto" href="{{ url_for(request.endpoint, page=page+1) }}">Older submissions</a>{% endif %}
+    </nav>
+    {% endif %}
+</section>
+{% endblock %}

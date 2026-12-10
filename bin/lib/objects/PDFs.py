@@ -5,6 +5,7 @@
 import base64
 import os
 import sys
+import tempfile
 import time
 
 import pymupdf
@@ -135,8 +136,8 @@ class PDF(AbstractDaterangeObject):
         item = Items.Item(item_id)
         if not item.exists():
             item.create(markdown, content_type='str')
-            self.add_children('item', '', item_id)
-            self.add_correlation('item', '', item_id)
+        self.add_children('item', '', item_id)
+        self.add_correlation('item', '', item_id)
         return item_id
 
     def get_author(self):
@@ -390,10 +391,17 @@ class PDF(AbstractDaterangeObject):
     def create(self, content):
         filepath = self.get_filepath()
         dirname = os.path.dirname(filepath)
-        if not os.path.exists(dirname):
-            os.makedirs(dirname)
-        with open(filepath, 'wb') as f:
-            f.write(content)
+        os.makedirs(dirname, exist_ok=True)
+        # A feeder and Submit may publish the same original SHA-256 concurrently.
+        with tempfile.TemporaryDirectory(dir=dirname, prefix='.pdf-') as directory:
+            staged = os.path.join(directory, 'content')
+            with open(staged, 'wb') as f:
+                f.write(content)
+            try:
+                os.link(staged, filepath)
+            except FileExistsError:
+                pass
+        self._add_create()
 
 
 def get_all_pdfs():

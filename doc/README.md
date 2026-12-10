@@ -390,7 +390,7 @@ YARA trackers and retro hunts support an optional **Exclusion YARA rule**. After
 
 | **Functionality**                               | **Read-Only** | **No-API User** | **User**           | **Administrator** |
 |-------------------------------------------------|---------------|-----------------|--------------------|-------------------|
-| **Submit texts or images**                      | ❌             | ✔ (UI only)     | ✔                  | ✔                 |
+| **Submit text, images or PDFs**                 | ❌             | ✔ (UI only)     | ✔                  | ✔                 |
 | **Tag objects**                                 | ❌             | ✔ (UI only)     | ✔                  | ✔                 |
 | **Submit an URL to crawl**                      | ❌             | ✔ (UI only)     | ✔                  | ✔                 |
 | **Create a crawler scheduler**                  | ❌             | ❌               | ✔                  | ✔                 |
