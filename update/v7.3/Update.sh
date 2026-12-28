@@ -16,6 +16,11 @@ if ! command -v valkey-server >/dev/null || ! command -v valkey-cli >/dev/null; 
     export AIL_VALKEY="$AIL_HOME/valkey/src"
 fi
 
+activate="$AIL_HOME/AILENV/bin/activate"
+if ! grep -Eq '^[[:space:]]*(export[[:space:]]+)?AIL_VALKEY=' "$activate"; then
+    printf '\n%s\n' 'export AIL_VALKEY="${AIL_VALKEY:-$AIL_HOME/valkey/src}"' >> "$activate"
+fi
+
 "$ail_python" -m pip install Pillow 'indra-ocr>=1.3.1'
 
 if ! command -v 7z >/dev/null && ! command -v 7zz >/dev/null; then

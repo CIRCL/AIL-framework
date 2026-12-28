@@ -228,8 +228,6 @@ cd bin
 ```
 
 The default [installing_deps.sh](./installing_deps.sh) script targets Debian and Ubuntu based distributions.
-It builds Valkey for the cache, logs and queues. Kvrocks remains the persistent database.
-For an existing Redis 5 installation, see [Switching to Valkey](./update/Valkey.md).
 
 ### Requirements
 

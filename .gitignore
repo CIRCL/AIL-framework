@@ -9,10 +9,6 @@
 AILENV
 redis
 /valkey/
-/dump.rdb
-/dump2.rdb
-/dump3.rdb
-/valkey-*.rdb
 ardb
 kvrocks
 DATA_KVROCKS

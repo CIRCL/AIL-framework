@@ -21,8 +21,8 @@ If automatic updates are disabled, run the manual updater first.
 ```
 
 Keep the `Redis_*` and `RedisPubSub` sections in `configs/core.cfg`. AIL uses
-the redis-py client for Valkey and Kvrocks. Existing virtual environments
-work without changes. The launcher defaults to `$AIL_HOME/valkey/src`.
+the redis-py client for Valkey and Kvrocks. The v7.3 update adds `AIL_VALKEY`
+to `AILENV/bin/activate` if missing. It defaults to `$AIL_HOME/valkey/src`.
 Set `AIL_VALKEY` to a directory containing `valkey-server` and `valkey-cli`
 to use an existing installation.
 

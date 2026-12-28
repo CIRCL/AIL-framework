@@ -36,6 +36,7 @@ LEGACY_REDIS_CLI="${AIL_REDIS:-$AIL_HOME/redis/src}/redis-cli"
 # Versioned update scripts through v7.2 still check this variable.
 export AIL_REDIS="${AIL_REDIS:-$AIL_VALKEY}"
 VALKEY_PORTS=(6379 6380 6381)
+KVROCKS_PASSWORD=ail
 
 function check_screens {
     isvalkey=$(screen -ls | grep -E '[0-9]+\.Valkey_AIL[[:space:]]' | cut -d. -f1)
@@ -98,19 +99,9 @@ function require_valkey_binary {
     fi
 }
 
-function require_free_ports {
-    # Do not mistake another database's PONG for our own server.
-    local port
-    for port in "$@"; do
-        if (: <"/dev/tcp/127.0.0.1/$port") 2>/dev/null; then
-            echo "Port $port is already in use. Stop the conflicting service before starting AIL." >&2
-            exit 1
-        fi
-    done
-}
-
 function launch_valkey {
     local port
+    local ports=()
     require_valkey_binary valkey-cli
     if [[ $isredis ]]; then
         echo "Redis_AIL is still running. Stop AIL with LAUNCH.sh -k before starting Valkey." >&2
@@ -120,13 +111,21 @@ function launch_valkey {
         echo "Valkey_AIL is already running"
         return
     fi
+    for port in "${VALKEY_PORTS[@]}"; do
+        if ! checking_servers "$port" >/dev/null; then
+            ports+=("$port")
+        fi
+    done
+    if (( ${#ports[@]} == 0 )); then
+        echo "Valkey is already running"
+        return
+    fi
     require_valkey_binary valkey-server
-    require_free_ports "${VALKEY_PORTS[@]}"
 
     echo -e "${GREEN}\\t* Launching Valkey servers${DEFAULT}"
     screen -dmS "Valkey_AIL" || exit 1
     sleep 0.1
-    for port in "${VALKEY_PORTS[@]}"; do
+    for port in "${ports[@]}"; do
         screen -S "Valkey_AIL" -X screen -t "$port" valkey-server "$AIL_HOME/configs/$port.conf" || exit 1
     done
 }
@@ -144,7 +143,6 @@ function launching_ardb {
 
 function launching_kvrocks {
     local server="$AIL_HOME/kvrocks/build/kvrocks"
-    require_free_ports 6383
     if [[ ! -x $server ]]; then
         server=$(command -v kvrocks) || {
             echo "Kvrocks is not installed." >&2
@@ -373,22 +371,25 @@ function launching_scripts {
 # Only Kvrocks requires a password. Keep it out of the command line.
 function database_cli {
     local port=$1
+    local cli=(valkey-cli -e -p "$port")
     shift
     # During the v7.3 upgrade the old cache stops before Valkey is installed.
     if [[ $1 == SHUTDOWN && -x $LEGACY_REDIS_CLI ]] && ! command -v valkey-cli >/dev/null; then
         if [[ $port == 6383 ]]; then
-            local -x REDISCLI_AUTH=ail
+            # Redis 5 has no --askpass option.
+            printf 'AUTH %s\nSHUTDOWN\n' "$KVROCKS_PASSWORD" | "$LEGACY_REDIS_CLI" -p "$port"
+        else
+            "$LEGACY_REDIS_CLI" -p "$port" "$@"
         fi
-        "$LEGACY_REDIS_CLI" -p "$port" "$@"
         return
     fi
-    if [[ $port == 6383 ]]; then
-        local -x VALKEYCLI_AUTH=ail
-    fi
     if [[ $1 == PING ]]; then
-        timeout 5 valkey-cli -e -p "$port" PING
+        cli=(timeout 5 "${cli[@]}")
+    fi
+    if [[ $port == 6383 ]]; then
+        "${cli[@]}" --askpass "$@" <<< "$KVROCKS_PASSWORD"
     else
-        valkey-cli -e -p "$port" "$@"
+        "${cli[@]}" "$@"
     fi
 }
 
@@ -427,11 +428,11 @@ function launch_ardb {
 
 function launch_kvrocks {
     require_valkey_binary valkey-cli
-    if [[ ! $iskvrocks ]]; then
-        launching_kvrocks;
-    else
-        echo -e $RED"\t* A screen is already launched"$DEFAULT
+    if [[ $iskvrocks ]] || checking_servers 6383 >/dev/null; then
+        echo "Kvrocks is already running"
+        return
     fi
+    launching_kvrocks
 }
 
 function launch_logs {
@@ -504,7 +505,6 @@ function stop_legacy_redis {
         done
         kill $isredis
         sleep 0.2
-        require_free_ports "${VALKEY_PORTS[@]}"
     fi
 }
 
@@ -519,6 +519,10 @@ function killall {
         if [[ $isvalkey || $isredis ]]; then
             echo -e "${GREEN}Gracefully closing in-memory servers${DEFAULT}"
             for port in "${VALKEY_PORTS[@]}"; do
+                # Leave independently managed Valkey instances running.
+                if [[ $isvalkey ]] && ! screen -S Valkey_AIL -p "$port" -Q title >/dev/null; then
+                    continue
+                fi
                 database_cli "$port" SHUTDOWN
             done
         fi

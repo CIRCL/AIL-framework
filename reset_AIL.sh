@@ -92,10 +92,10 @@ function reset_dir {
 }
 
 function flush_DB_keep_user {
-  local namespace
+  local kvrocks_password
   bash "$AIL_BIN/LAUNCH.sh" -lkv || exit 1
-  for namespace in ail_correls ail_crawlers ail_dups ail_objs ail_stats ail_tags ail_trackers; do
-    VALKEYCLI_AUTH="$namespace" valkey-cli -e -p 6383 FLUSHDB || exit 1
+  for kvrocks_password in ail_correls ail_crawlers ail_dups ail_objs ail_stats ail_tags ail_trackers; do
+    valkey-cli -e -p 6383 --askpass FLUSHDB <<< "$kvrocks_password" || exit 1
   done
   echo "KVROCKS FLUSHED"
   bash "$AIL_BIN/LAUNCH.sh" -k

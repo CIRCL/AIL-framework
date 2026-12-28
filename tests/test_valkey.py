@@ -31,9 +31,12 @@ class TestValkeyUpgrade(unittest.TestCase):
         (home / 'bin/LAUNCH.sh').write_text('echo "$*" >> "$AIL_HOME/steps"\n')
         # Isolate the existing OCR, archive and PDF installation steps.
         (home / 'bin/bash').symlink_to('/bin/bash')
+        (home / 'bin/grep').symlink_to(shutil.which('grep'))
         (home / 'bin/7zz').symlink_to('/bin/true')
         python = home / 'AILENV/bin/python'
         python.parent.mkdir(parents=True)
+        self.activate = python.parent / 'activate'
+        self.activate.write_text('export AIL_REDIS="$AIL_HOME/redis/src"\n')
         python.write_text('#!/bin/bash\nif [[ $1 == */v7.3/Update.py ]]; then echo version >> "$AIL_HOME/steps"; fi\n')
         python.chmod(0o700)
         self.env = dict(AIL_HOME=str(home), AIL_BIN=str(home / 'bin'), AIL_FLASK='flask', AIL_KVROCKS='kvrocks', PATH=str(home / 'bin'))
@@ -53,6 +56,19 @@ class TestValkeyUpgrade(unittest.TestCase):
             (directory / binary).symlink_to('/bin/true')
         subprocess.run(self.command, env=self.env, check=True)
         self.assertNotIn('build', self.log.read_text().splitlines())
+
+    def test_upgrade_adds_valkey_to_existing_environment_once(self):
+        subprocess.run(self.command, env=self.env, check=True)
+        subprocess.run(self.command, env=self.env, check=True)
+        self.assertEqual(self.activate.read_text().count('export AIL_VALKEY='), 1)
+        command = ['/bin/bash', '-c', '. "$AIL_HOME/AILENV/bin/activate" && echo "$AIL_VALKEY"']
+        self.assertEqual(subprocess.check_output(command, env=self.env, text=True).strip(), self.env['AIL_HOME'] + '/valkey/src')
+
+    def test_upgrade_preserves_custom_valkey_path(self):
+        original = 'export AIL_VALKEY=/opt/valkey/bin\n'
+        self.activate.write_text(original)
+        subprocess.run(self.command, env=self.env, check=True)
+        self.assertEqual(self.activate.read_text(), original)
 
     def test_failed_build_does_not_restart_or_record_version(self):
         self.builder.write_text('exit 1\n')
