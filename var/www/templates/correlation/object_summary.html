@@ -2,7 +2,7 @@
 <section class="correlation-object" aria-label="Starting object">
     <div class="correlation-object-heading">
         <div class="correlation-object-identity">
-            <span class="correlation-object-type">{{ node_icon(dict_object['metadata']['icon'], color='orange') }} {{ dict_object['object_type'] }}{% if dict_object['subtype'] %} · {{ dict_object['subtype'] }}{% endif %}</span>
+            <span class="correlation-object-type">{{ node_icon(dict_object['metadata']['icon'], color='orange' if relationship_view else none) }} {{ dict_object['object_type'] }}{% if dict_object['subtype'] %} · {{ dict_object['subtype'] }}{% endif %}</span>
             <h1 title="{{ dict_object['correlation_id'] }}">{{ dict_object['metadata'].get('content') or dict_object['metadata'].get('name') or dict_object['correlation_id'] }}</h1>
         </div>
         <div class="correlation-object-actions">
@@ -20,7 +20,7 @@
             </details>
         </div>
     </div>
-    <details class="correlation-object-details" id="correlation-object-details" {% if not dict_object['has_dedicated_view'] %}open{% endif %}>
+    <details class="correlation-object-details" id="correlation-object-details" style="--correlation-object-color: {{ dict_object['metadata']['icon']['color'] }}" {% if not dict_object['has_dedicated_view'] %}open{% endif %}>
         <summary>Object details <span>Metadata, tags and investigation actions</span></summary>
         {% set is_correlation = True %}
         {% with blur_controls_in_graph=True %}{% include 'correlation/object_card.html' %}{% endwith %}

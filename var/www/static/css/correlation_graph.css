@@ -1,3 +1,110 @@
+.correlation-page:not(.relationship-page) {
+    --correlation-start: orange;
+    --correlation-selected: #fff;
+    --correlation-link: #78c6ff;
+}
+
+.correlation-page:not(.relationship-page) .correlation-object-type .correlation-legend-icon {
+    box-shadow: 0 0 0 2px var(--correlation-start);
+    margin: 2px;
+}
+
+/* Older object detail cards use an inline SVG for the starting object. */
+.correlation-page:not(.relationship-page) .correlation-object-details .nodes > circle[fill="orange"] {
+    fill: var(--correlation-object-color);
+    stroke: var(--correlation-start);
+    stroke-width: 2px;
+    r: 12px;
+}
+
+.correlation-page:not(.relationship-page) .correlation-object-details .nodes > circle[fill="orange"] + text {
+    fill: var(--correlation-icon-color, #000);
+}
+
+/* Keep the rings outside the fill and at a readable width across zoom levels. */
+.correlation-start-ring {
+    fill: none;
+    pointer-events: none;
+    stroke: var(--correlation-start);
+    stroke-width: 4px;
+    vector-effect: non-scaling-stroke;
+}
+
+.pvt-node-selected-highlight > .correlation-start-ring {
+    stroke-width: 8px;
+}
+
+[data-graph-kind="correlation"] .pvt-node-selected-highlight,
+[data-graph-kind="correlation"] .pvt-node-selected-highlight > .node {
+    animation: none;
+}
+
+[data-graph-kind="correlation"] .pvt-node-selected-highlight > .node {
+    paint-order: stroke fill;
+    stroke: var(--correlation-selected);
+    stroke-width: 4px;
+    vector-effect: non-scaling-stroke;
+    filter: none;
+}
+
+[data-graph-kind="correlation"] .nodes > .pvt-node:hover {
+    filter: drop-shadow(0 0 2px var(--correlation-link));
+}
+
+[data-graph-kind="correlation"] .nodes > .pvt-node:hover > *,
+.nodes > .correlation-connected > *,
+.edges > .correlation-connected > * {
+    opacity: 1;
+}
+
+.pvt-edge-group.correlation-connected:not(.selected) path {
+    stroke: var(--correlation-link);
+    stroke-width: 2px;
+    vector-effect: non-scaling-stroke;
+}
+
+.nodes > .correlation-connected:not(.pvt-node-selected-highlight) > .node {
+    paint-order: stroke fill;
+    stroke: var(--correlation-link);
+    stroke-width: 2px;
+    vector-effect: non-scaling-stroke;
+}
+
+.correlation-state-key,
+.correlation-state-key span {
+    display: inline-flex;
+    align-items: center;
+    gap: .3rem;
+}
+
+.correlation-state-key {
+    flex-wrap: wrap;
+    gap: .25rem .75rem;
+    font-size: .75rem;
+    color: #40546b;
+    margin-right: .5rem;
+}
+
+.correlation-state-key i {
+    display: grid;
+    place-items: center;
+    width: 22px;
+    height: 22px;
+    background: #18181b;
+    border-radius: 5px;
+}
+
+.correlation-state-key i::before {
+    content: "";
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: #6685a4;
+}
+
+.correlation-key-start::before { box-shadow: 0 0 0 2px var(--correlation-start); }
+.correlation-key-selected::before { box-shadow: 0 0 0 2px var(--correlation-selected); }
+
 .correlation-graph-legend {
     padding: .5rem .75rem;
     border-bottom: 1px solid #dee2e6;

@@ -2,6 +2,12 @@
     <summary>{% if compact_legend %}Select by type{% else %}Legend{% endif %}</summary>
     <div class="correlation-legend-help">
         <span>Click an object type to select all its objects. Hold Ctrl, Cmd or Shift to add to the selection.</span>
+        {% if not relationship_view %}
+            <div class="correlation-state-key" role="group" aria-label="Graph highlights">
+                <span><i class="correlation-key-start" aria-hidden="true"></i>Starting object</span>
+                <span><i class="correlation-key-selected" aria-hidden="true"></i>Selected</span>
+            </div>
+        {% endif %}
         <button type="button" class="correlation-legend-clear" data-legend-clear {% if compact_legend %}hidden{% endif %}>Clear selection</button>
     </div>
     <div class="correlation-legend-types" data-legend-types role="group" aria-label="Select objects by type"></div>
