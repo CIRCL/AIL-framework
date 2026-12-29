@@ -1,0 +1,255 @@
+{% from 'tags/chip.html' import tag_collection %}
+
+{% macro sensitive_warning(label='Sensitive image', view_box='0 0 84 64') %}
+    <svg class="vanity-sensitive-icon" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg" viewBox="{{ view_box }}" width="84" height="64" fill="#9a743d">
+        <!-- Adapted from Font Awesome Free 6.6.0 by @fontawesome (eye-slash and triangle-exclamation).
+             Copyright 2024 Fonticons, Inc. Icons licensed under CC BY 4.0:
+             https://fontawesome.com/license/free -->
+        <title>{{ label }}</title>
+        <path transform="translate(2 5) scale(.06875)" d="M38.8 5.1C28.4-3.1 13.3-1.2 5.1 9.2S-1.2 34.7 9.2 42.9l592 464c10.4 8.2 25.5 6.3 33.7-4.1s6.3-25.5-4.1-33.7L525.6 386.7c39.6-40.6 66.4-86.1 79.9-118.4c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C465.5 68.8 400.8 32 320 32c-68.2 0-125 26.3-169.3 60.8L38.8 5.1zM223.1 149.5C248.6 126.2 282.7 112 320 112c79.5 0 144 64.5 144 144c0 24.9-6.3 48.3-17.4 68.7L408 294.5c8.4-19.3 10.6-41.4 4.8-63.3c-11.1-41.5-47.8-69.4-88.6-71.1c-5.8-.2-9.2 6.1-7.4 11.7c2.1 6.4 3.3 13.2 3.3 20.3c0 10.2-2.4 19.8-6.6 28.3l-90.3-70.8zM373 389.9c-16.4 6.5-34.3 10.1-53 10.1c-79.5 0-144-64.5-144-144c0-6.9 .5-13.6 1.4-20.2L83.1 161.5C60.3 191.2 44 220.8 34.5 243.7c-3.3 7.9-3.3 16.7 0 24.6c14.9 35.7 46.2 87.7 93 131.1C174.5 443.2 239.2 480 320 480c47.8 0 89.9-12.9 126.2-32.5L373 389.9z"/>
+        <path transform="translate(25 19) scale(.046875)" stroke="#fff" stroke-width="50" stroke-linejoin="round" paint-order="stroke fill" d="M256 32c14.2 0 27.3 7.5 34.5 19.8l216 368c7.3 12.4 7.3 27.7 .2 40.1S486.3 480 472 480L40 480c-14.3 0-27.6-7.7-34.7-20.1s-7-27.8 .2-40.1l216-368C228.7 39.5 241.8 32 256 32zm0 128c-13.3 0-24 10.7-24 24l0 112c0 13.3 10.7 24 24 24s24-10.7 24-24l0-112c0-13.3-10.7-24-24-24zm32 224a32 32 0 1 0 -64 0 32 32 0 1 0 64 0z"/>
+    </svg>
+    <span>{{ label }}</span>
+{% endmacro %}
+
+{% macro warning_tags(tags, kind) %}
+  {% if tags %}
+    <div class="sensitive-image-tags" role="group" aria-label="{{ kind|capitalize }} tags">
+      {% set reasons = tags|reject('safe_tag')|list %}
+      {% if reasons %}
+        <div class="sensitive-image-reasons" role="group" aria-label="Tags that triggered the warning">
+          <i class="fas fa-exclamation-triangle" aria-hidden="true" title="Why this {{ kind }} is hidden"></i>
+          {{ tag_collection(reasons, inline=true) }}
+        </div>
+      {% endif %}
+      {{ tag_collection(tags|select('safe_tag')|list, inline=true) }}
+    </div>
+  {% endif %}
+{% endmacro %}
+
+{% macro image_overlay(tags=none, gallery=false, kind='image') %}
+  <div class="sensitive-image-overlay"{% if gallery %} hidden{% endif %}>
+    <div class="sensitive-image-warning">
+      {{ sensitive_warning('Sensitive ' ~ kind, '0 0 52 44') }}
+      {% if gallery %}
+        <button type="button" data-chat-hide aria-label="Hide sensitive image">Hide</button>
+      {% else %}
+        <label>
+          <input type="checkbox" autocomplete="off">
+          <span class="sensitive-image-reveal">Reveal</span>
+          <span class="sensitive-image-hide">Hide</span>
+          <span class="sr-only"> sensitive {{ kind }}</span>
+        </label>
+      {% endif %}
+      {{ warning_tags(tags, kind) }}
+    </div>
+  </div>
+{% endmacro %}
+
+{% macro image_preview(image, kind='image') %}
+  {% if image.get('tags_safe') %}
+    {{ caller() }}
+  {% else %}
+    <div class="sensitive-image">
+      {{ image_overlay(image.get('tags'), kind=kind) }}
+      {{ caller() }}
+    </div>
+  {% endif %}
+{% endmacro %}
+
+{% macro attachment_link(image, alt) %}
+  <a href="{{ url_for('correlation.show_correlation', type='image', id=image['id']) }}" target="_blank" rel="noopener" title="Open image correlation">
+    <img class="object_image forum-post-image" src="{{ url_for('objects_image.image', filename=image['id']) }}" loading="lazy" alt="{{ alt }}">
+  </a>
+{% endmacro %}
+
+{% macro attachment_caption(image, label, anchor) %}
+  {% from 'objects/image/block_img_ollama.html' import image_description with context %}
+  <figcaption>
+    <span><i class="far fa-image" aria-hidden="true"></i>{{ label }}</span>
+    <div class="image-actions">
+      {{ caller() }}
+      {{ image_description(image, 'image::' ~ image['id'], compact=true, message_anchor=anchor) }}
+    </div>
+  </figcaption>
+{% endmacro %}
+
+{% macro image_codes(codes) %}
+  {% if codes %}
+    <ul class="chat-image-codes" aria-label="Detected codes">
+      {% for code in codes %}
+        <li>
+          <a href="{{ url_for('correlation.show_correlation', type=code['type'], id=code['id']) }}" target="_blank" rel="noopener">
+            <i class="fas fa-{{ code['type'] }}" aria-hidden="true"></i>{{ 'QR code' if code['type'] == 'qrcode' else 'Barcode' }}<code>{{ code['content'] }}</code>
+          </a>
+          {{ tag_collection(code['tags'], inline=true) }}
+        </li>
+      {% endfor %}
+    </ul>
+  {% endif %}
+{% endmacro %}
+
+{% macro search_avatar(filename, tags_safe, alt, fallback_icon='far fa-user', default_logo=false) %}
+  <div class="obj-avatar-wrap d-flex align-items-center justify-content-center">
+    {% if not tags_safe %}
+      <span class="fa-stack fa-2x" role="img" aria-label="Avatar not displayed">
+        <i class="fas fa-stack-1x fa-image" aria-hidden="true"></i>
+        <i class="fas fa-stack-2x fa-ban text-danger" aria-hidden="true"></i>
+      </span>
+    {% else %}
+      {% if filename or default_logo %}
+        {% set src = url_for('objects_image.image', filename=filename) if filename else url_for('static', filename='image/ail-icon.png') %}
+        <img src="{{ src }}" alt="{{ alt }}" class="obj-avatar object_image" loading="lazy">
+      {% endif %}
+      <div class="obj-avatar-fallback text-muted"{% if filename or default_logo %} hidden{% endif %}>
+        <i class="{{ fallback_icon }}" aria-hidden="true"></i>
+      </div>
+    {% endif %}
+  </div>
+{% endmacro %}
+
+{% macro spotlight_button(classes='', compact=false, secondary=false) %}
+  {% if not secondary %}
+      <script type="module" src="{{ url_for('static', filename='js/image-visibility.js') }}"></script>
+  {% endif %}
+  <button type="button"{% if classes %} class="{{ classes }}"{% endif %} disabled data-image-spotlight aria-label="Spotlight" aria-pressed="false"
+          title="Move your pointer over the image to reveal a small area while keeping the rest blurred.">
+      <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
+          <g transform="rotate(45 12 12)">
+              <path fill-rule="evenodd" d="M5.5 6h13v3l-3 3v10a1 1 0 0 1-1 1h-5a1 1 0 0 1-1-1V12l-3-3zM11 13v3h2v-3z"/>
+              <path class="spotlight-light" d="M6.5 7h11M8 3.5 5 1M12 3v-4.5M16 3.5l3-2.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+          </g>
+      </svg>{% if not compact %}<span>Spotlight</span>{% endif %}
+  </button>
+{% endmacro %}
+
+{% macro image_visibility_controls(view='card', compact=false, unsafe=false, secondary=false) %}
+  {% set card = view == 'card' %}
+  {% set chat = view == 'chat' %}
+  {% set screenshot = view == 'screenshot' %}
+  {% set slider_label = 'Screenshot visibility' if screenshot else 'Image visibility' %}
+  {% if view == 'forum' %}
+    {% set slider_label = ('Quick image visibility' if compact else 'Image visibility') ~ ', from hidden to revealed' %}
+  {% endif %}
+
+  {% macro preset(value, label, icon) %}
+    {% if card %}
+      {% set is_reveal = value == 15 %}
+      <button type="button" class="btn btn-sm {{ 'btn-danger' if unsafe and is_reveal else 'btn-secondary' }} d-inline-flex align-items-center gap-1"
+              data-blur="{{ value }}"{% if is_reveal %} id="btn_unblur_img"{% endif %}>
+        <i class="fas {{ icon }} mr-1" aria-hidden="true"></i>
+        <span class="label-icon">{{ label }}</span>
+      </button>
+    {% else %}
+      <button type="button" data-blur="{{ value }}"{% if chat %} class="chat-button"{% endif %}
+              title="{{ label }} {{ 'screenshot' if screenshot else 'images' }}" aria-label="{{ label }} {{ 'screenshot' if screenshot else 'images' }}">
+        <i class="{{ 'fas' if screenshot else 'far' }} {{ icon }}" aria-hidden="true"></i>{% if screenshot %}<span>{{ label }}</span>{% elif not chat and not compact %}{{ label }}{% endif %}
+      </button>
+    {% endif %}
+  {% endmacro %}
+
+  {% set hide = preset(0, 'Hide', 'fa-eye-slash') %}
+  {% set slider %}
+    <input type="range" min="0" max="15" step="0.1" value="{{ 0 if unsafe else 10 }}" aria-label="{{ slider_label }}"
+           {% if card %}id="blur-slider"{% elif chat %}id="chat-image-visibility"{% elif screenshot %}data-screenshot-slider{% else %}class="visibility-slider"{% endif %}>
+  {% endset %}
+  {% set reveal = preset(15, 'Reveal', 'fa-image' if card or screenshot else 'fa-eye') %}
+
+  {% if card %}
+    <div class="card border-secondary">
+      <div class="card-body py-2">
+        <div class="row align-items-center" data-image-controls>
+          <div class="col-auto px-0">{{ hide }}</div>
+          <div class="col text-center px-0">
+            {{ slider }}
+            {% if unsafe %}
+              <div class="text-center text-danger"><i class="fa-solid fa-warning fa-2x"></i><b> Unsafe Content</b></div>
+            {% endif %}
+          </div>
+          <div class="col-auto px-0">{{ reveal }}</div>
+          <div class="col-auto px-0">{{ spotlight_button('btn btn-sm btn-outline-secondary') }}</div>
+        </div>
+      </div>
+    </div>
+  {% elif screenshot %}
+    <div class="screenshot-visibility" role="group" aria-label="Screenshot visibility" data-image-controls>
+      {{ hide }}
+      {{ slider }}
+      {{ reveal }}
+      {{ spotlight_button(secondary=secondary) }}
+    </div>
+  {% else %}
+    {{ hide }}
+    {{ slider }}
+    {{ reveal }}
+    {{ spotlight_button('chat-button' if chat else '', compact=compact, secondary=compact) }}
+  {% endif %}
+{% endmacro %}
+
+{% macro image_preview_fallback(message, hidden=false) %}
+  <div class="image-preview-fallback text-muted"{% if hidden %} hidden{% endif %}>
+    <i class="far fa-image mr-1" aria-hidden="true"></i>{{ message }}
+  </div>
+{% endmacro %}
+
+{% macro screenshot_placeholder() %}
+  <div class="screenshot-placeholder" role="status" hidden>
+    <i class="fas fa-eye-slash" aria-hidden="true"></i> Screenshot hidden
+  </div>
+{% endmacro %}
+
+{# The graph, standalone preview or modal host loads the visibility module once. #}
+{% macro screenshot_preview(filename, tags_safe, tags=none) %}
+  {% if filename %}
+    <ail-screenshot-preview data-screenshot-sensitive="{{ 'false' if tags_safe else 'true' }}">
+      {{ image_visibility_controls('screenshot', unsafe=not tags_safe, secondary=true) }}
+      {% if tags_safe %}
+        {{ screenshot_placeholder() }}
+      {% endif %}
+      {% call image_preview({'tags_safe': tags_safe, 'tags': tags}, kind='screenshot') %}
+        <div class="screenshot-frame">
+          <img data-screenshot src="{{ url_for('objects_item.screenshot', filename=filename) }}" alt="Captured webpage"{% if not tags_safe %} hidden{% endif %}>
+        </div>
+      {% endcall %}
+      {{ image_preview_fallback('Unable to load screenshot', hidden=true) }}
+    </ail-screenshot-preview>
+  {% else %}
+    {{ image_preview_fallback('No screenshot available') }}
+  {% endif %}
+{% endmacro %}
+
+{# Search cards never request a flagged image, even when the toolbar is set to Reveal. #}
+{% macro search_image_preview(filename, tags_safe, alt, screenshot=false) %}
+  <div class="image-preview-wrap">
+    {% if not tags_safe %}
+      <span class="fa-stack fa-3x" aria-hidden="true">
+        <i class="fas fa-stack-1x fa-image"></i>
+        <i class="fas fa-stack-2x fa-ban text-danger"></i>
+      </span>
+      <div class="small mt-2 text-center">
+        <div class="text-danger">
+          <i class="fas fa-exclamation-triangle" aria-hidden="true"></i>
+          Image not displayed
+        </div>
+        <div class="text-muted mt-1">
+          This image was flagged for potentially unsafe or violent content.
+        </div>
+      </div>
+    {% elif filename %}
+      {% set endpoint = 'objects_item.screenshot' if screenshot else 'objects_image.image' %}
+      <img src="{{ url_for(endpoint, filename=filename) }}" alt="{{ alt }}" class="image-preview object_image" loading="lazy">
+      {{ image_preview_fallback('Unable to load screenshot' if screenshot else 'Unable to load image', hidden=true) }}
+    {% else %}
+      {{ image_preview_fallback('No screenshot available' if screenshot else 'No image available') }}
+    {% endif %}
+  </div>
+{% endmacro %}
+
+{% macro similar_image_thumbnail(image_id, size=180) %}
+  <a class="m-2 text-center" href="{{ url_for('correlation.show_correlation', type='image', id=image_id) }}">
+    <img class="object_image similar-image border rounded d-block mb-1"
+         src="{{ url_for('objects_image.image', filename=image_id) }}" alt="Image {{ image_id }}"
+         loading="lazy" style="max-width: {{ size }}px; max-height: {{ size }}px;">
+    <small>{{ image_id }}</small>
+  </a>
+{% endmacro %}

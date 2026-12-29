@@ -185,6 +185,7 @@ def list_len(s):
 
 
 app.jinja_env.filters['list_len'] = list_len
+app.jinja_env.tests['safe_tag'] = Tag.is_tag_safe
 app.jinja_env.globals.update(tag_chip=Tag.get_tag_chip, tag_chip_groups=Tag.get_tag_chip_groups, tag_chip_palette=Tag.get_tag_chip_palette)
 
 # ========= PROXY ========

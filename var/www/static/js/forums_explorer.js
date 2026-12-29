@@ -72,34 +72,14 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 });
 
-function setupForumImageVisibility(page) {
+function setupForumQuickControls(page) {
     const toolbar = page.querySelector('.reading-toolbar');
     const quickControls = page.querySelector('.compact-blur-bar');
     if (!toolbar || !quickControls) {
         return;
     }
 
-    const sliders = page.querySelectorAll('.visibility-slider');
-    const buttons = page.querySelectorAll('[data-image-visibility]');
     const navbar = document.querySelector('.ail-navbar');
-
-    function setImageVisibility(value) {
-        const visibility = Number(value);
-        const blur = 15 - visibility;
-        page.style.setProperty('--object-image-blur', blur + 'px');
-        sliders.forEach(slider => {
-            slider.value = visibility;
-            slider.setAttribute('aria-valuetext', blur === 0 ? 'Images revealed' : blur === 15 ? 'Images hidden' : blur + ' pixel blur');
-        });
-        buttons.forEach(button => {
-            button.setAttribute('aria-pressed', String(Number(button.dataset.imageVisibility) === visibility));
-        });
-    }
-
-    sliders.forEach(slider => slider.addEventListener('input', () => setImageVisibility(slider.value)));
-    buttons.forEach(button => {
-        button.addEventListener('click', () => setImageVisibility(button.dataset.imageVisibility));
-    });
 
     function updateQuickControls() {
         const navBottom = navbar ? navbar.getBoundingClientRect().bottom : 0;
@@ -121,7 +101,6 @@ function setupForumImageVisibility(page) {
         resizeObserver.observe(navbar);
     }
     window.addEventListener('pageshow', updateQuickControls);
-    setImageVisibility(sliders[0].value);
     updateQuickControls();
 }
 
@@ -131,7 +110,7 @@ document.addEventListener('DOMContentLoaded', () => {
         return;
     }
 
-    setupForumImageVisibility(page);
+    setupForumQuickControls(page);
 
     page.querySelectorAll('[data-language-editor]').forEach(button => {
         const editor = document.getElementById(button.getAttribute('aria-controls'));

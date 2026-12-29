@@ -1,3 +1,6 @@
+{# The modal inserts only the body of the standalone item preview. #}
+<link href="{{ url_for('static', filename='css/image-visibility.css') }}" rel="stylesheet">
+<script type="module" src="{{ url_for('static', filename='js/image-visibility.js') }}"></script>
 <div id="modal_show_min_item" class="modal fade" role="dialog">
  <div class="modal-dialog modal-lg">
 
@@ -16,12 +19,11 @@
 </div>
 
 <script>
-// static data
-var can_change_modal_content = true;
+let itemPreviewRequest;
 
 // Reset modal content
 $("#modal_show_min_item").on('hidden.bs.modal', function () {
-    can_change_modal_content = true;
+    itemPreviewRequest?.abort();
     $("#modal_show_min_item_body").html("<p>Loading item information...</p>");
     var loading_gif = "<img id='loading-gif-modal' class='img-center' src=\"{{url_for('static', filename='image/loading.gif') }}\" height='26' width='26' style='margin: 4px;'>";
     $("#modal_show_min_item_body").append(loading_gif); // Show the loading GIF
@@ -29,25 +31,21 @@ $("#modal_show_min_item").on('hidden.bs.modal', function () {
     $("#modal_show_min_item_button_show_item").hide();
 });
 
-function get_html_and_update_modal(event, truemodal) {
+function get_html_and_update_modal(event, trigger) {
     event.preventDefault();
 
-    var modal=truemodal;
-    var url = " {{ url_for('objects_item.item_preview')  }}?id=" + modal.attr('data-path');
-    $.get(url, function (data) {
-
-        // verify that the reveived data is really the current clicked item. Otherwise, ignore it.
-            can_change_modal_content = false;
-
-            // clear data by removing html, body, head tags. prevent dark modal background stack bug.
-            var cleared_data = data.split("<body>")[1].split("</body>")[0];
-            $("#modal_show_min_item_body").html(cleared_data);
-
-            $("#modal_show_min_item_button_show_item").attr('href', '{{ url_for('objects_item.showItem')  }}?id=' + $(modal).attr('data-path'));
-            $("#modal_show_min_item_button_show_item").show('fast');
-            $("#loading-gif-modal").css("visibility", "hidden"); // Hide the loading GIF
-            // collapse decoded
-            $('#collapseDecoded').collapse('hide');
+    // A late response must never replace a different item's screenshot.
+    itemPreviewRequest?.abort();
+    const id = trigger.attr('data-path');
+    itemPreviewRequest = $.get("{{ url_for('objects_item.item_preview') }}", {id}, function (data) {
+        const body = data.split("<body>")[1].split("</body>")[0];
+        $("#modal_show_min_item_body").html(body);
+        $("#modal_show_min_item_button_show_item").attr('href', '{{ url_for('objects_item.showItem') }}?id=' + encodeURIComponent(id)).show('fast');
+        $('#collapseDecoded').collapse('hide');
+    }).fail(function (request, status) {
+        if (status !== 'abort') {
+            $("#modal_show_min_item_body").text('Unable to load item preview.');
+        }
     });
 }
 

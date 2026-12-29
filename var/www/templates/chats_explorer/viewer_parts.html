@@ -1,4 +1,5 @@
 {% from 'tags/chip.html' import tag_collection %}
+{% from 'objects/image/preview.html' import image_overlay, image_visibility_controls, spotlight_button %}
 {% from 'forums_explorer/forum_macros.html' import author_name, author_avatar %}
 
 {% macro chat_message_time(message, show_date=false, show_seconds=false) -%}
@@ -71,11 +72,9 @@
 {% endmacro %}
 
 {% macro image_blur_controls() %}
-  <div class="chat-media-controls" role="group" aria-label="Image blur">
-    <label for="chat-image-visibility">Image blur</label>
-    <button type="button" class="chat-button" data-chat-image-level="0" aria-label="Hide images" title="Hide images"><i class="far fa-eye-slash" aria-hidden="true"></i></button>
-    <input id="chat-image-visibility" type="range" min="0" max="15" step=".1" value="10" aria-label="Image visibility" aria-valuetext="5 pixel blur">
-    <button type="button" class="chat-button" data-chat-image-level="15" aria-label="Reveal images" title="Reveal images"><i class="far fa-eye" aria-hidden="true"></i></button>
+  <div class="chat-media-controls" role="group" aria-label="Image visibility" data-image-controls>
+    <label for="chat-image-visibility">Image visibility</label>
+    {{ image_visibility_controls('chat') }}
   </div>
 {% endmacro %}
 
@@ -85,27 +84,13 @@
       <button class="chat-button" type="button" data-chat-image-step="-1"><i class="fas fa-arrow-left" aria-hidden="true"></i>Previous image</button>
       <button class="chat-button" type="button" data-chat-image-step="1">Next image<i class="fas fa-arrow-right" aria-hidden="true"></i></button>
       <button class="chat-button ml-auto" type="button" data-chat-reveal aria-pressed="false">Reveal this image</button>
+      {{ spotlight_button('chat-button', secondary=true) }}
     </div>
     <div class="chat-full-image" tabindex="0" role="region" aria-label="Full-size image">
-      <img class="object_image" alt="">
+      {{ image_overlay(gallery=true) }}
     </div>
     <div class="chat-image-viewer-details"></div>
   {% endcall %}
-{% endmacro %}
-
-{% macro image_codes(codes) %}
-  {% if codes %}
-    <ul class="chat-image-codes" aria-label="Detected codes">
-      {% for code in codes %}
-        <li>
-          <a href="{{ url_for('correlation.show_correlation', type=code['type'], id=code['id']) }}" target="_blank" rel="noopener">
-            <i class="fas fa-{{ code['type'] }}" aria-hidden="true"></i>{{ 'QR code' if code['type'] == 'qrcode' else 'Barcode' }}<code>{{ code['content'] }}</code>
-          </a>
-          {{ tag_collection(code['tags'], inline=true) }}
-        </li>
-      {% endfor %}
-    </ul>
-  {% endif %}
 {% endmacro %}
 
 {% macro file_links(file_names, files) %}

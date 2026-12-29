@@ -1,4 +1,5 @@
 {% from 'tags/chip.html' import tag_collection, tag_badge %}
+<link href="{{ url_for('static', filename='css/image-visibility.css') }}" rel="stylesheet">
 <style>
     .domain-grid {
         margin: 0 -0.5rem;
@@ -37,7 +38,6 @@
         max-height: 260px;
         max-width: 100%;
         border-radius: 0.35rem;
-        filter: blur(var(--object-image-blur, 5px));
     }
 
     .domain-card-title {

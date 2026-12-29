@@ -21,7 +21,7 @@ from lib.ail_core import get_ail_uuid, rreplace
 from lib.objects.abstract_object import AbstractObject
 from lib.ConfigLoader import ConfigLoader
 from lib.ail_misp import finalize_misp_object
-from lib import item_basic
+from lib import item_basic, Tag
 from lib.Language import LanguagesDetector
 from lib.data_retention_engine import update_obj_date, get_obj_date_first
 from packages import Date
@@ -279,7 +279,7 @@ class Item(AbstractObject):
         self.set_parent(parent_id)
 
     # options: set of optional meta fields
-    def get_meta(self, options=None, flask_context=False):
+    def get_meta(self, options=None, flask_context=False, *, capture_domain=None):
         """
         :type options: set
         """
@@ -294,7 +294,7 @@ class Item(AbstractObject):
         if 'crawler' in options:
             if self.is_crawled():
                 tags = meta.get('tags')
-                meta['crawler'] = self.get_meta_crawler(tags=tags)
+                meta['crawler'] = self.get_meta_crawler(tags=tags, include_screenshot_tags='screenshot_tags' in options, capture_domain=capture_domain)
         if 'url' in options:
             meta['url'] = self.get_url()
         if 'duplicates' in options:
@@ -321,7 +321,7 @@ class Item(AbstractObject):
         # meta['encoding'] = None
         return meta
 
-    def get_meta_crawler(self, tags=None):
+    def get_meta_crawler(self, tags=None, *, include_screenshot_tags=False, capture_domain=None):
         """
         :type tags: list
         """
@@ -336,10 +336,16 @@ class Item(AbstractObject):
                 crawler['screenshot_id'] = None
             crawler['url'] = self.get_url()
 
-            domain_tags = self.get_obj_tags('domain', '', crawler['domain'], r_list=True)
-            if tags is None:
-                tags = self.get_tags()
-            crawler['is_tags_safe'] = self.is_tags_safe(tags) and self.is_tags_safe(domain_tags)
+            visibility_tags = set(self.get_tags() if tags is None else tags)
+            # The domain page already loaded its tags for the entire capture.
+            if capture_domain is not None:
+                visibility_tags.update(capture_domain['tags'])
+            if capture_domain is None or capture_domain['id'] != crawler['domain']:
+                visibility_tags.update(self.get_obj_tags('domain', '', crawler['domain']))
+            if include_screenshot_tags and crawler['screenshot_id']:
+                visibility_tags.update(self.get_obj_tags('screenshot', '', crawler['screenshot_id']))
+                crawler['screenshot_tags'] = sorted(visibility_tags)
+            crawler['is_tags_safe'] = Tag.is_tags_safe(visibility_tags)
         return crawler
 
     def get_meta_lines(self, content=None):

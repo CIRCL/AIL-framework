@@ -1,9 +1,5 @@
 {% from 'tags/chip.html' import tag_collection %}
-<style>
-    .object_image {
-        filter: blur(var(--object-image-blur, 5px));
-    }
-</style>
+<link href="{{ url_for('static', filename='css/image-visibility.css') }}" rel="stylesheet">
 
 <div class="card">
 	<div class="card-header">

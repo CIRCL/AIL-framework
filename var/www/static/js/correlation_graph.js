@@ -7,7 +7,81 @@
     const PivotickGraph = window.Pivotick;
     const PivotickNode = PivotickGraph.Node;
     const PivotickEdge = PivotickGraph.Edge;
-    let currentObject = null;
+    let hoveredNode = null;
+    const hoverElements = new Set();
+    const iconColors = new Map();
+
+    function icon_color(background) {
+        if (iconColors.has(background)) {
+            return iconColors.get(background);
+        }
+        // Compare WCAG contrast against the actual fill, including named colors.
+        const {r, g, b} = d3.rgb(background);
+        const [red, green, blue] = [r, g, b].map(component => {
+            const channel = component / 255;
+            return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+        });
+        const luminance = 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+        const blackContrast = (luminance + 0.05) / 0.05;
+        const whiteContrast = 1.05 / (luminance + 0.05);
+        const foreground = whiteContrast > blackContrast ? '#ffffff' : '#000000';
+        iconColors.set(background, foreground);
+        return foreground;
+    }
+
+    function style_page_icons() {
+        // These include filter types with no nodes in the current graph.
+        for (const icon of document.querySelectorAll('.correlation-workspace .correlation-legend-icon')) {
+            icon.style.color = icon_color(icon.style.backgroundColor);
+        }
+        const details = document.getElementById('correlation-object-details');
+        const background = details.style.getPropertyValue('--correlation-object-color');
+        details.style.setProperty('--correlation-icon-color', icon_color(background));
+    }
+
+    function render_start_ring(node) {
+        if (node.id !== config.object.gid) {
+            return;
+        }
+        // Draw behind Pivotick's normal node so selection can use its own stroke.
+        const group = node.getGraphElement();
+        if (!group) {
+            return;
+        }
+        const ring = document.createElementNS(group.namespaceURI, 'circle');
+        ring.setAttribute('class', 'correlation-start-ring');
+        ring.setAttribute('r', node.getStyle().size);
+        group.appendChild(ring);
+    }
+
+    function clear_hover() {
+        for (const element of hoverElements) {
+            element.classList.remove('correlation-connected');
+        }
+        hoverElements.clear();
+        hoveredNode = null;
+    }
+
+    function hover_node(event, node) {
+        clear_hover();
+        hoveredNode = node;
+        if (relationshipView) {
+            return;
+        }
+        // Drawn edges already account for hidden objects and packed groups.
+        for (const edge of all_graph.node_graph.getDrawnEdgesTouching([node])) {
+            const neighbour = edge.from === node ? edge.to : edge.from;
+            for (const part of [edge, neighbour]) {
+                const element = part.getGraphElement();
+                if (element) {
+                    hoverElements.add(element);
+                }
+            }
+        }
+        for (const element of hoverElements) {
+            element.classList.add('correlation-connected');
+        }
+    }
 
     function build_tooltip_html(title, data) {
         const excludedKeys = ['tags', 'id', 'img', 'svg_icon', 'icon', 'link', 'type', 'tags_safe', 'is_tags_safe'];
@@ -290,17 +364,25 @@
 
         const nodeById = {};
         const nodes = data.nodes.map(function(n) {
+            // The shared response overrides node_color with orange for the starting object.
+            const useTypeColor = !relationshipView && n.id === config.object.gid;
+            const color = useTypeColor ? n.style.color : n.style.node_color || n.style.color;
+            const iconColor = relationshipView ? '#000000' : icon_color(color);
+            const svgIcon = build_svg_icon(n.style);
             nodeById[n.id] = new PivotickNode(n.id, {
                 ...n,
                 label: n.text,
                 _ail: n,
             }, {
-                color: n.style.node_color || n.style.color,
+                color,
                 size: n.style.node_radius || n.style.radius || 5,
                 iconClass: build_icon_class(n.style),
-                svgIcon: build_svg_icon(n.style),
+                svgIcon,
+                iconColor,
+                // Pivotick passes strokeColor to SVG currentColor and textColor to font icons.
+                ...(!relationshipView && svgIcon ? {strokeColor: iconColor} : {}),
                 text: '',
-                textColor: '#000000',
+                textColor: iconColor,
             });
             return nodeById[n.id];
         });
@@ -318,7 +400,7 @@
             );
         }).filter(edge => edge.from && edge.to);
 
-        currentObject = null;
+        clear_hover();
         all_graph.misp_expansion?.destroy();
         all_graph.legend?.destroy();
         all_graph.node_graph?.destroy();
@@ -328,6 +410,7 @@
         all_graph.node_graph = new PivotickGraph(graphContainer, { nodes: nodes, edges: edges }, {
             render: {
                 type: 'svg',
+                renderNode: relationshipView ? undefined : render_start_ring,
                 enableNodeExpansion: false,
                 groupStyle: build_group_style,
                 defaultEdgeStyle: {
@@ -396,15 +479,9 @@
             },
             callbacks: {
                 onNodeDbclick: doubleclick,
-                onNodeHoverIn: function(event, node) {
-                    currentObject = {id: get_node_id(node), node: node};
-                },
-                onNodeHoverOut: function() {
-                    currentObject = null;
-                },
-                onCanvasClick: function() {
-                    currentObject = null;
-                },
+                onNodeHoverIn: hover_node,
+                onNodeHoverOut: clear_hover,
+                onCanvasClick: clear_hover,
             },
         });
 
@@ -412,6 +489,9 @@
         all_graph.misp_expansion = AILMISPGraphPivots.attach(all_graph.node_graph, document.getElementById('misp-expansion-controls'));
 
         const graph = all_graph.node_graph;
+        // A hidden or unpacked node can leave the canvas without a mouseleave event.
+        graph.simplify.onChange(clear_hover);
+        graph.queryEngine.on('filterChange', clear_hover);
         for (const rule of view?.rules || []) {
             graph.simplify.setRuleEnabled(rule.id, rule.enabled);
             graph.simplify.setRuleSetting(rule.id, rule.setting);
@@ -505,6 +585,9 @@
     }
 
     $(function() {
+        if (!relationshipView) {
+            style_page_icons();
+        }
         attach_relationship_charts();
         all_graph.page = AILCorrelationPage.attach(config, create_graph);
         all_graph.page.load({settings: config.state, url: all_graph.page.appliedUrl, history: 'none'});
@@ -521,9 +604,9 @@
             if (event.key.toLowerCase() !== 'h' || event.ctrlKey || event.metaKey || event.altKey || event.target.closest('input, textarea, select, [contenteditable]')) {
                 return;
             }
-            if (currentObject) {
+            if (hoveredNode) {
                 event.preventDefault();
-                all_graph.page.hideObjects([currentObject.node]);
+                all_graph.page.hideObjects([hoveredNode]);
             }
         });
     });

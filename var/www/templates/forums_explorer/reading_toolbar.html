@@ -1,11 +1,10 @@
 {% from 'forums_explorer/forum_macros.html' import forum_translation_icon %}
+{% from 'objects/image/preview.html' import image_visibility_controls %}
 
-{% macro image_visibility_controls(compact) %}
-  <div {% if compact %}class="compact-blur-bar" role="group" aria-label="Quick image visibility controls" hidden{% else %}class="image-control control-group"{% endif %}>
+{% macro forum_image_controls(compact) %}
+  <div data-image-controls {% if compact %}class="compact-blur-bar" role="group" aria-label="Quick image visibility controls" hidden{% else %}class="image-control control-group"{% endif %}>
     <span {% if not compact %}class="control-label"{% endif %}>{% if not compact %}<i class="far fa-image" aria-hidden="true"></i>{% endif %}Images</span>
-    <button type="button" data-image-visibility="0" title="Hide images" aria-label="Hide images"><i class="far fa-eye-slash" aria-hidden="true"></i>{% if not compact %}Hide{% endif %}</button>
-    <input class="visibility-slider" type="range" min="0" max="15" step="0.1" value="10" aria-label="{% if compact %}Quick image visibility{% else %}Image visibility{% endif %}, from hidden to revealed">
-    <button type="button" data-image-visibility="15" title="Reveal images" aria-label="Reveal images"><i class="far fa-eye" aria-hidden="true"></i>{% if not compact %}Reveal{% endif %}</button>
+    {{ image_visibility_controls('forum', compact=compact) }}
   </div>
 {% endmacro %}
 
@@ -25,6 +24,6 @@
     </select>
     <button type="submit" class="translate-all">{{ forum_translation_icon() }}Translate</button>
   </form>
-  {% if show_image_controls %}{{ image_visibility_controls(false) }}{% endif %}
+  {% if show_image_controls %}{{ forum_image_controls(false) }}{% endif %}
 </div>
-{% if show_image_controls %}{{ image_visibility_controls(true) }}{% endif %}
+{% if show_image_controls %}{{ forum_image_controls(true) }}{% endif %}

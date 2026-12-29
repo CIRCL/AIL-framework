@@ -1,4 +1,5 @@
 {% from 'tags/chip.html' import tag_collection, edit_tag_badge %}
+{% from 'objects/image/preview.html' import image_visibility_controls %}
 <link href="{{ url_for('static', filename='css/tags.css') }}" rel="stylesheet" type="text/css" />
 <script src="{{ url_for('static', filename='js/tags.js') }}"></script>
 
@@ -7,12 +8,6 @@
 {% endwith %}
 
 {% include 'modals/edit_tag.html' %}
-
-<style>
-    .object_image {
-        filter: blur(var(--object-image-blur, 5px));
-    }
-</style>
 
 <div class="card my-1">
 	<div class="card-header">
@@ -56,7 +51,7 @@
                         </div>
                         <div id="collapseImage" class="collapse show" aria-labelledby="headingImage" data-parent="#accordion_image">
                             <div class="card-body text-center">
-                                {% if not blur_controls_in_graph %}{% include 'objects/image/block_blur_img_slider.html' %}{% endif %}
+                                {% if not blur_controls_in_graph %}{{ image_visibility_controls() }}{% endif %}
 
 								<img class="object_image mb-1" usemap="#image-map" src="{{ url_for('objects_ocr.ocr_image', filename=meta['id'])}}">
                                 <map name="image-map">

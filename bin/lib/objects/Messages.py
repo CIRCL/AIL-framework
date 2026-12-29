@@ -165,8 +165,7 @@ class Message(AbstractObject):
             obj_type, _, obj_id = child.split(':', 2)
             if obj_type == 'image':
                 image = Images.Image(obj_id)
-                images.append({'id': obj_id, 'ocr': self._get_image_ocr(obj_id),
-                               'description': image.get_description(), 'descriptions': image.get_descriptions()})
+                images.append(image.get_attachment_meta(self._get_image_ocr(obj_id)))
         return images
 
     def get_barcodes(self):

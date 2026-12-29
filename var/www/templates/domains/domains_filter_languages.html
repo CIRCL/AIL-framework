@@ -14,11 +14,11 @@
     <link rel="stylesheet" href="{{ url_for('static', filename='css/crawler-domain-results.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/crawler-domain-name-form.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/crawler-domain-cards.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/image-visibility.css') }}">
     <script src="{{ url_for('static', filename='js/jquery.js') }}"></script>
     <script src="{{ url_for('static', filename='js/popper.min.js') }}"></script>
     <script src="{{ url_for('static', filename='js/bootstrap4.min.js') }}"></script>
     <script src="{{ url_for('static', filename='js/tags.js') }}"></script>
-    <script src="{{ url_for('static', filename='js/crawler-domain-cards.js') }}" defer></script>
     <style>
         .domain-language-page .crawler-domain-results-content {
             max-width: 2200px;
@@ -130,14 +130,6 @@
 
         .domain-language-results .no-screenshot.sensitive {
             justify-self: stretch;
-        }
-
-        .domain-language-results[data-screenshot-visibility="0"] .shot {
-            display: none;
-        }
-
-        .domain-language-results[data-screenshot-visibility="0"] .shot + .screenshot-hidden {
-            display: flex;
         }
     </style>
 </head>

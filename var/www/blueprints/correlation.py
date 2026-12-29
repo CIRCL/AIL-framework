@@ -82,6 +82,18 @@ def get_correlation_filter_objects(obj_types=None):
         for obj_type in sorted(obj_types) if obj_type != 'dataset'
     ]
 
+
+def get_graph_card_meta(obj_type, subtype, obj_id, related_btc):
+    options = {'tags_safe'} if obj_type in ('image', 'screenshot') else set()
+    if obj_type == 'image':
+        options.add('similarity')
+    elif obj_type == 'screenshot':
+        options.add('screenshot_tags')
+    card = ail_objects.get_object_card_meta(obj_type, subtype, obj_id, related_btc=related_btc, options=options)
+    card.setdefault('tags_safe', obj_type != 'screenshot')
+    return card
+
+
 def get_relationship_filter_options(counts=None):
     counts = counts or {}
     return [{'id': relationship, 'label': relationship.replace('_', ' ').replace('-', ' ').title(), 'counts': counts.get(relationship, {})} for relationship in sorted(ail_objects.get_relationships())]
@@ -235,11 +247,7 @@ def show_correlation():
                 dict_object["metadata"]['type_id'] = subtype
             else:
                 dict_object["subtype"] = ''
-            card_options = {'similarity'} if obj_type == 'image' else None
-            dict_object["metadata_card"] = ail_objects.get_object_card_meta(
-                obj_type, subtype, obj_id, related_btc=related_btc, options=card_options
-            )
-            dict_object["metadata_card"]['tags_safe'] = True
+            dict_object["metadata_card"] = get_graph_card_meta(obj_type, subtype, obj_id, related_btc)
             dict_object['object_link'] = ail_objects.get_object_link(obj_type, subtype, obj_id, flask_context=True)
             dict_object['has_dedicated_view'] = urlsplit(dict_object['object_link']).path != url_for('correlation.show_correlation')
             dict_object['default_filter'] = sorted(ail_objects.get_default_correlation_objects())
@@ -273,11 +281,16 @@ def get_description():
     # object exist
     else:
         options = {'icon', 'tags', 'tags_safe'}
-        if obj_type == 'message':
+        if obj_type == 'screenshot':
+            options.add('screenshot_tags')
+        elif obj_type == 'message':
             options.add('content')
             options.add('chat')
         res = ail_objects.get_object_meta(obj_type, subtype, obj_id, options=options,
                                           flask_context=True)
+        if obj_type == 'screenshot':
+            # Respect the preview warning but list only the screenshot's own tags.
+            res.pop('screenshot_tags', None)
         if 'tags' in res:
             res['tags'] = list(res['tags'])
 
@@ -519,9 +532,7 @@ def show_relationship():
                 dict_object["metadata"]['type_id'] = subtype
             else:
                 dict_object["subtype"] = ''
-            card_options = {'similarity'} if obj_type == 'image' else None
-            dict_object["metadata_card"] = ail_objects.get_object_card_meta(obj_type, subtype, obj_id, related_btc=bool(request.args.get('related_btc', False)), options=card_options)
-            dict_object["metadata_card"]['tags_safe'] = True
+            dict_object["metadata_card"] = get_graph_card_meta(obj_type, subtype, obj_id, bool(request.args.get('related_btc', False)))
             dict_object['object_link'] = ail_objects.get_object_link(obj_type, subtype, obj_id, flask_context=True)
             dict_object['has_dedicated_view'] = urlsplit(dict_object['object_link']).path not in {url_for('correlation.show_correlation'), url_for('correlation.show_relationship')}
             dict_object['default_filter'] = sorted(relationship_object_types)

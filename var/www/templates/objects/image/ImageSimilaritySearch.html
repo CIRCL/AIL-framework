@@ -1,20 +1,15 @@
 <!DOCTYPE html>
+{% from 'objects/image/preview.html' import spotlight_button, similar_image_thumbnail %}
 <html>
 <head>
     <title>Image Similarity - AIL</title>
     <link rel="icon" href="{{ url_for('static', filename='image/ail-icon.png') }}">
     <link href="{{ url_for('static', filename='css/bootstrap4.min.css') }}" rel="stylesheet">
     <link href="{{ url_for('static', filename='css/font-awesome.min.css') }}" rel="stylesheet">
+    <link href="{{ url_for('static', filename='css/image-visibility.css') }}" rel="stylesheet">
     <script src="{{ url_for('static', filename='js/jquery.js') }}"></script>
     <script src="{{ url_for('static', filename='js/popper.min.js') }}"></script>
     <script src="{{ url_for('static', filename='js/bootstrap4.min.js') }}"></script>
-    <style>
-        .similar-image {
-            filter: blur(var(--object-image-blur, 5px));
-            max-height: 220px;
-            max-width: 220px;
-        }
-    </style>
 </head>
 <body>
 {% include 'nav_bar.html' %}
@@ -59,6 +54,9 @@
                     <div class="card-header">
                         Results
                         <span class="badge badge-secondary ml-2">{{ result['images']|length }}</span>
+                        {% if result['images'] %}
+                            {{ spotlight_button('btn btn-sm btn-outline-secondary float-right') }}
+                        {% endif %}
                     </div>
                     <div class="card-body">
                         <dl class="row">
@@ -71,13 +69,7 @@
                         {% if result['images'] %}
                             <div class="d-flex flex-wrap">
                                 {% for image_id in result['images'] %}
-                                    <a class="m-2 text-center" href="{{ url_for('correlation.show_correlation', type='image', id=image_id) }}">
-                                        <img class="similar-image border rounded d-block mb-1"
-                                             src="{{ url_for('objects_image.image', filename=image_id) }}"
-                                             alt="Image {{ image_id }}"
-                                             loading="lazy">
-                                        <small>{{ image_id }}</small>
-                                    </a>
+                                    {{ similar_image_thumbnail(image_id, size=220) }}
                                 {% endfor %}
                             </div>
                         {% else %}

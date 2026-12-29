@@ -82,13 +82,14 @@ def showItem():  # # TODO: support post
         abort(404)
 
     item = Item(item_id)
-    meta = item.get_meta(options={'content', 'crawler', 'custom', 'duplicates', 'file_name', 'lines', 'size'})
+    meta = item.get_meta(options={'content', 'crawler', 'custom', 'duplicates', 'file_name', 'lines', 'screenshot_tags', 'size'})
     if meta.get('custom'):
         meta['custom'] = json.dumps(json.loads(meta['custom']), indent=2, sort_keys=True)
     if meta['file_name']:
         message = chats_viewer.api_get_message(item.get_message())
         if message[1] == 200:
             message = message[0]
+            chats_viewer.add_message_image_evidence(message)
         else:
             message = None
     else:
@@ -101,13 +102,12 @@ def showItem():  # # TODO: support post
     # meta['hive_case'] = Export.get_item_hive_cases(item_id)
     meta['hive_case'] = None
 
-    ## screenshot
-    if 'crawler' in meta:
-        if meta['crawler']['screenshot']:
-            img = Screenshot(meta['crawler']['screenshot_id'])
-            meta['description'] = img.get_description()
-            meta['descriptions'] = img.get_descriptions()
-            meta['image_gid'] = img.get_global_id()
+    screenshot_id = meta.get('crawler', {}).get('screenshot_id')
+    if screenshot_id:
+        screenshot = Screenshot(screenshot_id)
+        meta['description'] = screenshot.get_description()
+        meta['descriptions'] = screenshot.get_descriptions()
+        meta['image_gid'] = screenshot.get_global_id()
 
     meta['investigations'] = Investigations.get_obj_investigations_meta(item.id, 'item', user_org)
 
@@ -194,7 +194,7 @@ def item_preview():
         abort(404)
 
     item = Item(item_id)
-    meta = item.get_meta(options={'content', 'crawler', 'lines', 'mimetype', 'parent', 'size'})
+    meta = item.get_meta(options={'content', 'crawler', 'lines', 'mimetype', 'parent', 'screenshot_tags', 'size'})
     initsize = len(meta['content'])
     if len(meta['content']) > max_preview_modal:
         meta['content'] = meta['content'][0:max_preview_modal]

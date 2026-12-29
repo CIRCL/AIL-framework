@@ -30,7 +30,7 @@ AIL framework is an open-source platform to **collect, crawl, process and analys
 
 Originally developed at [CIRCL](https://www.circl.lu/), AIL helps analysts transform raw, messy content into structured intelligence through extraction, tagging, detection, correlation and investigation workflows.
 
-![AIL dashboard](https://www.ail-project.org/assets/img/dashboard.jpeg "AIL dashboard")
+![AIL dashboard showing feeder activity, crawler status and daily object counts](./doc/screenshots/dashboard.png "AIL dashboard")
 
 ## What is AIL?  https://ail-project.org
 
@@ -122,11 +122,11 @@ Detection capabilities include:
 
 AIL also supports **Retro Hunts**, enabling analysts to run newly created YARA rules against **historical data** to uncover previously missed content.
 
-![tracker-create](./doc/screenshots/tracker_create.png "AIL tracker creation")
+![Creating a tracker with email notifications and a selection of objects to scan](./doc/screenshots/tracker_create.png "Create a tracker")
 
-![tracker-yara](./doc/screenshots/tracker_yara.png "AIL YARA tracker")
+![Active YARA tracker showing the rule, tags and notification settings](./doc/screenshots/tracker_yara.png "YARA tracker")
 
-![retro-hunt](./doc/screenshots/retro_hunt.png "AIL retro hunt")
+![Completed retro hunt showing matched items by review status](./doc/screenshots/retro_hunt.png "Retro hunt results")
 
 ### Search, correlation and investigation
 
@@ -145,7 +145,7 @@ AIL also supports **Retro Hunts**, enabling analysts to run newly created YARA r
   - ...
 - Investigation workflow to group, enrich and follow analyst findings
 
-![global search](./doc/screenshots/search.png "AIL global search")
+![Search results for “portal” across web pages, page titles and filenames](./doc/screenshots/search.png "Global search")
 
 ### Export and integrations
 
@@ -171,43 +171,43 @@ Instead of treating those sources separately, AIL helps turn them into searchabl
 
 ### Websites, forums and hidden services
 
-![Domain CIRCL](./doc/screenshots/domain_circl.png?raw=true "Crawled domain view")
+![Capture history, URLs and screenshot preview for the CIRCL website](./doc/screenshots/domain_circl.png "Crawled domain")
 
 #### Login-protected crawling with pre-recorded session cookies
 
-![Domain cookiejar](./doc/screenshots/crawler-cookiejar-domain-crawled.png?raw=true "Authenticated crawling")
+![New capture configured to use a saved cookie jar for a members-only forum](./doc/screenshots/crawler-cookiejar.png "Authenticated crawling")
 
 ### Extracted and decoded files
 
-![Extracted files](./doc/screenshots/decodeds_dashboard.png?raw=true "Decoded files dashboard")
+![Decoded files dashboard showing daily activity, encodings and MIME types](./doc/screenshots/decodeds_dashboard.png "Decoded files")
 
 ### Correlation engine
 
-![Onion Domains Correlations](./doc/screenshots/correlation.png?raw=true "Onion domain correlations")
+![Correlation graph linking a domain to IP addresses, email addresses and other domains](./doc/screenshots/correlation.png "Domain correlations")
 
-![Correlation decoded image](./doc/screenshots/correlation_decoded_image.png?raw=true "Decoded image correlations")
+![Correlation graph showing domains and items linked to a decoded PNG image](./doc/screenshots/correlation_decoded_image.png "Decoded image correlations")
 
 ### Investigation
 
-![Investigation](./doc/screenshots/investigation_mixer.png?raw=true "Investigation view")
+![Investigation into customer portal impersonation with related objects, tags and analyst comments](./doc/screenshots/investigation.png "Investigation")
 
 ### Tagging system
 
-![Tags](./doc/screenshots/tags_search.png?raw=true "Tags search")
+![Tag suggestions for credential detections](./doc/screenshots/tags_search.png "Search by tag")
 
-![Tags search](./doc/screenshots/tags_search_items.png?raw=true "Tagged items")
+![Crawled items matching the credential detection tag](./doc/screenshots/tags_search_items.png "Tagged items")
 
 ### MISP export
 
-![misp_export](./doc/screenshots/misp_export.png?raw=true "MISP export")
+![MISP export form with selected objects, event details and distribution options](./doc/screenshots/misp_export.png "MISP export")
 
 ### Automatic events and alerts
 
-![tags_misp_auto](./doc/screenshots/tags_misp_auto.png?raw=true "Automatic MISP export")
+![Tag settings for automatic MISP events and TheHive alerts](./doc/screenshots/tags_misp_auto.png "Automatic events and alerts")
 
 ### UI submission
 
-![ui_submit](./doc/screenshots/ui_submit.png?raw=true "UI importer")
+![Submitting text with a source and taxonomy tags](./doc/screenshots/ui_submit.png "Submit an item")
 
 ## Installation
 

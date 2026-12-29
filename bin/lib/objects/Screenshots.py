@@ -16,6 +16,7 @@ sys.path.append(os.environ['AIL_BIN'])
 # Import Project packages
 ##################################
 from lib.ConfigLoader import ConfigLoader
+from lib import Tag
 from lib.ail_misp import export_misp_image
 from lib.objects.abstract_object import AbstractObject
 from lib.ail_core import get_default_image_description_model
@@ -143,8 +144,12 @@ class Screenshot(AbstractObject):
         if 'description' in options:
             meta['description'] = self.get_description()
             meta['descriptions'] = self.get_descriptions()
+        if 'screenshot_tags' in options:
+            # A capture can be shared by multiple pages. Keep source tags out of the tag editor.
+            sources = self.get_correlations(filter_types=['item', 'domain'])
+            meta['screenshot_tags'] = sorted(Tag.get_correlated_tags(sources).union(meta['tags']))
         if 'tags_safe' in options:
-            meta['tags_safe'] = self.is_tags_safe(meta['tags'])
+            meta['tags_safe'] = Tag.is_tags_safe(meta.get('screenshot_tags', meta['tags']))
         if 'link' in options:
             meta['link'] = self.get_link(flask_context=flask_context)
         return meta

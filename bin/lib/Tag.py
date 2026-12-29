@@ -690,6 +690,14 @@ def get_tag_objects(tag, obj_type, subtype='', date=''):
 def get_object_tags(obj_type, obj_id, subtype=''):
     return r_tags.smembers(f'tag:{obj_type}:{subtype}:{obj_id}')
 
+def get_correlated_tags(correlations):
+    """Collect tags from direct correlations, whose members already include the subtype."""
+    keys = [f'tag:{obj_type}:{member}' for obj_type, members in correlations.items() for member in members]
+    tags = set()
+    for start in range(0, len(keys), 500):
+        tags.update(r_tags.sunion(keys[start:start + 500]))
+    return tags
+
 def add_object_tag(tag, obj_type, obj_id, subtype=''):
     if r_tags.sadd(f'tag:{obj_type}:{subtype}:{obj_id}', tag) == 1:
         r_tags.sadd('list_tags', tag)

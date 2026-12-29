@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+{% from 'objects/image/preview.html' import image_visibility_controls %}
 <html>
 
 <head>
@@ -8,6 +9,7 @@
   <!-- Core CSS -->
 	<link href="{{ url_for('static', filename='css/bootstrap4.min.css') }}" rel="stylesheet">
 	<link href="{{ url_for('static', filename='css/font-awesome.min.css') }}" rel="stylesheet">
+	<link href="{{ url_for('static', filename='css/image-visibility.css') }}" rel="stylesheet">
 	<link href="{{ url_for('static', filename='css/dataTables.bootstrap.min.css') }}" rel="stylesheet">
     {% include 'objects/block_obj_css.html' %}
     <link href="{{ url_for('static', filename='css/ail-project.css') }}" rel="stylesheet">
@@ -839,7 +841,7 @@
             {% set endpoint_url = url_for('search_b.search_dashboard', q=to_search, sort=sort, from=last_seen_from or None, to=last_seen_to or None, scopes=indexes_str or None, forums=forum_ids_str or None, forum_types=forum_types_str or None, username_types=username_types or None, substring=1 if substring else None) %}
             {% include 'search/pagination.html' %}
             <div class="sticky-top mb-2" style="top: 1px; z-index: 1020;">
-                {% include 'objects/image/block_blur_img_slider.html' %}
+                {{ image_visibility_controls() }}
             </div>
 
         <!-- RESULTS -->

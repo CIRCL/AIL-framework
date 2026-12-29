@@ -66,10 +66,6 @@ block-obj {
     color: #6c757d;
 }
 
-.object_image {
-    filter: blur(var(--object-image-blur, 5px));
-}
-
 .image-preview-wrap {
   width: 100%;
   max-height: 420px;
@@ -102,9 +98,14 @@ block-obj {
   font-size: 1rem;
 }
 
-.obj-avatar {
+.obj-avatar-wrap,
+.obj-avatar,
+.obj-avatar-fallback {
   width: 80px;
   height: 80px;
+}
+
+.obj-avatar {
   border-radius: 50%;
   object-fit: cover;
   border: 1px solid #c9ced4;
@@ -112,9 +113,8 @@ block-obj {
   background: #fff;
 }
 
-.obj-avatar-fallback {
-  width: 80px;
-  height: 80px;
+.obj-avatar-fallback:not([hidden]) {
+  display: flex;
   border-radius: 50%;
   border: 1px solid #c9ced4;
   align-items: center;

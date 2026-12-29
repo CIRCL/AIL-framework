@@ -546,7 +546,7 @@ def get_username_meta_from_global_id(username_global_id):
 ###############################################################################
 # TODO Pagination
 def list_messages_to_dict(l_messages_id, translation_target=None):
-    options = {'content', 'files', 'files-names', 'images', 'language', 'link', 'parent', 'parent_meta', 'reactions', 'thread', 'translation', 'user-account'}
+    options = {'barcodes', 'content', 'files', 'files-names', 'images', 'language', 'link', 'parent', 'parent_meta', 'qrcodes', 'reactions', 'thread', 'translation', 'user-account'}
     meta = {}
     for mess_id in l_messages_id:
         message = Messages.Message(mess_id[1:])
@@ -556,6 +556,8 @@ def list_messages_to_dict(l_messages_id, translation_target=None):
         if date_day not in meta:
             meta[date_day] = []
         meta_mess = message.get_meta(options=options, timestamp=timestamp, translation_target=translation_target)
+        _expand_message_codes(meta_mess)
+        add_message_image_evidence(meta_mess)
         meta[date_day].append(meta_mess)
 
         # if mess_dict.get('tags'):
@@ -690,46 +692,56 @@ def get_chat_object_messages_meta(c_messages):
                         chat = get_obj_chat_from_global_id(meta['reply_to']['forwarded_from'])
                         temp_chats[meta['reply_to']['forwarded_from']] = chat.get_meta({'icon'})
                     meta['reply_to']['forwarded_from'] = temp_chats[meta['reply_to']['forwarded_from']]
-            if meta['barcodes']:
-                barcodes = []
-                for q in meta['barcodes']:
-                    obj = Barcode(q)
-                    barcodes.append({'id': obj.id, 'content': obj.get_content(), 'tags': obj.get_tags()})
-                meta['barcodes'] = barcodes
-            if meta['qrcodes']:
-                qrcodes = []
-                for q in meta['qrcodes']:
-                    qr = Qrcode(q)
-                    qrcodes.append({'id': qr.id, 'content': qr.get_content(), 'tags': qr.get_tags()})
-                meta['qrcodes'] = qrcodes
+            _expand_message_codes(meta)
     return c_messages
 
 
+_CODE_TYPES = {'barcode': Barcode, 'qrcode': Qrcode}
+
+
+def _code_meta(code_type, code_id):
+    obj = _CODE_TYPES[code_type](code_id)
+    return {'id': obj.id, 'content': obj.get_content(), 'tags': obj.get_tags()}
+
+
+def _expand_message_codes(message):
+    for code_type in _CODE_TYPES:
+        key = f'{code_type}s'
+        message[key] = [_code_meta(code_type, code_id) for code_id in dict.fromkeys(message[key])]
+
+
+def add_message_image_evidence(message, *, include_ocr=False):
+    """Show each detection on its source images, or once on the message if no source is known."""
+    codes_by_key = {(kind, code['id']): code for kind in _CODE_TYPES for code in message.get(f'{kind}s', [])}
+    matched = set()
+    filters = list(_CODE_TYPES)
+    if include_ocr:
+        filters.append('ocr')
+    for attachment in message.get('images', []):
+        image = Image(attachment['id'])
+        correlations = image.get_correlations(filter_types=filters)
+        if include_ocr:
+            attachment['ocr'] = bool(correlations.get('ocr'))
+        attachment['codes'] = []
+        for kind in _CODE_TYPES:
+            for correlation in sorted(correlations.get(kind, [])):
+                _, code_id = correlation.split(':', 1)
+                key = (kind, code_id)
+                if key not in codes_by_key:
+                    codes_by_key[key] = _code_meta(kind, code_id)
+                attachment['codes'].append({**codes_by_key[key], 'type': kind})
+                matched.add(key)
+    message['unassigned_codes'] = [
+        {**code, 'type': kind}
+        for (kind, code_id), code in codes_by_key.items() if (kind, code_id) not in matched
+    ]
+
+
 def add_chat_image_evidence(messages):
-    """Attach detections to their source images and retain unassigned message detections."""
     for day in messages.values():
         for message in day:
-            pending = {code_type: {code['id']: code for code in message.get(f'{code_type}s', [])} for code_type in ('barcode', 'qrcode')}
-            matched = {code_type: set() for code_type in pending}
-            for attachment in message.get('images', []):
-                image = Image(attachment['id'])
-                correlations = image.get_correlations(filter_types=['ocr', 'barcode', 'qrcode'])
-                attachment['ocr'] = bool(correlations.get('ocr')) or (attachment.get('ocr', False) and Ocr(attachment['id']).exists())
-                attachment['codes'] = []
-                for code_type, object_class in (('barcode', Barcode), ('qrcode', Qrcode)):
-                    for correlation in sorted(correlations.get(code_type, [])):
-                        _, code_id = correlation.split(':', 1)
-                        code = pending[code_type].get(code_id)
-                        if code is None:
-                            obj = object_class(code_id)
-                            code = {'id': code_id, 'content': obj.get_content(), 'tags': obj.get_tags()}
-                        attachment['codes'].append({**code, 'type': code_type})
-                        matched[code_type].add(code_id)
-            message['unassigned_codes'] = [
-                {**code, 'type': code_type}
-                for code_type, codes in pending.items()
-                for code_id, code in codes.items() if code_id not in matched[code_type]
-            ]
+            add_message_image_evidence(message, include_ocr=True)
+
 
 def get_user_account_chats_meta(user_id, chats, subchannels):
     meta = []
@@ -888,7 +900,7 @@ def _get_chat_card_meta_options():
     return {'address', 'created_at', 'icon', 'info', 'nb_participants', 'network', 'origin_link', 'protocol', 'subchannels', 'tags_safe', 'threads', 'translation', 'username'}
 
 def _get_message_bloc_meta_options():
-    return {'chat', 'content', 'files', 'files-names', 'icon', 'images', 'language', 'link', 'parent', 'parent_meta', 'reactions','thread', 'translation', 'user-account'}
+    return {'barcodes', 'chat', 'content', 'files', 'files-names', 'icon', 'images', 'language', 'link', 'parent', 'parent_meta', 'qrcodes', 'reactions', 'thread', 'translation', 'user-account'}
 
 def _delete_messages_languages():
     for message in get_messages_iterator():
@@ -953,6 +965,8 @@ def get_message_report(l_mess): # TODO Force language + translation
     for m in l_messages:
         message = Messages.Message(m)
         meta = message.get_meta(options=mess_options, translation_target=translation_target)
+        _expand_message_codes(meta)
+        add_message_image_evidence(meta)
         if meta['chat'] not in chats:
             chat = Chats.Chat(meta['chat'], message.get_chat_instance())
             meta_chat = chat.get_meta(options=_get_chat_card_meta_options(), translation_target=translation_target)
@@ -1443,16 +1457,7 @@ def api_get_message(message_id, translation_target=None, *, include_subchannels=
         if meta['reply_to'].get('forwarded_from'):
             chat = get_obj_chat_from_global_id(meta['reply_to']['forwarded_from'])
             meta['reply_to']['forwarded_from'] = chat.get_meta({'icon'})
-    barcodes = []
-    for q in meta['barcodes']:
-        obj = Barcode(q)
-        barcodes.append({'id': obj.id, 'content': obj.get_content(), 'tags': obj.get_tags()})
-    meta['barcodes'] = barcodes
-    qrcodes = []
-    for q in meta['qrcodes']:
-        qr = Qrcode(q)
-        qrcodes.append({'id': qr.id, 'content': qr.get_content(), 'tags': qr.get_tags()})
-    meta['qrcodes'] = qrcodes
+    _expand_message_codes(meta)
 
     chat_instance = message.get_chat_instance()
     chat = get_chat_meta_from_global_id(f'chat:{chat_instance}:{meta["chat"]}')

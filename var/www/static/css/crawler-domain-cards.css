@@ -61,33 +61,6 @@
     gap:19px;
 }
 
-.domain-card-results .blur {
-    display:flex;
-    align-items:center;
-    gap:10px;
-}
-
-.domain-card-results .blur button {
-    display:flex;
-    align-items:center;
-    justify-content:center;
-    gap:7px;
-    background:white;
-    color:#597493;
-    border:1px solid #d5dfeb;
-    border-radius:6px;
-    padding:8px 11px;
-    font-size:14px;
-    height:40px;
-}
-
-.domain-card-results .blur input {
-    width:91px;
-    height:5px;
-    accent-color:#708db4;
-    cursor:pointer;
-}
-
 .domain-card-results .domain-grid {
     display:grid;
     grid-template-columns:repeat(3,minmax(0,1fr));
@@ -107,7 +80,7 @@
     height:auto;
 }
 
-.domain-card-results .shot {
+:is(.domain-card-results, .vanity-results) .shot {
     display:block;
     flex:none;
     background:#edf1f5;
@@ -117,32 +90,13 @@
     border-bottom:1px solid #e4e9f0;
 }
 
-.domain-card-results .shot img {
+:is(.domain-card-results, .vanity-results) .shot img {
     display:block;
     width:auto;
     height:auto;
     max-width:100%;
     max-height:280px;
     margin:0 auto;
-    filter:blur(var(--object-image-blur,5px));
-}
-
-.domain-card-results .no-screenshot.sensitive {
-    display:flex;
-    flex-direction:column;
-    gap:12px;
-    align-items:center;
-    justify-content:center;
-    aspect-ratio:16/9;
-    background:#f5f3ef;
-    color:#8a714e;
-    font-size:14px;
-    font-weight:500;
-}
-
-.domain-card-results .sensitive svg {
-    width:56px;
-    height:43px;
 }
 
 .domain-card-results .card-body {
@@ -339,7 +293,7 @@
     font-size:11px;
 }
 
-.domain-card-results .no-screenshot {
+:is(.domain-card-results, .vanity-results) .no-screenshot {
     display:flex;
     flex:none;
     align-items:center;
@@ -353,7 +307,7 @@
     font-size:14px;
 }
 
-.domain-card-results .no-screenshot i {
+:is(.domain-card-results, .vanity-results) .no-screenshot i {
     font-size:24px;
 }
 
@@ -461,6 +415,6 @@
     font-weight:650;
 }
 
-.domain-card-results .screenshot-hidden {
+:is(.domain-card-results, .vanity-results) .screenshot-hidden {
     display:none;
 }

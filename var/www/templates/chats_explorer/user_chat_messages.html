@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+{% from 'objects/image/preview.html' import image_visibility_controls %}
 <html>
 
 <head>
@@ -15,6 +16,7 @@
   <!-- Core CSS -->
 	<link href="{{ url_for('static', filename='css/bootstrap4.min.css') }}" rel="stylesheet">
 	<link href="{{ url_for('static', filename='css/font-awesome.min.css') }}" rel="stylesheet">
+	<link href="{{ url_for('static', filename='css/image-visibility.css') }}" rel="stylesheet">
 	<link href="{{ url_for('static', filename='css/dataTables.bootstrap.min.css') }}" rel="stylesheet">
 
   <!-- JS -->
@@ -28,6 +30,15 @@
     <script src="{{ url_for('static', filename='js/helper.js') }}"></script>
 
 
+    <style>
+        .divider::before,
+        .divider::after {
+            content: "";
+            flex: 1;
+            height: 2px;
+            background: #eee;
+        }
+    </style>
 </head>
 <body>
 
@@ -75,7 +86,7 @@
                         {% include 'chats_explorer/block_translation.html' %}
                     {% endwith %}
                 {% endif %}
-                {% include 'objects/image/block_blur_img_slider.html' %}
+                {{ image_visibility_controls() }}
                 </div>
 
 
@@ -142,6 +153,10 @@
 
 
 
+{% if ollama_enabled %}
+    {% from 'objects/image/block_img_ollama.html' import image_description_scripts %}
+    {{ image_description_scripts() }}
+{% endif %}
 </body>
 
 </html>

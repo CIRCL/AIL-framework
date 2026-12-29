@@ -109,21 +109,6 @@
         window.addEventListener('load', () => jumpToMessage(currentMessage), {once: true});
     }
 
-    const slider = viewer.querySelector('#chat-image-visibility');
-    function updateImages(value) {
-        slider.value = value;
-        viewer.style.setProperty('--object-image-blur', `${15 - value}px`);
-        viewer.classList.toggle('chat-hide-images', value === 0);
-        slider.setAttribute('aria-valuetext', value === 0 ? 'Hidden' : value === 15 ? 'Revealed' : `${(15 - value).toFixed(1)} pixel blur`);
-        viewer.querySelectorAll('[data-chat-image-level]').forEach(button => {
-            button.setAttribute('aria-pressed', String(Number(button.dataset.chatImageLevel) === value));
-        });
-    }
-    if (slider) {
-        slider.addEventListener('input', () => updateImages(Number(slider.value)));
-        updateImages(Number(slider.value));
-    }
-
     let languageChart;
     function showLanguages(dialog) {
         const data = dialog.querySelector('#chat-language-data');
@@ -171,12 +156,24 @@
     function selectImage(index) {
         imageIndex = Math.min(gallery.length - 1, Math.max(0, index));
         const attachment = gallery[imageIndex];
-        const source = attachment.querySelector('img');
-        const image = imageDialog.querySelector('img');
-        const scroll = image.parentElement;
+        const source = attachment.querySelector('.forum-post-image');
+        const sensitive = Boolean(source.closest('.sensitive-image'));
+        const scroll = imageDialog.querySelector('.chat-full-image');
+        const warning = scroll.querySelector('.sensitive-image-overlay');
         const reveal = imageDialog.querySelector('[data-chat-reveal]');
+        // Replace the previous image before changing blur so it cannot flash while the next one loads.
+        const image = new Image();
+        image.className = 'object_image';
         image.src = source.currentSrc || source.src;
         image.alt = source.alt;
+        scroll.replaceChildren(image, warning);
+        scroll.classList.toggle('sensitive-image', sensitive);
+        warning.hidden = !sensitive;
+        const tags = attachment.querySelector('.sensitive-image-tags');
+        warning.querySelector('.sensitive-image-tags')?.remove();
+        if (tags) {
+            warning.querySelector('.sensitive-image-warning').append(tags.cloneNode(true));
+        }
         imageDialog.querySelector('h2').textContent = source.alt;
         imageDialog.querySelector('.chat-image-viewer-details').replaceChildren(attachment.querySelector('.chat-image-evidence').cloneNode(true));
         scroll.scrollTop = 0;
@@ -314,11 +311,6 @@
             }
             return;
         }
-        const blur = event.target.closest('[data-chat-image-level]');
-        if (blur) {
-            updateImages(Number(blur.dataset.chatImageLevel));
-            return;
-        }
         const enlarge = event.target.closest('[data-chat-enlarge]');
         if (enlarge) {
             gallery = [...enlarge.closest('.post-images').querySelectorAll('[data-chat-attachment]')];
@@ -331,11 +323,18 @@
             selectImage(imageIndex + Number(step.dataset.chatImageStep));
             return;
         }
-        const reveal = event.target.closest('[data-chat-reveal]');
-        if (reveal) {
-            const visible = imageDialog.querySelector('.chat-full-image').classList.toggle('chat-reveal-image');
+        const hide = event.target.closest('[data-chat-hide]');
+        if (hide || event.target.closest('[data-chat-reveal]')) {
+            const reveal = imageDialog.querySelector('[data-chat-reveal]');
+            const scroll = imageDialog.querySelector('.chat-full-image');
+            const visible = !hide && !scroll.classList.contains('chat-reveal-image');
+            scroll.classList.toggle('chat-reveal-image', visible);
             reveal.setAttribute('aria-pressed', String(visible));
-            reveal.textContent = visible ? 'Use image blur' : 'Reveal this image';
+            const hideLabel = scroll.classList.contains('sensitive-image') ? 'Hide this image' : 'Use image blur';
+            reveal.textContent = visible ? hideLabel : 'Reveal this image';
+            if (hide) {
+                reveal.focus({preventScroll: true});
+            }
             return;
         }
         const languageEditor = event.target.closest('[data-chat-language-editor]');

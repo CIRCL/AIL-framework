@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+{% from 'objects/image/preview.html' import image_visibility_controls %}
 <html>
 
 <head>
@@ -8,6 +9,7 @@
   <!-- Core CSS -->
 	<link href="{{ url_for('static', filename='css/bootstrap4.min.css') }}" rel="stylesheet">
 	<link href="{{ url_for('static', filename='css/font-awesome.min.css') }}" rel="stylesheet">
+	<link href="{{ url_for('static', filename='css/image-visibility.css') }}" rel="stylesheet">
 	<link href="{{ url_for('static', filename='css/dataTables.bootstrap.min.css') }}" rel="stylesheet">
     <link href="{{ url_for('static', filename='css/ail-project.css') }}" rel="stylesheet">
 
@@ -33,7 +35,7 @@
 
                 {% include 'search/block_chats_search.html' %}
 
-                {% include 'objects/image/block_blur_img_slider.html' %}
+                {{ image_visibility_controls() }}
 
                 {% if result %}
                     {% set endpoint_url = url_for('search_b.search_chats') + "?search=" + to_search + "&index=" + search_index %}
@@ -100,6 +102,10 @@ function toggle_sidebar(){
 }
 </script>
 
+{% if ollama_enabled %}
+    {% from 'objects/image/block_img_ollama.html' import image_description_scripts %}
+    {{ image_description_scripts() }}
+{% endif %}
 </body>
 
 </html>

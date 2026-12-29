@@ -27,6 +27,7 @@
   <link rel="icon" href="{{ url_for('static', filename='image/ail-icon.png') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/bootstrap4.min.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/font-awesome.min.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/image-visibility.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/ail-project.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/forum.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/chat_viewer.css') }}">
@@ -159,5 +160,7 @@
     {% include 'modals/add_tags.html' %}
     {% include 'modals/edit_tag.html' %}
   {% endif %}
+{% from 'objects/image/block_img_ollama.html' import image_description_scripts %}
+{{ image_description_scripts() }}
 </body>
 </html>

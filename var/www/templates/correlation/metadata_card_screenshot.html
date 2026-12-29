@@ -1,4 +1,6 @@
 {% from 'tags/chip.html' import tag_collection, edit_tag_badge %}
+{% from 'objects/image/preview.html' import screenshot_preview %}
+{% from 'objects/image/block_img_ollama.html' import image_description with context %}
 <link href="{{ url_for('static', filename='css/tags.css') }}" rel="stylesheet" type="text/css" />
 <script src="{{ url_for('static', filename='js/tags.js') }}"></script>
 
@@ -9,20 +11,20 @@
 {% include 'modals/edit_tag.html' %}
 
 <div class="card my-3">
-	<div class="card-header">
-		<h4 class="text-secondary">{{ dict_object["correlation_id"] }} :</h4>
+	<div class="card-header px-2 px-sm-3">
+		<h4 class="text-secondary text-break">{{ dict_object["correlation_id"] }} :</h4>
 		<ul class="list-group mb-2">
-			<li class="list-group-item py-0">
+			<li class="list-group-item py-0 px-2 px-sm-3">
 				<div id="accordionscreenshot" class="my-3">
           <div class="card">
             <div class="card-header py-1" id="headingScreenshot">
               <div class="row">
-                <div class="col-11">
+                <div class="col">
                   <div class="mt-2">
                     <i class="far fa-image"></i> Show Screenshot&nbsp;&nbsp;
                   </div>
                 </div>
-                <div class="col-1">
+                <div class="col-auto">
                   <button class="btn btn-link collapsed rotate" data-toggle="collapse" data-target="#collapseScreenshot" aria-expanded="false" aria-controls="collapseScreenshot">
                     <i class="fas fa-chevron-circle-down"></i>
                   </button>
@@ -30,36 +32,10 @@
               </div>
             </div>
             <div id="collapseScreenshot" class="collapse" aria-labelledby="headingScreenshot" data-parent="#accordionscreenshot">
-              <div class="card-body">
-								<div class="card my-2" style="background-color:#ecf0f1;">
-									<div class="card-body py-2">
-										<div class="row">
-											<div class="col-md-3 text-center">
-												<button class="btn {%if dict_object['metadata']['is_tags_safe']%}btn-primary{%else%}btn-danger{%endif%}" onclick="blocks.value=0;pixelate();">
-														<i class="fas fa-eye-slash"></i>
-														<span class="label-icon">Hide</span>
-												</button>
-											</div>
-											<div class="col-md-6">
-												<input class="custom-range mt-2" id="blocks" type="range" min="1" max="50" value="{%if dict_object['metadata']['is_tags_safe']%}13{%else%}0{%endif%}">
-											</div>
-											<div class="col-md-3 text-center">
-												<button class="btn {%if dict_object['metadata']['is_tags_safe']%}btn-primary{%else%}btn-danger{%endif%}" onclick="blocks.value=50;pixelate();">
-													{%if dict_object['metadata']['is_tags_safe']%}
-														<i class="fas fa-plus-square"></i>
-													{%else%}
-														<i class="fas fa-exclamation-triangle"></i>
-													{%endif%}
-														<span class="label-icon">Full resolution</span>
-												</button>
-											</div>
-										</div>
-									</div>
-								</div>
-                                {% with ollama_description=dict_object['metadata']['description'], ollama_descriptions=dict_object['metadata'].get('descriptions', {}), image_gid=dict_object['gid'] %}
-                                    {% include 'block_img_ollama.html' %}
-                                {% endwith %}
-								<canvas id="canvas" style="width:100%;"></canvas>
+              <div class="card-body p-2 p-sm-3">
+                {{ image_description(dict_object['metadata'], dict_object['gid']) }}
+                {% set card = dict_object['metadata_card'] %}
+                {{ screenshot_preview(dict_object['metadata'].get('img'), card.get('tags_safe'), card.get('screenshot_tags', card.get('tags'))) }}
               </div>
             </div>
           </div>
@@ -89,48 +65,3 @@
 
 	</div>
 </div>
-
-<script>
-var ctx = canvas.getContext('2d'), img = new Image();
-/// turn off image smoothing
-ctx.webkitImageSmoothingEnabled = false;
-ctx.imageSmoothingEnabled = false;
-
-img.onload = pixelate;
-img.addEventListener("error", img_error);
-var draw_img = false;
-
-img.src = "{{ url_for('objects_item.screenshot', filename=dict_object['metadata']['img']) }}";
-
-function pixelate() {
-  /// use slider value
-  if( blocks.value == 50 ){
-    size = 1;
-  } else {
-    var size = (blocks.value) * 0.01;
-  }
-
-  canvas.width = img.width;
-  canvas.height = img.height;
-
-  /// cache scaled width and height
-  w = canvas.width * size;
-  h = canvas.height * size;
-
-	/// draw original image to the scaled size
-  ctx.drawImage(img, 0, 0, w, h);
-
-  /// pixelated
-  ctx.drawImage(canvas, 0, 0, w, h, 0, 0, canvas.width, canvas.height);
-
-}
-
-blocks.addEventListener('change', pixelate, false);
-
-function img_error() {
-	img.onerror=null;
-	img.src="{{ url_for('static', filename='image/AIL.png') }}";
-	blocks.value = 50;
-	pixelate;
-}
-</script>

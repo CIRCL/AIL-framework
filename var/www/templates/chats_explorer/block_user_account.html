@@ -1,32 +1,10 @@
+{% from 'objects/image/preview.html' import search_avatar %}
 <div class="card mb-3 shadow-sm border-0 block-obj">
   <a href="{{ obj['link'] }}" class="text-decoration-none text-body">
     <div class="card-body py-2 px-3">
       <div class="d-flex align-items-center">
 
-        <!-- Avatar -->
-        <div class="mr-3 d-flex align-items-center justify-content-center" style="width:80px; height:80px;">
-          {% if obj["tags_safe"] %}
-            {% if obj['icon'] %}
-              <img src="{{ url_for('objects_image.image', filename=obj['icon'])}}"
-                   alt="User avatar"
-                   class="obj-avatar object_image"
-                   loading="lazy"
-                   onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
-              <div class="obj-avatar-fallback text-muted" style="display:none;">
-                <i class="far fa-user"></i>
-              </div>
-            {% else %}
-              <div class="obj-avatar-fallback text-muted">
-
-              </div>
-            {% endif %}
-          {% else %}
-            <span class="fa-stack fa-2x">
-              <i class="fas fa-stack-1x fa-image"></i>
-              <i class="fas fa-stack-2x fa-ban" style="color:Red"></i>
-            </span>
-          {% endif %}
-        </div>
+        <div class="mr-3">{{ search_avatar(obj.get('icon'), obj['tags_safe'], 'User avatar') }}</div>
 
         <!-- Main content -->
         <div class="flex-grow-1">

@@ -580,39 +580,6 @@
             margin-left:auto;
         }
 
-        .vanity-blur {
-            display:flex;
-            align-items:center;
-            gap:10px;
-        }
-
-        .vanity-blur button {
-            display:inline-flex;
-            align-items:center;
-            justify-content:center;
-            gap:7px;
-            min-height:40px;
-            padding:8px 11px;
-            border:1px solid #d5dfeb;
-            border-radius:6px;
-            background:#fff;
-            color:#587493;
-            font-size:14px;
-            cursor:pointer;
-        }
-
-        .vanity-blur button:hover {
-            border-color:#a9bed8;
-            background:#f3f7fd;
-        }
-
-        .vanity-blur input {
-            width:95px;
-            height:5px;
-            accent-color:#708db4;
-            cursor:pointer;
-        }
-
         .vanity-grid {
             display:grid;
             grid-template-columns:repeat(3,minmax(0,1fr));
@@ -631,44 +598,21 @@
             overflow:hidden;
         }
 
-        .vanity-screenshot {
-            display:block;
-            flex:none;
-            margin:0;
-            padding:0;
-            border-bottom:1px solid #e4ebf4;
+        .vanity-domain-card .shot {
+            border-bottom-color:#e4ebf4;
             background:#eef2f7;
         }
 
-        .vanity-screenshot img {
-            display:block;
-            width:auto;
-            height:auto;
-            max-width:100%;
-            max-height:280px;
-            margin:0 auto;
-            filter:blur(var(--object-image-blur,5px));
-        }
-
-        .vanity-no-screenshot {
-            display:flex;
-            flex:none;
-            align-items:center;
-            justify-content:center;
-            gap:10px;
+        .vanity-domain-card .no-screenshot {
             min-height:110px;
-            padding:20px;
-            border-bottom:1px solid #e4ebf4;
-            background:#f0f4f8;
-            color:#8ea0b6;
             font-size:13px;
         }
 
-        .vanity-no-screenshot i {
+        .vanity-domain-card .no-screenshot i {
             font-size:22px;
         }
 
-        .vanity-sensitive-screenshot {
+        .vanity-domain-card .no-screenshot.sensitive {
             gap:14px;
             border-bottom-color:#e6e4df;
             background:#f5f3ef;
@@ -801,8 +745,8 @@
                 row-gap:0;
             }
 
-            .vanity-domain-card>.vanity-screenshot,
-            .vanity-domain-card>.vanity-no-screenshot {
+            .vanity-domain-card>.shot,
+            .vanity-domain-card>.no-screenshot {
                 grid-row:1;
                 align-self:stretch;
             }
@@ -963,7 +907,7 @@
             .vanity-domain-tools {
                 padding:0;
             }
-            .vanity-blur {
+            .screenshot-visibility {
                 margin-left:auto;
             }
             .vanity-domain-tools .vanity-filter {
@@ -1046,19 +990,6 @@
         }
 
     </style>
-    <script>
-        (function () {
-            try {
-                const savedVisibility = sessionStorage.getItem('ail.vanity-explorer.screenshot-visibility');
-                if (savedVisibility !== null && savedVisibility.trim() !== '' && Number.isFinite(Number(savedVisibility)) && Number(savedVisibility) >= 0 && Number(savedVisibility) <= 15) {
-                    document.documentElement.dataset.screenshotVisibility = savedVisibility;
-                    document.documentElement.style.setProperty('--object-image-blur', (15 - Number(savedVisibility)) + 'px');
-                }
-            } catch (error) {
-                // Keep the default blur when browser storage is unavailable.
-            }
-        })();
-    </script>
 </head>
 <body class="vanity-page">
     {% include 'nav_bar.html' %}

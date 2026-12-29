@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+{% from 'objects/image/preview.html' import image_visibility_controls %}
 {% from 'tags/chip.html' import tag_collection %}
 <html>
 
@@ -9,6 +10,7 @@
   <!-- Core CSS -->
 	<link href="{{ url_for('static', filename='css/bootstrap4.min.css') }}" rel="stylesheet">
 	<link href="{{ url_for('static', filename='css/font-awesome.min.css') }}" rel="stylesheet">
+	<link href="{{ url_for('static', filename='css/image-visibility.css') }}" rel="stylesheet">
 	<link href="{{ url_for('static', filename='css/dataTables.bootstrap.min.css') }}" rel="stylesheet">
     <link href="{{ url_for('static', filename='css/ail-project.css') }}" rel="stylesheet">
 
@@ -23,7 +25,6 @@
     <style>
     .object_image {
         max-width: 50%;
-        filter: blur(var(--object-image-blur, 5px));
     }
 </style>
 
@@ -42,7 +43,7 @@
                 {% include 'search/block_description_images_search.html' %}
 
                 <span class="mt-3">
-                    {% include 'objects/image/block_blur_img_slider.html' %}
+                    {{ image_visibility_controls() }}
                 </span>
 
                 {% if result %}

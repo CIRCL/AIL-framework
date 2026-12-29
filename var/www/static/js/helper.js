@@ -86,10 +86,6 @@ function show_obj_tooltip(container, obj_gid) {
             //    .style("top", (d3_pageY - 28) + "px");
             //d.popover = desc
 
-            if (data["img"]) {
-                blur_tooltip();
-            }
-
             popoverInstance.config.content = desc;
             popoverInstance.setContent();
             popoverInstance.update();
@@ -117,15 +113,6 @@ function hide_obj_tooltip(container) {
     container = $(container);
     container.popover('hide')
 
-}
-
-function blur_tooltip(){
-    var image = $('#tooltip_screenshot_correlation')[0];
-    if (image) {
-        let blurValue = $('#blur-slider-correlation').val();
-        blurValue = 15 - blurValue;
-        image.style.filter = "blur(" + blurValue + "px)";
-    }
 }
 
 function show_search_helper_tooltip(container, substringOnly = false) {

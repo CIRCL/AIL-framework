@@ -1,5 +1,4 @@
 /* Object previews retain the existing card and tooltip styling. */
-.object_image { filter: blur(var(--object-image-blur, 5px)); }
 .line_graph { fill: none; stroke: steelblue; stroke-width: 1.5; }
 .pivotik-tooltip-card {
     width: auto;

@@ -1,5 +1,17 @@
-{% set descriptions = ollama_descriptions|default({}) %}
-{% if ollama_enabled or descriptions or ollama_description %}
+{% macro image_description(image, image_gid, compact=false, message_anchor=none) %}
+    {% set descriptions = image.get('descriptions') or ({'qwen2.5vl': image['description']} if image.get('description') else {}) %}
+    {% set models = ollama_models|default(['qwen2.5vl']) if ollama_enabled else [] %}
+    {% set missing_models = models|reject('in', descriptions)|list %}
+    {% if descriptions or missing_models %}
+        {% if compact %}
+            {{ _compact_description(descriptions, missing_models, image_gid, message_anchor) }}
+        {% else %}
+            {{ _full_description(descriptions, missing_models, image_gid) }}
+        {% endif %}
+    {% endif %}
+{% endmacro %}
+
+{% macro _full_description(descriptions, missing_models, image_gid) %}
     <div class="card border-secondary">
         <div class="card-body py-2">
             {% if descriptions %}
@@ -20,51 +32,133 @@
                     <div class="d-flex align-items-center justify-content-end border-top pt-2">
                         <label class="small text-muted mb-0 mr-2">View description from</label>
                         <select class="custom-select custom-select-sm d-inline-block w-auto text-muted"
-                                aria-label="Select the model description to display"
-                                onchange="this.closest('.card-body').querySelectorAll('.ail-image-description').forEach(function (description) { description.style.display = description.dataset.descriptionModel === this.value ? '' : 'none'; }, this)">
+                                aria-label="Select the model description to display" data-description-select>
                             {% for model in descriptions %}
                                 <option value="{{ model|e }}" {% if model == selected_model %}selected{% endif %}>{{ model|e }}</option>
                             {% endfor %}
                         </select>
                     </div>
                 {% endif %}
-            {% elif ollama_description %}
-                <div class="small text-muted mb-2">
-                    Generated with <span class="badge badge-secondary">qwen2.5vl</span>
-                </div>
-                <div class="ail-markdown mb-2 text-left">{{ ollama_description|e }}</div>
             {% else %}
                 <p class="small text-muted text-left mb-2">Generate a description of this image with an available vision model.</p>
             {% endif %}
 
-            {% if ollama_enabled %}
-                {% set available_models = ollama_models|default(['qwen2.5vl']) %}
-                {% set missing_models = available_models|reject('in', descriptions)|list %}
-                {% if missing_models %}
-                    <form class="form-inline justify-content-end border-top pt-2 mt-2" method="get" action="{{ url_for('objects_item.image_describe') }}">
-                        <input type="hidden" name="gid" value="{{ image_gid|e }}">
-                        {% if missing_models|length > 1 %}
-                            <label class="small text-muted mb-0 mr-2" for="description-model-{{ image_gid|replace(':', '-')|e }}">Generate another with</label>
-                            <select class="custom-select custom-select-sm mr-2" id="description-model-{{ image_gid|replace(':', '-')|e }}" name="model">
-                                {% for model in missing_models %}<option value="{{ model|e }}">{{ model|e }}</option>{% endfor %}
-                            </select>
-                        {% else %}
-                            <input type="hidden" name="model" value="{{ missing_models[0]|e }}">
-                            <span class="small text-muted mr-2">
-                                Generate another with <span class="badge badge-secondary">{{ missing_models[0]|e }}</span>
-                            </span>
-                        {% endif %}
-                        <button class="btn btn-sm btn-primary" type="submit">
-                            <i class="fa-solid fa-magnifying-glass-plus"></i>
-                            Generate description
-                        </button>
-                    </form>
-                {% endif %}
+            {% if missing_models %}
+                <form class="form-inline justify-content-end border-top pt-2 mt-2" method="get" action="{{ url_for('objects_item.image_describe') }}">
+                    <input type="hidden" name="gid" value="{{ image_gid|e }}">
+                    {% if missing_models|length > 1 %}
+                        <label class="small text-muted mb-0 mr-2" for="description-model-{{ image_gid|replace(':', '-')|e }}">Generate another with</label>
+                        <select class="custom-select custom-select-sm mr-2" id="description-model-{{ image_gid|replace(':', '-')|e }}" name="model">
+                            {% for model in missing_models %}<option value="{{ model|e }}">{{ model|e }}</option>{% endfor %}
+                        </select>
+                    {% else %}
+                        <input type="hidden" name="model" value="{{ missing_models[0]|e }}">
+                        <span class="small text-muted mr-2">
+                            Generate another with <span class="badge badge-secondary">{{ missing_models[0]|e }}</span>
+                        </span>
+                    {% endif %}
+                    <button class="btn btn-sm btn-primary" type="submit">
+                        <i class="fa-solid fa-magnifying-glass-plus"></i>
+                        Generate description
+                    </button>
+                </form>
             {% endif %}
         </div>
     </div>
     <script type="module">
         import { renderMarkdownElements } from "{{ url_for('static', filename='js/markdown-renderer.es.js') }}";
         renderMarkdownElements();
+        document.querySelectorAll('[data-description-select]').forEach(select => {
+            select.addEventListener('change', () => {
+                select.closest('.card-body').querySelectorAll('.ail-image-description').forEach(description => {
+                    description.style.display = description.dataset.descriptionModel === select.value ? '' : 'none';
+                });
+            });
+        });
     </script>
-{% endif %}
+{% endmacro %}
+
+{% macro _compact_description(descriptions, missing_models, image_gid, message_anchor) %}
+    <span>
+        {% for model, description in descriptions.items() %}
+            <button type="button" class="btn btn-link p-0 mr-1" title="Read description ({{ model }})"
+                    data-image-description="{{ description }}" data-description-model="{{ model }}">
+                <i class="fa-solid fa-circle-info fa-2x" style="color: #c0bfbc;"></i>
+            </button>
+        {% endfor %}
+        {% if missing_models %}
+            <span class="dropdown">
+                <button class="btn btn-sm btn-outline-secondary dropdown-toggle" data-toggle="dropdown" title="Add image description"><i class="fa-solid fa-magnifying-glass-plus"></i></button>
+                <span class="dropdown-menu">
+                    {% for model in missing_models %}
+                        <a class="dropdown-item small" href="{{ url_for('objects_item.image_describe', gid=image_gid, model=model, message_anchor=message_anchor) }}" data-generate-description>Generate with {{ model }}</a>
+                    {% endfor %}
+                </span>
+                <span class="d-none small text-muted ml-2 ail-image-description-status" role="status" aria-live="polite">
+                    <span class="spinner-border spinner-border-sm mr-1" aria-hidden="true"></span>
+                    Describing image…
+                </span>
+            </span>
+        {% endif %}
+    </span>
+{% endmacro %}
+
+{# Load once in the containing page, outside attachment and message loops. #}
+{% macro image_description_scripts() %}
+    <script type="module">
+        function startDescription(event) {
+            if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) {
+                return;
+            }
+            const dropdown = event.currentTarget.closest('.dropdown');
+            if (dropdown.dataset.describing === 'true') {
+                event.preventDefault();
+                return;
+            }
+
+            const button = dropdown.querySelector('.dropdown-toggle');
+            const status = dropdown.querySelector('.ail-image-description-status');
+            $(button).dropdown('hide');
+            dropdown.dataset.describing = 'true';
+            dropdown.setAttribute('aria-busy', 'true');
+            button.disabled = true;
+            status.classList.remove('d-none');
+
+            window.addEventListener('pageshow', () => {
+                delete dropdown.dataset.describing;
+                dropdown.removeAttribute('aria-busy');
+                button.disabled = false;
+                status.classList.add('d-none');
+            }, {once: true});
+        }
+
+        document.querySelectorAll('[data-generate-description]').forEach(link => {
+            link.addEventListener('click', startDescription);
+        });
+
+        const triggers = document.querySelectorAll('[data-image-description]');
+        if (triggers.length) {
+            const {createMarkdownRenderer} = await import("{{ url_for('static', filename='js/markdown-renderer.es.js') }}");
+            triggers.forEach(button => {
+                button.addEventListener('click', () => {
+                    button.focus({preventScroll: true});
+                });
+                $(button).popover({
+                    container: 'body',
+                    trigger: 'hover focus',
+                    html: true,
+                    template: '<div class="popover" role="tooltip" style="max-width: min(90vw, 48rem);"><div class="arrow"></div><div class="popover-body" style="max-height: 70vh; overflow-y: auto; overflow-wrap: anywhere;"></div></div>',
+                    content() {
+                        // Only the Markdown renderer turns metadata into sanitized HTML.
+                        const content = $('<div>');
+                        content.append($('<div>').addClass('small text-muted mb-2').text(button.dataset.descriptionModel));
+                        const markdown = $('<div>').addClass('ail-image-description-markdown').text(button.dataset.imageDescription);
+                        createMarkdownRenderer(markdown[0]);
+                        content.append(markdown);
+                        return content[0];
+                    }
+                });
+            });
+        }
+    </script>
+{% endmacro %}

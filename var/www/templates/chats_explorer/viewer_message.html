@@ -1,6 +1,7 @@
 {% from 'forums_explorer/forum_macros.html' import author_name, author_link, post_reaction_label, forum_translation_icon %}
-{% from 'chats_explorer/viewer_parts.html' import chat_author_avatar, chat_message_time, file_links, image_codes, viewer_dialog %}
+{% from 'chats_explorer/viewer_parts.html' import chat_author_avatar, chat_message_time, file_links, viewer_dialog %}
 {% from 'tags/chip.html' import tag_collection %}
+{% from 'objects/image/preview.html' import attachment_caption, attachment_link, image_codes, image_preview with context %}
 {% set user = message.get('user-account') or {} %}
 {% set known_author = user.get('subtype') and user.get('id') and user['id'] != 'UNKNOWN' %}
 {% set reply = message.get('reply_to') %}
@@ -82,21 +83,15 @@
         {% for image in message['images'] %}
           {% set photo_label = 'Image ' ~ loop.index ~ ' of ' ~ loop.length %}
           <figure class="post-attachment" data-chat-attachment>
-            <div class="chat-image-frame">
-              <a href="{{ url_for('correlation.show_correlation', type='image', id=image['id']) }}" target="_blank" rel="noopener" title="Open image correlation">
-                <img class="object_image forum-post-image" src="{{ url_for('objects_image.image', filename=image['id']) }}" loading="lazy" alt="{{ photo_label }}">
-              </a>
-            </div>
-            <figcaption>
-              <span><i class="far fa-image" aria-hidden="true"></i>{{ photo_label }}</span>
-              <div class="image-actions">
-                <button type="button" class="chat-media-link" data-chat-enlarge>View full size</button>
-                {% if image.get('ocr') %}<a target="_blank" rel="noopener" href="{{ url_for('objects_ocr.object_ocr', id=image['id']) }}">OCR</a>{% endif %}
-                {% with ollama_description=image.get('description'), ollama_descriptions=image.get('descriptions', {}), image_gid='image::' ~ image['id'], image_message_anchor=message['_id'] %}
-                  {% include 'objects/image/block_img_ollama_small.html' %}
-                {% endwith %}
+            {% call image_preview(image) %}
+              <div class="chat-image-frame">
+                {{ attachment_link(image, photo_label) }}
               </div>
-            </figcaption>
+            {% endcall %}
+            {% call attachment_caption(image, photo_label, message['_id']) %}
+              <button type="button" class="chat-media-link" data-chat-enlarge>View full size</button>
+              {% if image.get('ocr') %}<a target="_blank" rel="noopener" href="{{ url_for('objects_ocr.object_ocr', id=image['id']) }}">OCR</a>{% endif %}
+            {% endcall %}
             <div class="chat-image-evidence">
               {{ image_codes(image.get('codes', [])) }}
               {% set descriptions = image.get('descriptions') or ({'qwen2.5vl': image['description']} if image.get('description') else {}) %}

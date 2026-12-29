@@ -1,4 +1,5 @@
 {% from 'correlation/node_icon.html' import node_icon %}
+{% from 'objects/image/preview.html' import image_visibility_controls %}
 <form id="correlation-settings" class="correlation-settings" action="{{ url_for(page_endpoint) }}" method="get">
     <input type="hidden" name="type" value="{{ dict_object['object_type'] }}">
     <input type="hidden" name="subtype" value="{{ dict_object['subtype'] }}">
@@ -77,7 +78,7 @@
         <button class="btn btn-link text-secondary" type="button" data-correlation-action="reset">Reset filters</button>
         <div class="correlation-field correlation-image-controls" aria-label="Image visibility">
             <label for="blur-slider">Image visibility</label>
-            {% include 'objects/image/block_blur_img_slider.html' %}
+            {{ image_visibility_controls() }}
         </div>
     </div>
     <div class="correlation-settings-status">

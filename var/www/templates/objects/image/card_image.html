@@ -1,4 +1,6 @@
 {% from 'tags/chip.html' import tag_collection, edit_tag_badge %}
+{% from 'objects/image/block_img_ollama.html' import image_description with context %}
+{% from 'objects/image/preview.html' import image_preview, image_visibility_controls, similar_image_thumbnail %}
 <link href="{{ url_for('static', filename='css/tags.css') }}" rel="stylesheet" type="text/css" />
 <script src="{{ url_for('static', filename='js/tags.js') }}"></script>
 
@@ -7,12 +9,6 @@
 {% endwith %}
 
 {% include 'modals/edit_tag.html' %}
-
-<style>
-    .object_image {
-        filter: blur(var(--object-image-blur, 5px));
-    }
-</style>
 
 <div class="card my-1">
 	<div class="card-header">
@@ -69,11 +65,11 @@
                         </div>
                         <div id="collapseImage" class="collapse show" aria-labelledby="headingImage" data-parent="#accordion_image">
                             <div class="card-body text-center">
-                                {% if not blur_controls_in_graph %}{% include 'objects/image/block_blur_img_slider.html' %}{% endif %}
-                                {% with ollama_description=dict_object['metadata']['description'], ollama_descriptions=dict_object['metadata'].get('descriptions', {}), image_gid=dict_object['gid'] %}
-                                    {% include 'block_img_ollama.html' %}
-                                {% endwith %}
-								<img class="object_image mb-1" src="{{ url_for('objects_image.image', filename=meta['id'])}}">
+                                {% if not blur_controls_in_graph %}{{ image_visibility_controls() }}{% endif %}
+                                {{ image_description(dict_object['metadata'], dict_object['gid']) }}
+                                {% call image_preview(meta) %}
+                                    <img class="object_image mb-1" src="{{ url_for('objects_image.image', filename=meta['id']) }}">
+                                {% endcall %}
                             </div>
                         </div>
                     </div>
@@ -125,14 +121,7 @@
                                     {% if similarity['images'] %}
                                         <div class="d-flex flex-wrap">
                                             {% for image_id in similarity['images'] %}
-                                                <a class="m-2 text-center" href="{{ url_for('correlation.show_correlation', type='image', id=image_id) }}">
-                                                    <img class="object_image border rounded d-block mb-1"
-                                                         src="{{ url_for('objects_image.image', filename=image_id) }}"
-                                                         alt="Image {{ image_id }}"
-                                                         loading="lazy"
-                                                         style="max-width: 180px; max-height: 180px;">
-                                                    <small>{{ image_id }}</small>
-                                                </a>
+                                                {{ similar_image_thumbnail(image_id) }}
                                             {% endfor %}
                                         </div>
                                     {% else %}

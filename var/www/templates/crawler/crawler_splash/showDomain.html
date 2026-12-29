@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 {% from 'tags/chip.html' import tag_collection %}
-{% from 'crawler/domain_cards.html' import card_screenshot, domain_status, no_screenshot, screenshot_visibility, sensitive_screenshot %}
+{% from 'crawler/domain_cards.html' import card_screenshot, domain_status, no_screenshot, screenshot_visibility %}
+{% from 'objects/image/preview.html' import image_overlay, screenshot_placeholder, warning_tags %}
 {% from 'forums_explorer/forum_macros.html' import forum_add_tags_button, forum_object_tags, forum_investigations_menu with context %}
 {% set capture = dict_domain.get('capture') %}
 {% set items = dict_domain['crawler_history_items'] %}
@@ -31,13 +32,11 @@
     <link rel="stylesheet" href="{{ url_for('static', filename='css/tags.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/forum.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/crawler-domain-cards.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/image-visibility.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/correlation_graph.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/correlation_page.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/misp_icons.css') }}">
     <script src="{{ url_for('static', filename='js/correlation_popovers.js') }}" defer></script>
-    {% if items %}
-        <script src="{{ url_for('static', filename='js/crawler-domain-cards.js') }}" defer></script>
-    {% endif %}
     <script src="{{ url_for('static', filename='js/jquery.js') }}"></script>
     <script src="{{ url_for('static', filename='js/popper.min.js') }}"></script>
     <script src="{{ url_for('static', filename='js/bootstrap4.min.js') }}"></script>
@@ -321,14 +320,15 @@
         .capture-cards .ail-tag-collection-inline .ail-tag-chip:not(.ail-tag-chip-infoleak) { max-width: 100%; }
         .capture-cards .shot, .capture-cards .no-screenshot { aspect-ratio: 16 / 9; }
         .capture-cards .shot img { width: 100%; height: 100%; max-height: none; object-fit: cover; object-position: top; }
-        .capture-cards[data-screenshot-visibility="0"] .shot { display: none; }
-        .capture-cards[data-screenshot-visibility="0"] .shot + .screenshot-hidden { display: flex; }
         .capture-panes { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
         .capture-url-pane { display: flex; flex-direction: column; border-right: 1px solid var(--capture-border); }
         .capture-url-pane, .capture-preview { min-width: 0; }
         @supports (grid-template-rows: subgrid) {
             @media (min-width: 761px) {
                 .capture-url-pane, .capture-preview { display: grid; grid-row: span 2; grid-template-rows: subgrid; }
+                /* Size containment on the preview would prevent it from sharing the URL header row. */
+                .capture-preview { container-type: normal; }
+                #capture-blur-controls { container-type: inline-size; }
             }
         }
         .capture-url-count {
@@ -397,41 +397,13 @@
         }
         .capture-item-tags { grid-column: 1 / -1; display: flex; min-width: 0; padding: 0 .45rem .3rem 2.15rem; }
         .capture-preview { scroll-margin-top: calc(var(--ail-navbar-height, 58px) + 8px); }
-        .capture-preview .blur input { width: min(91px, 22vw); }
         .capture-preview-stage { display: grid; place-items: center; overflow: hidden; background: #e9eff6; }
-        .capture-preview-stage img { grid-area: 1 / 1; display: block; width: 100%; height: auto; filter: blur(var(--object-image-blur, 15px)); }
-        .capture-preview[data-screenshot-visibility="0"] .capture-preview-stage img { filter: blur(24px); }
+        #capture-blur-controls { flex: 1 1 24rem; max-width: 29rem; min-width: 0; }
+        .capture-preview .screenshot-visibility { margin: 0; }
+        #capture-image { width: 100%; min-width: 0; }
         .capture-preview-stage > .no-screenshot { width: 100%; border: 0; }
         #capture-no-screenshot { color: var(--capture-ink); font-size: 1.125rem; font-weight: 650; }
         #capture-no-screenshot i { color: var(--capture-blue); font-size: 2rem; }
-        .capture-preview-stage .no-screenshot.sensitive {
-            grid-area: 1 / 1;
-            align-self: stretch;
-            z-index: 1;
-            justify-content: flex-start;
-            aspect-ratio: auto;
-            gap: .55rem;
-            padding-top: clamp(1.25rem, 5vw, 3.5rem);
-            background: rgb(245 243 239 / 54%);
-            color: #6b542e;
-            font-size: clamp(1.15rem, 2.2vw, 1.5rem);
-            font-weight: 650;
-        }
-        .capture-preview-stage .sensitive svg { width: clamp(100px, 13vw, 150px); height: auto; }
-        .capture-preview:not([data-screenshot-visibility="0"]) .capture-preview-stage .no-screenshot.sensitive {
-            place-self: start end;
-            width: auto;
-            min-height: 0;
-            margin: .5rem;
-            flex-direction: row;
-            gap: .4rem;
-            padding: .3rem .55rem;
-            border: 1px solid #d5c6ae;
-            border-radius: 6px;
-            background: #f5f3ef;
-            font-size: .92rem;
-        }
-        .capture-preview:not([data-screenshot-visibility="0"]) .capture-preview-stage .sensitive svg { width: 32px; }
         .capture-preview-url { padding: .45rem .8rem; font-size: .85rem; overflow-wrap: anywhere; }
         .capture-empty { margin: 0; padding: 1.25rem; color: var(--capture-muted); text-align: center; }
 
@@ -718,6 +690,9 @@
                                                 <i class="{{ 'far fa-image' if crawler.screenshot else 'far fa-file' }}" aria-hidden="true" title="{{ 'Screenshot available' if crawler.screenshot else 'No screenshot saved' }}"></i>
                                                 <span>{{ crawler.url or item.id }}</span>
                                             </button>
+                                            {% if crawler.screenshot and not crawler.is_tags_safe %}
+                                                <template>{{ warning_tags(crawler.screenshot_tags, 'screenshot') }}</template>
+                                            {% endif %}
                                             <a class="capture-button capture-item-link" href="{{ item_href }}" target="_blank" rel="noopener" aria-label="Open item for {{ crawler.url or item.id }}"><i class="fas fa-external-link-alt" aria-hidden="true"></i> Open item</a>
                                             {% if item_tags %}
                                                 <div class="capture-item-tags" role="group" aria-label="Item tags">
@@ -730,23 +705,28 @@
                                 <p class="capture-empty" id="capture-no-matches" hidden>No URLs match your filter.</p>
                             </div>
                         </section>
-                        <section class="capture-preview domain-card-results" aria-labelledby="capture-preview-title" data-screenshot-visibility="0">
+                        <ail-screenshot-preview class="capture-preview domain-card-results" role="region" aria-labelledby="capture-preview-title">
                             <div class="capture-section-head">
                                 <h3 id="capture-preview-title"><i class="far fa-image" aria-hidden="true"></i> Screenshot preview</h3>
                                 <div id="capture-blur-controls" hidden>{{ screenshot_visibility() }}</div>
                             </div>
                             <div>
                                 <div class="capture-preview-stage">
-                                    <img id="capture-screenshot" alt="" hidden>
+                                    <div id="capture-image" hidden>
+                                        {{ screenshot_placeholder() }}
+                                        <div class="screenshot-frame">
+                                            {{ image_overlay(kind='screenshot') }}
+                                            <img id="capture-screenshot" data-screenshot alt="" hidden>
+                                        </div>
+                                    </div>
                                     <p class="capture-empty" id="capture-screenshot-status" role="status"></p>
                                     <div class="no-screenshot" id="capture-no-screenshot" role="status" hidden>{{ no_screenshot() }}</div>
-                                    <div class="no-screenshot sensitive" id="capture-sensitive-warning" role="status" hidden>{{ sensitive_screenshot('0 0 52 44') }}</div>
                                 </div>
                                 <div class="capture-preview-url" aria-live="polite">
                                     <a id="capture-preview-link" target="_blank" rel="noopener"></a>
                                 </div>
                             </div>
-                        </section>
+                        </ail-screenshot-preview>
                     </div>
                 {% elif capture.status %}
                     <p class="capture-empty">No URLs are available for this capture.</p>
@@ -1206,7 +1186,9 @@
             const screenshotStatus = document.getElementById('capture-screenshot-status');
             const missingScreenshot = document.getElementById('capture-no-screenshot');
             const preview = screenshot.closest('.capture-preview');
-            const sensitiveWarning = document.getElementById('capture-sensitive-warning');
+            const captureImage = document.getElementById('capture-image');
+            const overlay = captureImage.querySelector('.sensitive-image-overlay');
+            const warning = overlay.querySelector('.sensitive-image-warning');
             const previewLink = document.getElementById('capture-preview-link');
             const blurControls = document.getElementById('capture-blur-controls');
             let activeUrl;
@@ -1232,18 +1214,24 @@
                 }
                 activeUrl = button;
                 button.setAttribute('aria-pressed', 'true');
-                const url = button.closest('[data-capture-url]').dataset.captureUrl;
+                const row = button.closest('[data-capture-url]');
+                const url = row.dataset.captureUrl;
                 previewLink.textContent = url;
                 previewLink.href = button.dataset.itemLink;
 
-                screenshot.hidden = true;
+                captureImage.hidden = true;
                 blurControls.hidden = true;
                 const src = button.dataset.screenshot;
                 const sensitive = Boolean(src) && button.dataset.safe !== 'true';
+                screenshot.parentElement.classList.toggle('sensitive-image', sensitive);
+                overlay.hidden = !sensitive;
+                warning.querySelector('.sensitive-image-tags')?.remove();
+                if (sensitive) {
+                    warning.append(row.querySelector('template').content.cloneNode(true));
+                }
                 preview.dataset.screenshotSensitive = String(sensitive);
                 preview.dispatchEvent(new Event('screenshotselectionchange'));
-                sensitiveWarning.hidden = !sensitive;
-                screenshotStatus.hidden = sensitive || !src;
+                screenshotStatus.hidden = !src;
                 missingScreenshot.hidden = Boolean(src);
                 if (src) {
                     screenshotStatus.textContent = 'Loading screenshot…';
@@ -1256,7 +1244,7 @@
             }
 
             screenshot.addEventListener('load', () => {
-                screenshot.hidden = false;
+                captureImage.hidden = false;
                 screenshotStatus.hidden = true;
                 blurControls.hidden = false;
                 scrollToSelectedPreview();
@@ -1264,7 +1252,6 @@
 
             screenshot.addEventListener('error', () => {
                 if (screenshot.hasAttribute('src')) {
-                    sensitiveWarning.hidden = true;
                     screenshotStatus.hidden = false;
                     screenshotStatus.textContent = 'The saved screenshot could not be loaded.';
                     scrollToSelectedPreview();

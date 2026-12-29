@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+{% from 'objects/image/preview.html' import image_visibility_controls %}
 <html>
 
 <head>
@@ -9,6 +10,7 @@
   <!-- Core CSS -->
 	<link href="{{ url_for('static', filename='css/bootstrap4.min.css') }}" rel="stylesheet">
 	<link href="{{ url_for('static', filename='css/font-awesome.min.css') }}" rel="stylesheet">
+	<link href="{{ url_for('static', filename='css/image-visibility.css') }}" rel="stylesheet">
 	<link href="{{ url_for('static', filename='css/dataTables.bootstrap.min.css') }}" rel="stylesheet">
 
   <!-- JS -->
@@ -276,7 +278,6 @@
         object-fit: cover;
         border: 1px solid #e2e8ef;
         border-radius: .5rem;
-        filter: blur(var(--object-image-blur, 5px));
     }
     .account-match-avatar-link {
         display: block;
@@ -325,7 +326,6 @@
     .account-shared-image {
         display: block;
         object-fit: contain;
-        filter: blur(var(--object-image-blur, 5px));
     }
     .account-page .account-controls .card {
         height: 100%;
@@ -373,7 +373,7 @@
 
                 <div class="row account-controls mt-3">
                     <div class="col-12 col-xl-6 mb-3">
-                        {% include 'objects/image/block_blur_img_slider.html' %}
+                        {{ image_visibility_controls() }}
                     </div>
                     <div class="col-12 col-xl-6 mb-3">
                         {% with translate_url=url_for('chats_explorer.objects_user_account', subtype=meta['subtype']), obj_id=meta['id'] %}

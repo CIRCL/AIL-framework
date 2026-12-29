@@ -1,4 +1,5 @@
 {% from 'tags/chip.html' import tag_collection %}
+{% from 'objects/image/preview.html' import attachment_caption, attachment_link, image_preview with context %}
 {% from 'forums_explorer/forum_macros.html' import author_name, author_link, author_avatar, post_reaction_label, forum_translation_icon %}
 {% set user = post.get('user-account') or {} %}
 {% set display_name = author_name(user)|trim %}
@@ -29,16 +30,12 @@
         <div class="post-images">
           {% for image in post['images'] %}
             <figure class="post-attachment">
-              <a href="{{ url_for('correlation.show_correlation', type='image', id=image['id']) }}" target="_blank" rel="noopener" title="Open image correlation"><img class="object_image forum-post-image" src="{{ url_for('objects_image.image', filename=image['id']) }}" loading="lazy" alt="Post image {{ loop.index }}"></a>
-              <figcaption>
-                <span><i class="far fa-image" aria-hidden="true"></i>Image {{ loop.index }}</span>
-                <div class="image-actions">
-                  {% if image.get('ocr') %}<a target="_blank" rel="noopener" href="{{ url_for('objects_ocr.object_ocr', id=image['id']) }}">OCR</a>{% endif %}
-                  {% with ollama_description=image.get('description'), ollama_descriptions=image.get('descriptions', {}), image_gid='image::' ~ image['id'], image_message_anchor=post['id'] %}
-                    {% include 'objects/image/block_img_ollama_small.html' %}
-                  {% endwith %}
-                </div>
-              </figcaption>
+              {% call image_preview(image) %}
+                {{ attachment_link(image, 'Post image ' ~ loop.index) }}
+              {% endcall %}
+              {% call attachment_caption(image, 'Image ' ~ loop.index, post['id']) %}
+                {% if image.get('ocr') %}<a target="_blank" rel="noopener" href="{{ url_for('objects_ocr.object_ocr', id=image['id']) }}">OCR</a>{% endif %}
+              {% endcall %}
             </figure>
           {% endfor %}
         </div>

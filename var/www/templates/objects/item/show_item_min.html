@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 {% from 'tags/chip.html' import tag_collection %}
+{% from 'objects/image/preview.html' import screenshot_preview %}
 <html lang="en">
 <head>
     <title>Item - AIL</title>
@@ -11,6 +12,11 @@
     <link href="{{ url_for('static', filename='css/bootstrap4.min.css') }}" rel="stylesheet">
     <link href="{{ url_for('static', filename='css/font-awesome.min.css') }}" rel="stylesheet">
     <link href="{{ url_for('static', filename='css/dataTables.bootstrap4.min.css') }}" rel="stylesheet">
+
+    {% if meta.get('crawler', {}).get('screenshot') %}
+        <link href="{{ url_for('static', filename='css/image-visibility.css') }}" rel="stylesheet">
+        <script type="module" src="{{ url_for('static', filename='js/image-visibility.js') }}"></script>
+    {% endif %}
 
     <script src="{{ url_for('static', filename='js/jquery.js')}}"></script>
     <script src="{{ url_for('static', filename='js/bootstrap4.min.js') }}"></script>
@@ -146,12 +152,12 @@
     <div class="card">
       <div class="card-header py-1" id="headingCrawled">
         <div class="row">
-          <div class="col-11">
+          <div class="col">
             <div class="mt-2">
               <i class="fas fa-spider"></i> Crawled Item
             </div>
           </div>
-          <div class="col-1">
+          <div class="col-auto">
             <button class="btn btn-link py-2 rotate" data-toggle="collapse" data-target="#collapseCrawled" aria-expanded="true" aria-controls="collapseCrawled">
               <i class="fas fa-chevron-circle-up"></i>
             </button>
@@ -179,22 +185,7 @@
             </tbody>
           </table>
 
-          <div class="card my-2" style="background-color:#ecf0f1;">
-      			<div class="card-body py-2">
-      				<div class="row">
-      					<div class="col-md-8">
-      						<input class="custom-range mt-2" id="blocks" type="range" min="1" max="50" value="13">
-      					</div>
-      					<div class="col-md-4">
-      						<button class="btn btn-primary" onclick="blocks.value=50;pixelate();">
-      							<i class="fas fa-search-plu"></i>
-      						  <span class="label-icon">Full resolution</span>
-      						</button>
-      					</div>
-      				</div>
-      			</div>
-      		</div>
-      		<canvas id="canvas" style="width:100%;"></canvas>
+          {{ screenshot_preview(meta['crawler'].get('screenshot'), meta['crawler'].get('is_tags_safe'), meta['crawler'].get('screenshot_tags')) }}
 
         </div>
       </div>
@@ -237,59 +228,5 @@
         	})
       });
   </script>
-
-{% if 'crawler' in meta %}
-  <script>
-  var ctx = canvas.getContext('2d'), img = new Image();
-
-  /// turn off image smoothing
-  ctx.webkitImageSmoothingEnabled = false;
-  ctx.imageSmoothingEnabled = false;
-
-  img.onload = pixelate;
-  img.addEventListener("error", img_error);
-  var draw_img = false;
-
-  img.src = "{{ url_for('objects_item.screenshot', filename=meta['crawler']['screenshot']) }}";
-
-  function pixelate() {
-
-    /// use slider value
-    if( blocks.value == 50 ){
-        size = 1;
-    } else {
-        var size = (blocks.value) * 0.01;
-    }
-
-    canvas.width = img.width;
-    canvas.height = img.height;
-
-    /// cache scaled width and height
-    w = canvas.width * size;
-    h = canvas.height * size;
-
-    /// draw original image to the scaled size
-    ctx.drawImage(img, 0, 0, w, h);
-
-    /// pixelated
-    ctx.drawImage(canvas, 0, 0, w, h, 0, 0, canvas.width, canvas.height);
-
-  }
-
-  function img_error() {
-    img.onerror=null;
-    img.src="{{ url_for('static', filename='image/AIL.png') }}";
-    blocks.value = 50;
-    pixelate;
-  }
-
-  blocks.addEventListener('change', pixelate, false);
-  </script>
-{% endif %}
-
-  </html>
-
 </body>
-
-
 </html>

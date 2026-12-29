@@ -631,7 +631,7 @@ def showDomain():
         if selected['status']:
             item_ids = domain.get_crawled_items_by_epoch(selected_epoch)
             for item_id in reversed(item_ids):  # The root item is stored last.
-                item = Item(item_id).get_meta(options={'crawler'})
+                item = Item(item_id).get_meta(options={'crawler', 'screenshot_tags'}, capture_domain=dict_domain)
                 if item.get('crawler'):
                     dict_domain['crawler_history_items'].append(item)
         items = dict_domain['crawler_history_items']

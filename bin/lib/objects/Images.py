@@ -125,6 +125,14 @@ class Image(AbstractDaterangeObject):
             description = description.replace("`", ' ')
         return description
 
+    def get_attachment_meta(self, ocr):
+        tags = self.get_tags()
+        meta = {'id': self.id, 'ocr': ocr, 'tags_safe': not tags or self.is_tags_safe(tags),
+                'description': self.get_description(), 'descriptions': self.get_descriptions()}
+        if not meta['tags_safe']:
+            meta['tags'] = sorted(tags)
+        return meta
+
     def get_search_document(self):
         global_id = self.get_global_id()
         content = self.get_description()

@@ -1,3 +1,4 @@
+{% from 'objects/image/preview.html' import search_avatar %}
 {% from 'tags/chip.html' import tag_collection, tag_badge %}
 <a href="{{ message['link'] }}"
    class="card mb-3 shadow-sm border-0 block-obj text-body text-decoration-none"
@@ -7,11 +8,9 @@
     <div class="chat-message-left">
 
       <div class="d-flex flex-column align-items-center">
-        <img
-          src="{% if message['user-account']['icon'] %}{{ url_for('objects_image.image', filename=message['user-account']['icon'])}}{% else %}{{ url_for('static', filename='image/ail-icon.png') }}{% endif %}"
-          class="obj-avatar object_image"
-          alt="{{ message['user-account']['id'] }}"
-          loading="lazy">
+        {% set author = message['user-account'] %}
+        {% set tags_safe = author.get('tags_safe', not (author.get('tags', [])|reject('safe_tag')|list)) %}
+        {{ search_avatar(author.get('icon'), tags_safe, author['id'], default_logo=true) }}
 
         <div class="text-center mt-1">
           <div class="text-muted small text-nowrap">{{ message['date'] }}</div>

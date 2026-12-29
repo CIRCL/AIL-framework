@@ -11,6 +11,7 @@
     <link rel="icon" href="{{ url_for('static', filename='image/ail-icon.png') }}">
     <link href="{{ url_for('static', filename='css/bootstrap4.min.css') }}" rel="stylesheet">
     <link href="{{ url_for('static', filename='css/font-awesome.min.css') }}" rel="stylesheet">
+    <link href="{{ url_for('static', filename='css/image-visibility.css') }}" rel="stylesheet">
     <link href="{{ url_for('static', filename='css/dataTables.bootstrap.min.css') }}" rel="stylesheet">
     <link href="{{ url_for('static', filename='css/pivotick.css') }}" rel="stylesheet">
     <link href="{{ url_for('static', filename='css/correlation_graph.css') }}" rel="stylesheet">
@@ -62,7 +63,7 @@
             <div id="correlation-empty" class="correlation-graph-notice" role="status" hidden>No visible {{ graph_name | lower }}s for these settings. Include other types{% if relationship_view %} or relationships{% endif %}, increase the depth, or restore hidden objects.</div>
             <div class="correlation-canvas-wrap">
                 <div id="graph_loading" class="correlation-loading" role="status"><span class="spinner-border spinner-border-sm mr-2" aria-hidden="true"></span>Loading graph…</div>
-                <div id="graph"></div>
+                <div id="graph" data-graph-kind="{{ graph_name | lower }}"></div>
             </div>
             <div class="correlation-graph-status">
                 <span>Loaded <strong id="correlation-loaded-count">0</strong> objects</span>
@@ -82,7 +83,10 @@
             <p><b>Shared {{ graph_name | lower }}s</b> groups at least 10 objects of the same type with identical visible neighbours{% if relationship_view %}, relationship types and directions{% endif %}. Double-click a group to unpack it immediately; use its close button to pack it again. Toggle the rule in <b>Simplify</b> to show objects separately.</p>
             <p><b>Simplify</b> also offers Pivotick’s <b>Same neighbours</b>, <b>Chains</b>, <b>Few links</b>, <b>Outside the core</b> and <b>Communities</b> rules. Enable each rule and adjust its settings in the menu. <b>Pivot landings</b> groups results brought in by a pivot; <b>By hand</b> controls groups created from selected objects.</p>
             {% if relationship_view %}<p>Arrows show the direction of each relationship. Hover a link or select it to see its relationship type.</p>{% endif %}
-            <p>Press <kbd>H</kbd> while hovering an object or group to hide it. Hiding keeps the loaded objects in memory and does not load replacements. Use <b>Undo last hide</b> or <b>Restore all hidden</b> to show them again. The orange starting object is protected from Hide. Use Pivotick’s <b>Fit and center</b> control to fit the graph.</p>
+            {% if not relationship_view %}
+                <p>The orange ring marks the starting object. A white ring marks each selection. Hover over an object or group to highlight its direct links and neighbours.</p>
+            {% endif %}
+            <p>Press <kbd>H</kbd> while hovering an object or group to hide it. Hiding keeps the loaded objects in memory and does not load replacements. Use <b>Undo last hide</b> or <b>Restore all hidden</b> to show them again. The starting object is protected from Hide. Use Pivotick’s <b>Fit and center</b> control to fit the graph.</p>
         </details>
         {% include 'correlation/additional_tools.html' %}
     </main>
