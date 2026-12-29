@@ -21,7 +21,7 @@ if ! grep -Eq '^[[:space:]]*(export[[:space:]]+)?AIL_VALKEY=' "$activate"; then
     printf '\n%s\n' 'export AIL_VALKEY="${AIL_VALKEY:-$AIL_HOME/valkey/src}"' >> "$activate"
 fi
 
-"$ail_python" -m pip install Pillow 'indra-ocr>=1.3.1'
+"$ail_python" -m pip install Pillow 'indra-ocr>=1.3.1' valkey
 
 if ! command -v 7z >/dev/null && ! command -v 7zz >/dev/null; then
     if command -v apt-get >/dev/null; then
